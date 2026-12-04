@@ -384,14 +384,38 @@ function gatherInputs(dt) {
 }
 
 // ================= NETWORK (PeerJS / WebRTC) =================
-function loadPeer() {
+// Two CDNs, in case one is blocked on the player's network.
+const PEER_CDNS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+function loadPeer(i = 0) {
   return new Promise((res, rej) => {
     if (window.Peer) return res();
     const s = document.createElement('script');
-    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-    s.onload = res; s.onerror = () => rej(new Error('Could not load PeerJS — online play needs an internet connection.'));
+    s.src = PEER_CDNS[i];
+    s.onload = res;
+    s.onerror = () => i + 1 < PEER_CDNS.length ? loadPeer(i + 1).then(res, rej)
+      : rej(new Error('Step 1 failed: could not download PeerJS. Online play needs an internet connection.'));
     document.head.appendChild(s);
   });
+}
+// STUN finds each player's public address; TURN relays traffic when a direct path is blocked.
+const PEER_OPTS = { debug: 1, config: { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
+] } };
+const JOIN_TIMEOUT = 20000;
+const BLOCKED_MSG = "Couldn't open a direct connection. One of your networks is probably blocking peer-to-peer traffic, as school, work or public Wi-Fi often does. Try a phone hotspot or home Wi-Fi.";
+
+// Report the WebRTC (ICE) state of a connection while it's being set up.
+function watchIce(conn, onState) {
+  let last = '';
+  const iv = setInterval(() => {
+    const pc = conn.peerConnection;
+    if (!pc) return;
+    const st = pc.iceConnectionState;
+    if (st !== last) { last = st; onState(st); }
+    if (conn.open || st === 'failed' || st === 'closed') clearInterval(iv);
+  }, 250);
+  return () => clearInterval(iv);
 }
 const genCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
 const send = m => { if (net.conn && net.conn.open) net.conn.send(m); };
@@ -403,19 +427,32 @@ function closeNet() {
 }
 
 async function hostGame() {
-  show('hostBox'); $('hostCode').textContent = '·····'; $('hostStatus').textContent = 'Connecting to the server…';
-  try { await loadPeer(); } catch (e) { $('hostStatus').textContent = e.message; return; }
+  const status = t => { $('hostStatus').textContent = t; };
+  show('hostBox'); $('hostCode').textContent = '·····'; status('Step 1/2: loading the online library…');
+  try { await loadPeer(); } catch (e) { status(e.message); return; }
+  closeNet();
+  status('Step 2/2: reaching the matchmaking server…');
   const code = genCode();
-  const peer = new Peer('bhk-kickoff-' + code);
+  const peer = new Peer('bhk-kickoff-' + code, PEER_OPTS);
   net.peer = peer;
-  peer.on('open', () => { $('hostCode').textContent = code; $('hostStatus').textContent = 'Waiting for a friend to join…'; });
+  const slow = setTimeout(() => { if (!peer.open) status("Can't reach the matchmaking server (0.peerjs.com). A firewall, antivirus or network filter may be blocking it."); }, 10000);
+  peer.on('open', () => { clearTimeout(slow); $('hostCode').textContent = code; status('Waiting for a friend to join… Keep this screen open.'); });
+  peer.on('disconnected', () => { if (!peer.destroyed && mode !== 'host') peer.reconnect(); });
   peer.on('error', e => {
     if (e.type === 'unavailable-id') { peer.destroy(); hostGame(); }
-    else $('hostStatus').textContent = 'Error: ' + e.type;
+    else status('Error: ' + e.type);
   });
   peer.on('connection', conn => {
-    if (net.conn) { conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); }); return; }
+    // Reject only if a live game is already connected. A half-open, stale attempt gets replaced.
+    if (net.conn && net.conn.open && mode === 'host') { conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); }); return; }
+    try { net.conn && net.conn.close(); } catch (e) {}
     net.conn = conn;
+    status('A player found your room. Opening a direct connection…');
+    watchIce(conn, st => {
+      if (conn !== net.conn || mode === 'host') return;
+      if (st === 'failed') { status(BLOCKED_MSG + ' Still waiting, so they can retry.'); net.conn = null; }
+      else if (st === 'checking') status('A player found your room. Opening a direct connection…');
+    });
     conn.on('data', d => {
       if (d.t === 'hello') {
         names[1] = (d.name || 'Guest').slice(0, 12);
@@ -424,26 +461,50 @@ async function hostGame() {
       } else if (d.t === 'i') net.remoteInput = d.k;
       else if (d.t === 'e' && G) { G.p[1].emote = d.i; G.p[1].emoteT = 1.8; ev('pop'); }
     });
-    conn.on('close', () => disconnected());
+    conn.on('close', () => { if (conn === net.conn) disconnected(); });
   });
 }
 
+let joinAttempt = 0;
 async function joinGame() {
+  const status = t => { $('joinStatus').textContent = t; };
   const code = $('joinCode').value.trim().toUpperCase();
-  if (code.length !== 5) { $('joinStatus').textContent = 'Enter the 5-letter room code.'; return; }
-  $('joinStatus').textContent = 'Connecting…';
-  try { await loadPeer(); } catch (e) { $('joinStatus').textContent = e.message; return; }
+  if (code.length !== 5) { status('Enter the 5-letter room code.'); return; }
+  const attempt = ++joinAttempt;
+  const live = () => attempt === joinAttempt && mode !== 'guest';
+  status('Step 1/3: loading the online library…');
+  try { await loadPeer(); } catch (e) { status(e.message); return; }
   closeNet();
-  const peer = new Peer();
+  status('Step 2/3: reaching the matchmaking server…');
+  const peer = new Peer(PEER_OPTS);
   net.peer = peer;
-  peer.on('error', e => { $('joinStatus').textContent = e.type === 'peer-unavailable' ? 'Room not found.' : 'Error: ' + e.type; });
+  let stage = 'server';
+  const timer = setTimeout(() => {
+    if (!live()) return;
+    if (stage === 'server') status("Can't reach the matchmaking server (0.peerjs.com). A firewall, antivirus or network filter may be blocking it.");
+    else status(BLOCKED_MSG);
+    closeNet();
+  }, JOIN_TIMEOUT);
+  peer.on('error', e => {
+    if (!live()) return;
+    clearTimeout(timer);
+    status(e.type === 'peer-unavailable' ? 'Room not found. Check the code, and make sure the host is still on the Hosting screen.' : 'Error: ' + e.type);
+  });
   peer.on('open', () => {
-    const conn = peer.connect('bhk-kickoff-' + code);
+    if (!live()) return;
+    stage = 'p2p';
+    status('Step 3/3: room found, opening a direct connection to the host…');
+    const conn = peer.connect('bhk-kickoff-' + code, { reliable: true });
     net.conn = conn;
-    conn.on('open', () => send({ t: 'hello', name: names[1] }));
+    watchIce(conn, st => {
+      if (!live()) return;
+      if (st === 'checking') status('Step 3/3: trying routes to the host…');
+      if (st === 'failed') { clearTimeout(timer); status(BLOCKED_MSG); }
+    });
+    conn.on('open', () => { clearTimeout(timer); status('Connected! Starting…'); send({ t: 'hello', name: names[1] }); });
     conn.on('data', d => {
       if (d.t === 'hello') { names[0] = (d.name || 'Host').slice(0, 12); mode = 'guest'; newGame(); hideAll(); }
-      else if (d.t === 'full') $('joinStatus').textContent = 'That room is already full.';
+      else if (d.t === 'full') status('That room is already full.');
       else if (d.t === 's' && G) applySnap(d);
     });
     conn.on('close', () => disconnected());
@@ -789,22 +850,39 @@ function render() {
 }
 
 // ================= MAIN LOOP =================
-let last = performance.now(), acc = 0, overShown = false;
-function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow += dt;
+// The simulation and networking run on a ~60 Hz timer from a Web Worker, separate from drawing.
+// Browsers pause requestAnimationFrame for hidden or background windows. Without this, a host
+// who switched windows would freeze the match for both players.
+let simLast = performance.now(), acc = 0, overShown = false;
+function simTick() {
+  const now = performance.now(), dt = Math.min(0.25, (now - simLast) / 1000); simLast = now;
   if (G && (mode === 'local' || mode === 'cpu' || mode === 'host')) {
     acc += dt;
     while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
-    if (mode === 'host') {
-      net.sendTick++;
-      if (net.sendTick % 2 === 0 || G.events.length) send(snap());
-    }
+    if (mode === 'host') send(snap());
     for (const e of G.events) playEvent(e);
     G.events = [];
   } else if (mode === 'guest' && G) {
     const k = union(readSet(SET1), readSet(SET2)), ks = JSON.stringify(k);
     net.sendTick++;
     if (ks !== net.lastSent || net.sendTick % 15 === 0) { send({ t: 'i', k }); net.lastSent = ks; }
+  }
+}
+(function startSimClock() {
+  let fallback = null;
+  const useInterval = () => { if (!fallback) fallback = setInterval(simTick, 1000 / 60); };
+  try {
+    const src = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 60);'], { type: 'text/javascript' }));
+    const w = new Worker(src);
+    w.onmessage = () => { if (!fallback) simTick(); };
+    w.onerror = useInterval;   // workers can be refused on some file:// setups
+  } catch (e) { useInterval(); }
+})();
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow += dt;
+  if (mode === 'guest' && G) {
     // light client-side extrapolation between snapshots
     const b = G.ball; b.x += b.vx * dt * 0.5; b.y += b.vy * dt * 0.5;
   }
