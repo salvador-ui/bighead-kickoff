@@ -2,6 +2,8 @@
 
 Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no build step and no install.
 
+**Play:** https://salvador-ui.github.io/bighead-kickoff/
+
 **Download:** get the latest `bighead-kickoff-vX.Y.Z.html` from [Releases](https://github.com/salvador-ui/bighead-kickoff/releases/latest) and open it in a browser. The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Modes
