@@ -34,9 +34,14 @@ The simulation runs at a fixed 120 Hz timestep. All the tunable values are at th
 
 ## How online play works
 
-- The game uses [PeerJS](https://peerjs.com/), loaded from a CDN, to open a direct WebRTC connection between two browsers.
-- PeerJS's free public broker only introduces the two browsers to each other. Game data goes straight between them.
-- **Host** registers the room code with the broker and runs the authoritative simulation.
-- About 60 times a second, the host sends a snapshot to the guest. A snapshot holds the ball, both players, the score, the timer and the sound/effect events.
-- **Guest** sends only its key presses. The guest draws whatever the host sends and fills short gaps between snapshots by moving the ball along its last known speed.
-- Both players need an internet connection. On some strict networks, such as corporate or school networks or some mobile carriers, WebRTC can't connect without a TURN relay, and none is configured here.
+Both players need the file and an internet connection. Nothing else is needed: no accounts, port forwarding or shared network.
+
+- **Host** runs the actual match and sends the guest a snapshot of the game many times a second. A snapshot holds the ball, both players, the score, the timer and the sound/effect events.
+- **Guest** sends only its key presses, and draws whatever the host sends.
+
+The game connects in one of two ways. The HUD shows which one is in use.
+
+1. **Direct (WebRTC, through [PeerJS](https://peerjs.com/))**: the browsers connect straight to each other, with the lowest lag (60 snapshots/s). Many home routers and almost all mobile networks block this, though. The free public relay (TURN) servers that used to work around that have shut down.
+2. **Relay (fallback)**: if the direct connection hasn't opened within about 6 seconds, the guest switches automatically to a free public MQTT broker ([HiveMQ](https://www.hivemq.com/mqtt/public-mqtt-broker/), with test.mosquitto.org and EMQX as backups). The broker is reached over secure WebSockets, the same kind of connection any website uses, so it works on any network that can open web pages. It adds roughly 25 ms each way and sends 30 snapshots/s.
+
+The host listens on both at once, so the guest connects whichever way works. The relay is a public broker, so don't treat game traffic as private. It only contains positions, scores and names.

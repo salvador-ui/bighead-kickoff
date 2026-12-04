@@ -114,7 +114,7 @@ let mode = 'menu';           // menu | local | cpu | host | guest
 let G = null;                // game state
 let aiDiff = 1;
 let names = ['Player 1', 'Player 2'];
-const net = { peer: null, conn: null, remoteInput: { l: 0, r: 0, j: 0, k: 0 }, lastSent: '', sendTick: 0 };
+const net = { link: null, session: 0, cleanup: [], pendingEv: [], lastRx: 0, remoteInput: { l: 0, r: 0, j: 0, k: 0 }, lastSent: '', sendTick: 0 };
 const keys = {};
 let particles = [], trail = [], shake = 0, cheer = 0, timeNow = 0;
 
@@ -383,132 +383,198 @@ function gatherInputs(dt) {
   else if (mode === 'host') { a.input = union(s1, s2); b.input = { ...net.remoteInput }; }
 }
 
-// ================= NETWORK (PeerJS / WebRTC) =================
-// Two CDNs, in case one is blocked on the player's network.
-const PEER_CDNS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
-function loadPeer(i = 0) {
+// ================= NETWORK =================
+// Two transports behind one interface, a "link": { kind, send(msg), close() }.
+//  - direct: WebRTC through PeerJS. Lowest lag, but many routers and almost all mobile
+//    networks block it, and no free public relay (TURN) server is left to work around that.
+//  - relay:  a free public MQTT broker over secure WebSockets (wss://, the same as any website).
+//    A bit more lag, but it works on any network that can open web pages.
+// The host listens on both. The guest tries direct first, then falls back to the relay.
+
+function loadScript(urls, i = 0) {
   return new Promise((res, rej) => {
-    if (window.Peer) return res();
     const s = document.createElement('script');
-    s.src = PEER_CDNS[i];
+    s.src = urls[i];
     s.onload = res;
-    s.onerror = () => i + 1 < PEER_CDNS.length ? loadPeer(i + 1).then(res, rej)
-      : rej(new Error('Step 1 failed: could not download PeerJS. Online play needs an internet connection.'));
+    s.onerror = () => i + 1 < urls.length ? loadScript(urls, i + 1).then(res, rej) : rej(new Error('download failed'));
     document.head.appendChild(s);
   });
 }
-// STUN finds each player's public address; TURN relays traffic when a direct path is blocked.
-const PEER_OPTS = { debug: 1, config: { iceServers: [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
-] } };
-const JOIN_TIMEOUT = 20000;
-const BLOCKED_MSG = "Couldn't open a direct connection. One of your networks is probably blocking peer-to-peer traffic, as school, work or public Wi-Fi often does. Try a phone hotspot or home Wi-Fi.";
+const loadPeer = () => window.Peer ? Promise.resolve() : loadScript([
+  'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js']);
+const loadMqtt = () => window.mqtt ? Promise.resolve() : loadScript([
+  'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js', 'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js']);
 
-// Report the WebRTC (ICE) state of a connection while it's being set up.
-function watchIce(conn, onState) {
-  let last = '';
-  const iv = setInterval(() => {
-    const pc = conn.peerConnection;
-    if (!pc) return;
-    const st = pc.iceConnectionState;
-    if (st !== last) { last = st; onState(st); }
-    if (conn.open || st === 'failed' || st === 'closed') clearInterval(iv);
-  }, 250);
-  return () => clearInterval(iv);
-}
+const PEER_OPTS = { debug: 0, config: { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }
+] } };
+// Public MQTT brokers, fastest first. The guest searches all of them for the host's room.
+const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081', 'wss://broker.emqx.io:8084/mqtt'];
+const TOPIC = code => 'bighead-kickoff/v1/' + code;
+const DIRECT_WAIT = 6000;    // how long the guest gives the direct connection before using the relay
+const LINK_TIMEOUT = 6000;   // no messages for this long = the other player is gone
+
 const genCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
-const send = m => { if (net.conn && net.conn.open) net.conn.send(m); };
+const genId = () => Math.random().toString(36).slice(2, 10);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const send = m => { if (net.link) net.link.send(m); };
 
 function closeNet() {
-  try { net.conn && net.conn.close(); } catch (e) {}
-  try { net.peer && net.peer.destroy(); } catch (e) {}
-  net.conn = net.peer = null;
+  net.session++;
+  for (const fn of net.cleanup.splice(0)) { try { fn(); } catch (e) {} }
+  net.link = null; net.pendingEv = []; net.remoteInput = { l: 0, r: 0, j: 0, k: 0 };
 }
 
+function directLink(conn) {
+  return { kind: 'direct', conn, send: m => { if (conn.open) conn.send(m); }, close: () => conn.close() };
+}
+function relayLink(client, code, me, myId, peerId) {
+  const out = TOPIC(code) + (me === 'h' ? '/g' : '/h');
+  const link = { kind: 'relay', client, peerId,
+    send: m => client.publish(out, JSON.stringify({ ...m, from: myId, to: link.peerId || undefined }), { qos: 0 }),
+    close: () => client.end(true) };
+  return link;
+}
+function connectRelay(i) {
+  return new Promise((res, rej) => {
+    const c = mqtt.connect(RELAYS[i], { connectTimeout: 5000, reconnectPeriod: 0, clean: true });
+    let done = false;
+    const fail = () => { if (done) return; done = true; try { c.end(true); } catch (e) {} rej(new Error('relay ' + i)); };
+    c.on('connect', () => { if (done) return; done = true; res(c); });
+    c.on('error', fail);
+    setTimeout(fail, 6000);
+  });
+}
+const parse = buf => { try { return JSON.parse(buf.toString()); } catch (e) { return null; } };
+
+// ---------- host ----------
 async function hostGame() {
   const status = t => { $('hostStatus').textContent = t; };
-  show('hostBox'); $('hostCode').textContent = '·····'; status('Step 1/2: loading the online library…');
-  try { await loadPeer(); } catch (e) { status(e.message); return; }
   closeNet();
-  status('Step 2/2: reaching the matchmaking server…');
-  const code = genCode();
-  const peer = new Peer('bhk-kickoff-' + code, PEER_OPTS);
-  net.peer = peer;
-  const slow = setTimeout(() => { if (!peer.open) status("Can't reach the matchmaking server (0.peerjs.com). A firewall, antivirus or network filter may be blocking it."); }, 10000);
-  peer.on('open', () => { clearTimeout(slow); $('hostCode').textContent = code; status('Waiting for a friend to join… Keep this screen open.'); });
-  peer.on('disconnected', () => { if (!peer.destroyed && mode !== 'host') peer.reconnect(); });
-  peer.on('error', e => {
-    if (e.type === 'unavailable-id') { peer.destroy(); hostGame(); }
-    else status('Error: ' + e.type);
-  });
-  peer.on('connection', conn => {
-    // Reject only if a live game is already connected. A half-open, stale attempt gets replaced.
-    if (net.conn && net.conn.open && mode === 'host') { conn.on('open', () => { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); }); return; }
-    try { net.conn && net.conn.close(); } catch (e) {}
-    net.conn = conn;
-    status('A player found your room. Opening a direct connection…');
-    watchIce(conn, st => {
-      if (conn !== net.conn || mode === 'host') return;
-      if (st === 'failed') { status(BLOCKED_MSG + ' Still waiting, so they can retry.'); net.conn = null; }
-      else if (st === 'checking') status('A player found your room. Opening a direct connection…');
+  const sess = net.session, alive = () => sess === net.session && mode !== 'host';
+  show('hostBox'); $('hostCode').textContent = '·····'; status('Setting up your room…');
+  const code = genCode(), myId = genId();
+  let ready = false;
+  const markReady = () => {
+    if (ready || !alive()) return;
+    ready = true; $('hostCode').textContent = code; status('Waiting for a friend to join… Keep this screen open.');
+  };
+  const acceptGuest = (link, d) => {
+    net.link = link; net.lastRx = performance.now();
+    names[1] = (d.name || 'Guest').slice(0, 12);
+    send({ t: 'hello', name: names[0] });
+    mode = 'host'; newGame(); hideAll();
+  };
+  const onData = d => {
+    net.lastRx = performance.now();
+    if (d.t === 'i') net.remoteInput = d.k;
+    else if (d.t === 'e' && G) { G.p[1].emote = d.i; G.p[1].emoteT = 1.8; ev('pop'); }
+    else if (d.t === 'hello') send({ t: 'hello', name: names[0] });   // guest retried; answer again
+  };
+
+  // Relay listener (works on any network).
+  loadMqtt().then(async () => {
+    for (let i = 0; i < RELAYS.length; i++) {
+      let client;
+      try { client = await connectRelay(i); } catch (e) { continue; }
+      if (sess !== net.session) { client.end(true); return; }
+      net.cleanup.push(() => client.end(true));
+      client.subscribe(TOPIC(code) + '/h', { qos: 0 });
+      client.on('message', (topic, buf) => {
+        const d = parse(buf); if (!d || !d.from) return;
+        const l = net.link;
+        if (l && l.kind === 'relay' && d.from === l.peerId) { onData(d); return; }
+        if (d.t !== 'hello') return;
+        if (mode === 'host' || !alive()) { client.publish(TOPIC(code) + '/g', JSON.stringify({ t: 'full', to: d.from })); return; }
+        acceptGuest(relayLink(client, code, 'h', myId, d.from), d);
+      });
+      markReady();
+      return;
+    }
+  }).catch(() => {});
+
+  // Direct listener (lower lag when the networks allow it).
+  loadPeer().then(() => {
+    if (sess !== net.session) return;
+    const peer = new Peer('bhk-kickoff-' + code, PEER_OPTS);
+    net.cleanup.push(() => peer.destroy());
+    peer.on('open', markReady);
+    peer.on('error', () => {});   // the relay still works without PeerJS
+    peer.on('connection', conn => {
+      conn.on('data', d => {
+        const l = net.link;
+        if (l && l.conn === conn) { onData(d); return; }
+        if (d.t !== 'hello') return;
+        if (mode === 'host' || !alive()) { conn.send({ t: 'full' }); return; }
+        acceptGuest(directLink(conn), d);
+      });
+      conn.on('close', () => { if (net.link && net.link.conn === conn) disconnected(); });
     });
-    conn.on('data', d => {
-      if (d.t === 'hello') {
-        names[1] = (d.name || 'Guest').slice(0, 12);
-        send({ t: 'hello', name: names[0] });
-        mode = 'host'; newGame(); hideAll();
-      } else if (d.t === 'i') net.remoteInput = d.k;
-      else if (d.t === 'e' && G) { G.p[1].emote = d.i; G.p[1].emoteT = 1.8; ev('pop'); }
-    });
-    conn.on('close', () => { if (conn === net.conn) disconnected(); });
-  });
+  }).catch(() => {});
+
+  await sleep(12000);
+  if (!ready && alive()) status("Couldn't reach any online server. Check the internet connection. A firewall or antivirus may be blocking the game.");
 }
 
-let joinAttempt = 0;
+// ---------- guest ----------
 async function joinGame() {
   const status = t => { $('joinStatus').textContent = t; };
   const code = $('joinCode').value.trim().toUpperCase();
   if (code.length !== 5) { status('Enter the 5-letter room code.'); return; }
-  const attempt = ++joinAttempt;
-  const live = () => attempt === joinAttempt && mode !== 'guest';
-  status('Step 1/3: loading the online library…');
-  try { await loadPeer(); } catch (e) { status(e.message); return; }
   closeNet();
-  status('Step 2/3: reaching the matchmaking server…');
-  const peer = new Peer(PEER_OPTS);
-  net.peer = peer;
-  let stage = 'server';
-  const timer = setTimeout(() => {
-    if (!live()) return;
-    if (stage === 'server') status("Can't reach the matchmaking server (0.peerjs.com). A firewall, antivirus or network filter may be blocking it.");
-    else status(BLOCKED_MSG);
-    closeNet();
-  }, JOIN_TIMEOUT);
-  peer.on('error', e => {
-    if (!live()) return;
-    clearTimeout(timer);
-    status(e.type === 'peer-unavailable' ? 'Room not found. Check the code, and make sure the host is still on the Hosting screen.' : 'Error: ' + e.type);
-  });
-  peer.on('open', () => {
-    if (!live()) return;
-    stage = 'p2p';
-    status('Step 3/3: room found, opening a direct connection to the host…');
+  const sess = net.session, live = () => sess === net.session && mode !== 'guest';
+  const myId = genId();
+  let done = false, full = false;
+  const finish = (link, d) => {
+    if (done || !live()) return;
+    done = true; net.link = link; net.lastRx = performance.now();
+    names[0] = (d.name || 'Host').slice(0, 12);
+    mode = 'guest'; newGame(); hideAll();
+  };
+  const onData = (link, d) => {
+    if (d.t === 'hello') finish(link, d);
+    else if (d.t === 'full') { if (!done) full = true; }
+    else if (net.link === link) { net.lastRx = performance.now(); if (d.t === 's' && G) applySnap(d); }
+  };
+
+  // 1) direct
+  status('Step 1/2: trying a direct connection…');
+  const direct = (async () => {
+    await loadPeer();
+    const peer = new Peer(PEER_OPTS);
+    net.cleanup.push(() => peer.destroy());
+    await new Promise((res, rej) => { peer.on('open', res); peer.on('error', rej); });
     const conn = peer.connect('bhk-kickoff-' + code, { reliable: true });
-    net.conn = conn;
-    watchIce(conn, st => {
-      if (!live()) return;
-      if (st === 'checking') status('Step 3/3: trying routes to the host…');
-      if (st === 'failed') { clearTimeout(timer); status(BLOCKED_MSG); }
+    await new Promise((res, rej) => { conn.on('open', res); conn.on('error', rej); peer.on('error', rej); });
+    const link = directLink(conn);
+    conn.on('data', d => onData(link, d));
+    conn.on('close', () => { if (net.link === link) disconnected(); });
+    link.send({ t: 'hello', name: names[1] });
+    for (let i = 0; i < 30 && !done; i++) await sleep(100);
+  })().catch(() => {});
+  await Promise.race([direct, sleep(DIRECT_WAIT)]);
+  if (done || !live()) return;
+
+  // 2) relay
+  status('Step 2/2: direct connection blocked, connecting through the relay…');
+  try { await loadMqtt(); } catch (e) { status("Couldn't download the online library. Check the internet connection."); return; }
+  for (let i = 0; i < RELAYS.length && !done && live(); i++) {
+    let client;
+    try { client = await connectRelay(i); } catch (e) { continue; }
+    if (!live()) { client.end(true); return; }
+    net.cleanup.push(() => client.end(true));
+    const link = relayLink(client, code, 'g', myId, null);
+    client.subscribe(TOPIC(code) + '/g', { qos: 0 });
+    client.on('message', (topic, buf) => {
+      const d = parse(buf); if (!d || (d.to && d.to !== myId)) return;
+      if (d.t === 'hello') link.peerId = d.from;
+      onData(link, d);
     });
-    conn.on('open', () => { clearTimeout(timer); status('Connected! Starting…'); send({ t: 'hello', name: names[1] }); });
-    conn.on('data', d => {
-      if (d.t === 'hello') { names[0] = (d.name || 'Host').slice(0, 12); mode = 'guest'; newGame(); hideAll(); }
-      else if (d.t === 'full') status('That room is already full.');
-      else if (d.t === 's' && G) applySnap(d);
-    });
-    conn.on('close', () => disconnected());
-  });
+    for (let k = 0; k < 5 && !done && live(); k++) { link.send({ t: 'hello', name: names[1] }); await sleep(700); }
+    if (!done) client.end(true);
+  }
+  if (done || !live()) return;
+  status(full ? 'That room is already full.' : 'Room not found. Check the code, and make sure the host still has the Hosting screen open.');
 }
 
 function disconnected() {
@@ -523,7 +589,7 @@ function snap() {
   const g = G, b = g.ball;
   return { t: 's', b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
     p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy)]),
-    s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner, ev: g.events };
+    s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner, ev: net.pendingEv };
 }
 function applySnap(d) {
   const g = G, b = g.ball;
@@ -806,7 +872,8 @@ function drawHUD() {
   if (g.time <= 10 && !g.golden && g.phase === 'play' && Math.floor(timeNow * 4) % 2) { ctx.fillStyle = '#ff5a5f'; ctx.fillText(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, cx, 43); }
   if (mode === 'host' || mode === 'guest') {
     ctx.font = '700 11px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left';
-    ctx.fillText(mode === 'host' ? '● ONLINE · you are BLUE' : '● ONLINE · you are RED', 12, H - 10);
+    const via = net.link && net.link.kind === 'relay' ? 'RELAY' : 'DIRECT';
+    ctx.fillText(`● ONLINE (${via}) · you are ${mode === 'host' ? 'BLUE' : 'RED'}`, 12, H - 10);
   }
 }
 
@@ -859,7 +926,12 @@ function simTick() {
   if (G && (mode === 'local' || mode === 'cpu' || mode === 'host')) {
     acc += dt;
     while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
-    if (mode === 'host') send(snap());
+    if (mode === 'host') {
+      // 60 snapshots/s direct, 30/s through the relay (be gentle with the free public broker).
+      net.pendingEv.push(...G.events);
+      net.sendTick++;
+      if (!net.link || net.link.kind === 'direct' || net.sendTick % 2 === 0) { send(snap()); net.pendingEv = []; }
+    }
     for (const e of G.events) playEvent(e);
     G.events = [];
   } else if (mode === 'guest' && G) {
@@ -867,6 +939,7 @@ function simTick() {
     net.sendTick++;
     if (ks !== net.lastSent || net.sendTick % 15 === 0) { send({ t: 'i', k }); net.lastSent = ks; }
   }
+  if ((mode === 'host' || mode === 'guest') && performance.now() - net.lastRx > LINK_TIMEOUT) disconnected();
 }
 (function startSimClock() {
   let fallback = null;
