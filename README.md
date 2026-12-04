@@ -6,7 +6,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 
 ## Modes
 
-- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal or Hard.
+- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard or Expert.
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
 
@@ -17,7 +17,12 @@ Before each match you choose:
 | Team size | 1v1, 2v2, 3v3, 4v4, 5v5 |
 | Field | Auto, Classic (960 px), Wide (1.5×), Big (2×), Huge (2.7×). Auto picks a bigger field for bigger teams. |
 | Match length | 1, 1½, 2, 3 or 5 minutes |
-| Bots | Easy, Normal, Hard |
+| Bots | Easy, Normal, Hard, Expert |
+| Sprint | On / Off |
+| Double jump | On / Off |
+| Jump height | Low, Normal, High, Moon |
+
+Sprint, double jump and jump height can also be changed in the middle of a match: press `P` or the ⚙ button in the top-right corner. Online, only the host can change them, and the changes reach everyone at once. Offline, the match pauses while the panel is open.
 
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
@@ -25,12 +30,14 @@ In team games, bots take roles instead of all chasing the ball. Each team sends 
 
 ## Controls
 
-| | Move | Jump | Kick | Emotes |
-|---|---|---|---|---|
-| Player 1 / solo / online | `A` `D` | `W` | `Space` / `S` | `1`–`4` |
-| Player 2 (local) | `←` `→` | `↑` | `↓` / `Enter` | `7`–`0` |
+| | Move | Jump | Kick | Sprint | Emotes |
+|---|---|---|---|---|---|
+| Player 1 / solo / online | `A` `D` | `W` | `Space` / `S` | `Shift` / `E` | `1`–`4` |
+| Player 2 (local) | `←` `→` | `↑` | `↓` / `Enter` | `Right Shift` / `/` / `Numpad 0` | `7`–`0` |
 
-Playing solo or online, either set of keys works. Press `Esc` to go back to the menu or leave a room.
+Playing solo or online, either set of keys works. Press `P` for match settings, and `Esc` to go back to the menu or leave a room.
+
+**Sprint** (hold while running) gives 45% more speed for about 1.2 seconds, and the blue stamina bar refills after a short pause. With **double jump** on, press jump again in the air.
 
 Touching the ball fills your **power meter**. When it's full, your next kick is a **fire shot** that stuns any opponent it hits. Headers send the ball on toward the other goal.
 

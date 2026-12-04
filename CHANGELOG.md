@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.0.0 (2026-12-04)
+
+Sprint, double jump, adjustable jump height, and a much tougher CPU.
+
+### New
+- **Sprint.** Hold the sprint key while running for 45% more speed: `Shift` or `E` for Player 1, `Right Shift`, `/` or `Numpad 0` for Player 2. Sprinting uses a blue stamina bar that lasts about 1.2 seconds and refills after a short pause. The bar shows in the scoreboard in 1v1, and under each name tag in team and online games. **Sprint: On/Off** is a match setting (on by default).
+- **Double jump.** Press jump again in the air for a second jump. **Double jump: On/Off** is a match setting (off by default).
+- **Jump height:** Low, Normal, High or Moon (0.6×, 1×, 1.5× and 2.2× the normal height). The stadium roof now stops players as well as the ball.
+- **Change settings in the middle of a match:** press `P` or the ⚙ button in the top-right corner to change sprint, double jump and jump height.
+  - **Online:** the host's changes reach everyone straight away, with a notice on screen. Guests see the current values.
+  - **Offline:** the match pauses while the panel is open.
+- **Expert CPU level** (bots named "Master"). Expert reacts faster, reads the ball further ahead, runs slightly faster, and picks its shots: it shoots when the shot would go in, when an opponent is closing in, or to clear its own box. Otherwise it dribbles closer first, and it saves a full fire shot for a shot that's on target.
+- Bots use sprint (Normal and up) and double jump (Hard and up) when those are on.
+
+### Changed
+- **Hard is harder:** it now saves its fire shot for a shot that's on target, and sprints to the ball.
+- Player 2's `Right Shift` is now the sprint key instead of a kick key. Player 2 kicks with `↓` or `Enter`.
+- In simulated 1v1 matches against a scripted stand-in player, Expert won 16–0, Hard won 21–5 and Normal drew 13–13. Expert beat Hard 10–1.
+
 ## v2.1.0 (2026-12-04)
 
 Online play feels much less laggy for guests, especially on WiFi.

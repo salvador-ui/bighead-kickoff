@@ -42,6 +42,7 @@
   .team li{padding:3px 0;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
   .tag{font-size:11px;opacity:.6;flex:none}
   .tag.you{color:#ffd23f;opacity:1}
+  #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
 <body>
@@ -61,8 +62,10 @@
       <button id="bJoin" class="alt">Join online</button>
     </div>
     <div class="keys">
-      <b>Player 1 / solo:</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>Space</kbd> or <kbd>S</kbd> kick · <kbd>1</kbd>–<kbd>4</kbd> emotes<br>
-      <b>Player 2:</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> or <kbd>Enter</kbd> kick · <kbd>7</kbd>–<kbd>0</kbd> emotes<br>
+      <b>Player 1 / solo:</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>Space</kbd> or <kbd>S</kbd> kick · <kbd>Shift</kbd> or <kbd>E</kbd> sprint · <kbd>1</kbd>–<kbd>4</kbd> emotes<br>
+      <b>Player 2:</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> or <kbd>Enter</kbd> kick · <kbd>Right Shift</kbd> or <kbd>/</kbd> sprint · <kbd>7</kbd>–<kbd>0</kbd> emotes<br>
+      <b>Sprint</b> gives a short burst of speed and uses the blue stamina bar, which refills after a moment.<br>
+      <kbd>P</kbd> or the ⚙ button: change sprint, double jump and jump height during a match.<br>
       Touch the ball to charge your <b>power meter</b>. When it's full, your next kick is a <b>fire shot</b> that stuns any opponent it hits.<br>
       Play 1v1 up to 5v5. Bots fill any empty spots, and bigger fields scroll to follow the action.<br>
       <kbd>Esc</kbd> back to the menu
@@ -124,9 +127,20 @@
   </div>
 </div>
 
+<!-- IN-MATCH SETTINGS -->
+<button id="gear" title="Match settings (P)" hidden>⚙</button>
+<div class="overlay" id="live" hidden style="background:rgba(8,12,24,.45)">
+  <div class="panel">
+    <h2>Match settings</h2>
+    <div class="sub" id="liveHint"></div>
+    <div id="liveOpts"></div>
+    <button class="green" id="bLiveClose">Back to the match</button>
+  </div>
+</div>
+
 <script>
 "use strict";
-const VERSION = '2.1.0';
+const VERSION = '3.0.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -158,23 +172,34 @@ const FIELDS = { S: { w: 960, label: 'Classic' }, M: { w: 1440, label: 'Wide' },
 const AUTO_FIELD = [null, 'S', 'M', 'L', 'XL', 'XL'];   // "Auto" field, by team size
 const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
-const DIFF_NAMES = ['Easy', 'Normal', 'Hard'], BOT_NAMES = ['Rookie', 'Pro', 'Legend'];
-const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0 });
+const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master'];
+const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0 });
+// Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
+// refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
+const SPRINT_MUL = 1.45, SPRINT_DRAIN = 85, SPRINT_REGEN = 32, SPRINT_PAUSE = 0.6, SPRINT_MIN = 20;
+// Jump height setting: multiplies how high a jump goes (launch speed scales with its square root).
+const JUMP_H = [0.6, 1, 1.5, 2.2], JUMP_NAMES = ['Low', 'Normal', 'High', 'Moon'];
+const DOUBLE_JUMP = 0.9;        // a double jump launches at 90% of a normal jump
+// Settings the host can change in the middle of a match (the rest only in the lobby).
+const LIVE_KEYS = ['sprint', 'dbl', 'jump'];
 const SUBTITLE = 'Big-head street soccer · 1v1 up to 5v5';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ================= SETTINGS =================
-const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1 };
+const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1, sprint: 1, dbl: 0, jump: 1 };
 const TIMES = [60, 90, 120, 180, 300];
 function sanitizeSettings(s) {
   const o = { ...DEFAULTS, ...(s && typeof s === 'object' ? s : {}) };
   o.teamSize = clamp(o.teamSize | 0, 1, 5);
   if (o.field !== 'auto' && !Object.prototype.hasOwnProperty.call(FIELDS, o.field)) o.field = 'auto';
   if (!TIMES.includes(o.time)) o.time = 90;
-  o.diff = clamp(o.diff | 0, 0, 2);
+  o.diff = clamp(o.diff | 0, 0, DIFF_NAMES.length - 1);
   o.p2Team = o.p2Team === 0 ? 0 : 1;
-  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team };
+  o.sprint = o.sprint === 0 ? 0 : 1;
+  o.dbl = o.dbl === 1 ? 1 : 0;
+  o.jump = clamp(o.jump | 0, 0, JUMP_H.length - 1);
+  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team, sprint: o.sprint, dbl: o.dbl, jump: o.jump };
 }
 let settings = sanitizeSettings(null);
 try { settings = sanitizeSettings(JSON.parse(localStorage.getItem('bhk-settings') || 'null')); } catch (e) {}
@@ -225,6 +250,7 @@ function makePlayer(i, n, slot, diff) {
   const team = teamOf(i, n), k = i % n;
   const p = { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true,
     kickT: 0, kickHit: false, prevK: 0, meter: 0, emote: -1, emoteT: 0, stun: 0, touchCD: 0,
+    stam: 100, sprinting: false, stamWait: 0, diff, prevJ: 0, airJumps: 0,
     input: { ...ZERO_IN }, speedMul: 1, aiTimer: 0, aiPlan: { ...ZERO_IN }, role: 'chase', zone: 0, zones: 0, dribble: false,
     look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length], name: '', ctrl: { type: 'ai' }, id: '' };
   setSlot(p, slot, diff);
@@ -232,8 +258,8 @@ function makePlayer(i, n, slot, diff) {
 }
 // Point a player at a (possibly new) controller, e.g. when a guest joins or a bot takes over.
 function setSlot(p, slot, diff) {
-  p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || '';
-  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0][diff] : 1;
+  p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || ''; p.diff = diff;
+  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04][diff] : 1;
   p.input = { ...ZERO_IN }; p.aiPlan = { ...ZERO_IN }; p.aiTimer = 0;
 }
 
@@ -257,6 +283,7 @@ function kickoff() {
   const g = G;
   for (const p of g.p) {
     p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
+    p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
   }
   Object.assign(g.ball, { x: FW / 2, y: 130, vx: (Math.random() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
   g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
@@ -325,10 +352,25 @@ function stepPlayers(dt) {
 function stepPlayer(p, dt) {
   const g = G;
   const inp = p.stun > 0 ? ZERO_IN : p.input;
-  p.vx = (inp.r - inp.l) * MOVE * p.speedMul;
-  if (inp.j && p.onGround) { p.vy = -JUMP; p.onGround = false; ev('jump', p.x, p.y, p.i); }
+  // sprint: needs a little stamina to start, then runs until the bar is empty or the key is let go
+  const moving = inp.r !== inp.l;
+  if (g.settings.sprint && inp.s && moving && p.stam > (p.sprinting ? 0 : SPRINT_MIN)) {
+    if (!p.sprinting) ev('dash', p.x, p.y, p.i);
+    p.sprinting = true; p.stam = Math.max(0, p.stam - SPRINT_DRAIN * dt); p.stamWait = SPRINT_PAUSE;
+  } else {
+    p.sprinting = false;
+    if (p.stamWait > 0) p.stamWait -= dt; else p.stam = Math.min(100, p.stam + SPRINT_REGEN * dt);
+  }
+  p.vx = (inp.r - inp.l) * MOVE * p.speedMul * (p.sprinting ? SPRINT_MUL : 1);
+  const jv = JUMP * Math.sqrt(JUMP_H[g.settings.jump] || 1);
+  if (inp.j && p.onGround) { p.vy = -jv; p.onGround = false; ev('jump', p.x, p.y, p.i); }
+  else if (g.settings.dbl && inp.j && !p.prevJ && !p.onGround && p.airJumps < 1) {   // double jump: a fresh press in the air
+    p.vy = -jv * DOUBLE_JUMP; p.airJumps++; ev('jump', p.x, p.y, p.i);
+  }
+  p.prevJ = inp.j;
   p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-  if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; }
+  if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; p.airJumps = 0; }
+  if (p.y - HEAD_OFF - HEAD_R < 0) { p.y = HEAD_OFF + HEAD_R; p.vy = Math.max(0, p.vy); }   // the roof
   // head bonks the crossbar from below
   const inGoal = p.x < GOAL_W + 14 || p.x > FW - GOAL_W - 14;
   const headTop = p.y - HEAD_OFF - HEAD_R;
@@ -479,11 +521,33 @@ function assignRoles() {
   }
 }
 
+// Hard and Expert bots: would a kick right now go in? Simulates the kick up to the goal line and
+// counts an opponent's head or body in the way as a block.
+function shotOnTarget(p) {
+  const b = G.ball, dir = p.side ? -1 : 1, goalX = p.side ? GOAL_W : FW - GOAL_W, s = 1 / 60, fire = p.meter >= 100;
+  let x = b.x, y = b.y;
+  let vx = dir * (fire ? 1000 : 610) + p.vx * 0.3, vy = (fire ? -150 : b.y < p.y - 30 ? -400 : -300) + Math.min(0, p.vy * 0.3);
+  const opp = G.p.filter(o => o.side !== p.side);
+  for (let t = 0; t < 2.5; t += s) {
+    vy += BALL_GRAV * s;
+    if (!fire) { vx *= 1 - AIR_DRAG * s; vy *= 1 - AIR_DRAG * s; }
+    x += vx * s; y += vy * s;
+    if (y > GROUND - b.r) { y = GROUND - b.r; vy = -vy * BALL_BOUNCE; vx *= 0.985; }
+    if (y < b.r) { y = b.r; vy = Math.abs(vy) * 0.7; }
+    for (const o of opp) {
+      if (Math.hypot(x - o.x, y - (o.y - HEAD_OFF)) < HEAD_R + 16 || (Math.abs(x - o.x) < 24 && y > o.y - 62)) return false;
+    }
+    if ((x - goalX) * dir >= 0) return y > GOAL_TOP + BAR + b.r;    // reached the goal line: under the bar?
+    if (Math.abs(vx) < 60) return false;                            // runs out of steam first
+  }
+  return false;
+}
+
 function aiThink(p, dt) {
-  const b = G.ball, dir = p.side ? -1 : 1, diff = G.settings.diff;
+  const b = G.ball, dir = p.side ? -1 : 1, diff = p.diff;
   p.aiTimer -= dt;
   if (p.aiTimer > 0) { p.input = { ...p.aiPlan, k: 0 }; return; }
-  p.aiTimer = [0.14, 0.07, 0.025][diff];
+  p.aiTimer = [0.14, 0.07, 0.025, 0.012][diff];
   const ownGoal = p.side ? FW - GOAL_W : GOAL_W;          // x of my goal mouth
   const ballUp = (b.x - ownGoal) * dir;                    // how far up the field the ball is
   let attack = p.role === 'chase', target = p.x, bx = b.x;
@@ -498,7 +562,7 @@ function aiThink(p, dt) {
   }
   if (attack) {
     // Simulate the ball forward and pick the first point we can reach in time at a playable height.
-    const horizon = [0.35, 0.8, 1.3][diff], s = 1 / 60, spd = MOVE * p.speedMul;
+    const horizon = [0.35, 0.8, 1.3, 1.6][diff], s = 1 / 60, spd = MOVE * p.speedMul;
     let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
     for (let t = 0; t <= horizon; t += s) {
       vy += BALL_GRAV * s; vx *= 1 - AIR_DRAG * s; x += vx * s; y += vy * s;
@@ -515,25 +579,44 @@ function aiThink(p, dt) {
     p.dribble = G.n > 1 && toGoal > 650 && !pressed && b.y > GROUND - 60;
     if (p.dribble && (b.x - p.x) * dir > 0 && (b.x - p.x) * dir < 45) target = b.x + dir * 60;   // run through it
   } else p.dribble = false;
+  const ahead = (b.x - p.x) * dir;
+  const canKick = !p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80;
+  let kick = canKick && Math.random() < [0.35, 0.7, 0.95, 1][diff];
+  if (kick && diff >= 2 && attack) {
+    // Hard / Expert pick their shots: shoot when it would go in, when an opponent is closing in,
+    // when the ball is near their own goal (clear it), or from close range. Otherwise they carry
+    // the ball forward first, and a full fire shot is saved for a shot that's on target.
+    const toGoal = ((p.side ? GOAL_W : FW - GOAL_W) - b.x) * dir;
+    const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < (diff === 3 ? 120 : 160) && (o.x - b.x) * dir > -30);
+    const pick = diff === 3 || p.meter >= 100;      // Hard only gets picky with a fire shot
+    if (pick && !(ballUp < 380 || pressed || (toGoal < 260 && p.meter < 100) || shotOnTarget(p))) {
+      kick = false;
+      if (b.y > GROUND - 60) target = b.x + dir * 60;                  // run through it to dribble
+    }
+  }
   target = clamp(target, 30, FW - 30);
   const dx = target - p.x;
-  const plan = { l: dx < -10 ? 1 : 0, r: dx > 10 ? 1 : 0, j: 0, k: 0 };
-  const near = Math.abs(b.x - p.x) < 90;
-  if (near && b.y < p.y - 115 && b.y > p.y - 240 && b.vy > -150) plan.j = 1;
+  const plan = { l: dx < -10 ? 1 : 0, r: dx > 10 ? 1 : 0, j: 0, k: kick ? 1 : 0, s: 0 };
+  const near = Math.abs(b.x - p.x) < 90, reach = 240 * (0.55 + 0.45 * (JUMP_H[G.settings.jump] || 1));
+  if (near && p.onGround && b.y < p.y - 115 && b.y > p.y - reach && b.vy > -150) plan.j = 1;
+  // double jump (Hard / Expert): near the top of a jump with the ball still above the head
+  if (G.settings.dbl && diff >= 2 && !p.onGround && p.airJumps < 1 && p.vy > -140 && Math.abs(b.x - p.x) < 70 &&
+      b.y < p.y - HEAD_OFF - 45 && b.y > p.y - HEAD_OFF - 260 && b.vy > -200) plan.j = p.prevJ ? 0 : 1;
   // ball behind me and low: hop over it instead of shoving it into my own net
   if (attack && (bx - p.x) * dir < -6 && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && diff > 0) plan.j = 1;
-  const ahead = (b.x - p.x) * dir;
-  if (!p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80 && Math.random() < [0.35, 0.7, 0.95][diff]) plan.k = 1;
-  if (Math.random() < [0.18, 0.06, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
+  // sprint to the ball when it's far (better bots sprint more readily)
+  if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > [101, 70, 40, 25][diff]) plan.s = 1;
+  if (Math.random() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
   p.aiPlan = plan;
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
 }
 
 // ================= INPUT =================
-const SET1 = { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'] };
-const SET2 = { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter', 'ShiftRight'] };
-const readSet = s => ({ l: +s.l.some(k => keys[k]), r: +s.r.some(k => keys[k]), j: +s.j.some(k => keys[k]), k: +s.k.some(k => keys[k]) });
-const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k });
+const SET1 = { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'] };
+const SET2 = { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'] };
+const held = list => +list.some(k => keys[k]);
+const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s) });
+const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s });
 
 addEventListener('keydown', e => {
   const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
@@ -541,8 +624,13 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   keys[e.code] = true;
   sendGuestInput(false);    // online guest: send now instead of waiting up to 16 ms for the next tick
-  if (e.code === 'Escape') { if (mode !== 'menu' || $('menu').hidden) toMenu(); return; }
+  if (e.code === 'Escape') {
+    if (!$('live').hidden) closeLive();
+    else if (mode !== 'menu' || $('menu').hidden) toMenu();
+    return;
+  }
   if (!G || typing) return;
+  if (e.code === 'KeyP') { if ($('live').hidden) openLive(); else closeLive(); return; }
   const d = e.code.startsWith('Digit') ? +e.code[5] : -1;
   if (d >= 1 && d <= 4) emoteKey('1', d - 1);
   else if ([7, 8, 9, 0].includes(d)) emoteKey('2', [7, 8, 9, 0].indexOf(d));
@@ -786,7 +874,7 @@ function hostReceive(d, id, ch) {
   g.lastRx = performance.now();
   if (d.t === 'i' && d.k && typeof d.k === 'object') {
     if (typeof d.q === 'number') { if (d.q <= g.lastInSeq) return; g.lastInSeq = d.q; }   // late or out of order
-    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0 };
+    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0, s: d.k.s ? 1 : 0 };
   } else if (d.t === 'pi') { if (typeof d.c === 'number') hostSendTo(g, { t: 'po', c: d.c }); }
   else if (d.t === 'po') { if (typeof d.c === 'number') g.rtt = smoothRtt(g.rtt, d.c); }
   else if (d.t === 'e' && G && net.phase === 'match') {
@@ -833,15 +921,24 @@ function reslot(s, old) {
 }
 function hostSetOption(key, val) {
   const r = net.room;
-  if (!r || net.phase !== 'lobby') return;
+  if (!r) return;
   const next = sanitizeSettings({ ...r.settings, [key]: val });
-  const slots = reslot(next, r.slots);
-  if (!slots) { setLobbyStatus(`Too many players for ${next.teamSize}v${next.teamSize}.`); return; }
-  r.settings = next; r.slots = slots;
+  if (net.phase === 'match') {
+    // mid-match only the "live" settings can change; everyone's match picks them up at once
+    if (!LIVE_KEYS.includes(key) || next[key] === r.settings[key]) return;
+    r.settings = next;
+    if (G) { G.settings[key] = next[key]; toast(liveNotice(key, next[key])); }
+  } else {
+    const slots = reslot(next, r.slots);
+    if (!slots) { setLobbyStatus(`Too many players for ${next.teamSize}v${next.teamSize}.`); return; }
+    r.settings = next; r.slots = slots;
+    setLobbyStatus('');
+  }
   settings = sanitizeSettings({ ...settings, ...next }); saveSettings();
-  setLobbyStatus('');
   rosterChanged();
+  renderLive();
 }
+const liveNotice = (k, v) => k === 'jump' ? `Jump height: ${JUMP_NAMES[v]}` : `${k === 'dbl' ? 'Double jump' : 'Sprint'} ${v ? 'on' : 'off'}`;
 function hostStartMatch() {
   const r = net.room;
   if (!r || !r.ready) return;
@@ -968,6 +1065,9 @@ function guestRoster(d, first) {
   } else {
     if (prevPhase !== 'match') hideAll();
     if (G && G.p.length === slots.length) G.p.forEach((p, i) => setGuestView(p, slots[i]));
+    // the host changed a live setting mid-match
+    if (G) for (const k of LIVE_KEYS) if (G.settings[k] !== s[k]) { G.settings[k] = s[k]; toast(liveNotice(k, s[k])); }
+    renderLive();
   }
 }
 const setGuestView = (p, x) => { p.name = x[0]; p.id = x[2]; p.ctrl = x[1] ? { type: 'remote', id: x[2] } : { type: 'ai' }; };
@@ -984,7 +1084,8 @@ function guestSnap(d) {
   // Just joined mid-match: skip the sounds of the last half second instead of replaying them.
   if (justArrived && Array.isArray(d.ev)) for (const e of d.ev) if (Array.isArray(e) && e[0] > net.lastEvId) net.lastEvId = e[0];
   if (G.matchId !== sm.matchId) { resetSmoothing(); sm.matchId = G.matchId; }
-  const me = myPredicted(), saved = me && { x: me.x, y: me.y, vx: me.vx, vy: me.vy, kickT: me.kickT };
+  const me = myPredicted(), saved = me && { x: me.x, y: me.y, vx: me.vx, vy: me.vy, kickT: me.kickT,
+    stam: me.stam, sprinting: me.sprinting, stamWait: me.stamWait };
   applySnap(d);
   if (me) Object.assign(me, saved);            // own player: keep the prediction, correct it below
   bufferSnap(d);
@@ -1098,7 +1199,8 @@ const r1 = v => Math.round(v * 10) / 10;
 function snap() {
   const g = G, b = g.ball;
   return { t: 's', q: ++net.snapSeq, m: g.matchId, ht: Math.round(performance.now()), b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
-    p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy)]),
+    p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy),
+      Math.round(p.stam), p.sprinting ? 1 : 0]),
     s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner,
     // Every event from the last half second, each with an id. A lost snapshot can't drop a
     // sound or goal effect, and guests play each id only once.
@@ -1107,14 +1209,19 @@ function snap() {
 function applySnap(d) {
   const g = G, b = g.ball;
   if (Array.isArray(d.b)) [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b;
-  d.p.forEach((a, i) => { const p = g.p[i]; if (p && Array.isArray(a)) [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a; });
+  d.p.forEach((a, i) => {
+    const p = g.p[i];
+    if (!p || !Array.isArray(a)) return;
+    [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a;
+    p.stam = typeof a[9] === 'number' ? a[9] : 100; p.sprinting = !!a[10];
+  });
   if (Array.isArray(d.s)) g.score = d.s;
   g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
   if (Array.isArray(d.ev)) for (const e of d.ev) {
     if (Array.isArray(e) && typeof e[0] === 'number' && e[0] > net.lastEvId) {
       net.lastEvId = e[0];
       // own jump/swing: already played by the prediction
-      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing') && myPredicted()) continue;
+      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing' || e[1] === 'dash') && myPredicted()) continue;
       playEvent(e.slice(1));
     }
   }
@@ -1156,6 +1263,7 @@ const SFX = {
   goal: () => { noise(2.2, 0.35, 900, 0.4, 0.25); SFX.whistle(); [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.25, 'square', 0.06, 0, i * 0.1)); },
   stun: () => { tone(900, 0.4, 'triangle', 0.12, 300); },
   pop: () => tone(700, 0.08, 'sine', 0.1, 1100),
+  dash: () => { noise(0.16, 0.05, 1400, 0.6, 0.02); tone(220, 0.1, 'sine', 0.03, 420); },
   end: () => { tone(2100, 0.25, 'sine', 0.12); tone(2100, 0.25, 'sine', 0.12, 0, 0.3); tone(2100, 0.6, 'sine', 0.12, 0, 0.6); }
 };
 
@@ -1166,6 +1274,7 @@ function playEvent([type, x, y]) {
   if (type === 'kick' || type === 'head') burst(x, y, 6, ['#fff', '#ddd'], 160);
   if (type === 'fire') burst(x, y, 22, ['#ffd23f', '#ff7b00', '#ff3b00'], 320);
   if (type === 'bounce') burst(x, y + 12, 4, ['#c9b48a'], 90);
+  if (type === 'dash') burst(x, y - 4, 8, ['#e8e2cf', '#c9b48a'], 120);
   if (type === 'stun') burst(x, y, 14, ['#ffd23f', '#fff'], 220);
   if (type === 'goal') { burst(x, y, 70, ['#ffd23f', '#2f7bff', '#ff4757', '#1fb86b', '#fff'], 520, true); cheer = 3; shake = 12; }
 }
@@ -1344,6 +1453,15 @@ function isMine(p) { return net.role === 'guest' ? p.i === net.mySlot : p.ctrl.t
 function drawPlayer(p) {
   const T = TEAM[p.side], L = p.look, dir = p.side ? -1 : 1, b = G.ball;
   const hx = p.x, hy = p.y - HEAD_OFF, f = footPos(p);
+  // sprint: speed lines trailing behind
+  if (p.sprinting && Math.abs(p.vx) > 1) {
+    const back = -Math.sign(p.vx);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      const yy = p.y - 20 - k * 22 - ((timeNow * 60 + k * 7) % 6), x0 = p.x + back * (24 + (k % 2) * 10);
+      ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 + back * (18 + k * 4), yy); ctx.stroke();
+    }
+  }
   // shadow
   const sh = clamp(1 - (GROUND - p.y) / 300, 0.3, 1);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 3, 30 * sh, 7 * sh, 0, 0, 7); ctx.fill();
@@ -1419,6 +1537,10 @@ function drawPlayer(p) {
     ctx.font = '700 12px Segoe UI'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(p.name, hx, ty);
     ctx.fillStyle = mine ? '#ffd23f' : '#fff'; ctx.fillText(p.name, hx, ty);
+    if (G.settings.sprint && p.stam < 99.5) {     // stamina, only while it isn't full
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(hx - 18, ty + 10, 36, 3);
+      ctx.fillStyle = p.stam < SPRINT_MIN ? '#8a93b0' : '#4fd1ff'; ctx.fillRect(hx - 18, ty + 10, 36 * p.stam / 100, 3);
+    }
     if (G.n > 1) {
       ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(hx - 18, ty + 5, 36, 4);
       ctx.fillStyle = p.meter >= 100 ? '#ff8c1a' : '#ffd23f'; ctx.fillRect(hx - 18, ty + 5, 36 * p.meter / 100, 4);
@@ -1481,6 +1603,12 @@ function drawHUD() {
       ctx.fillStyle = full ? `hsl(${30 + 15 * Math.sin(timeNow * 12)},100%,55%)` : '#ffd23f';
       const fw = mw * g.p[s].meter / 100;
       if (fw > 1) { rrect(s ? mx : mx + mw - fw, 38, fw, 9, 5); ctx.fill(); }
+      if (g.settings.sprint) {   // stamina under the power meter
+        const st = g.p[s].stam, sw = mw * st / 100;
+        ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(mx, 50, mw, 4);
+        ctx.fillStyle = st < SPRINT_MIN ? '#8a93b0' : '#4fd1ff';
+        if (sw > 0.5) ctx.fillRect(s ? mx : mx + mw - sw, 50, sw, 4);
+      }
     }
   }
   ctx.textAlign = 'center'; ctx.font = '900 24px Segoe UI';
@@ -1613,7 +1741,7 @@ function simTick() {
   if (net.role === 'guest') guestNetTick();
   if (net.role === 'guest' && G && net.phase === 'match') guestPredict();
   const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
-  if (!simulating) { acc = 0; return; }
+  if (!simulating || livePaused()) { acc = 0; return; }
   acc += dt;
   while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
   if (net.role === 'host') {
@@ -1656,6 +1784,7 @@ function loop(now) {
   const isOver = G && G.phase === 'over' && mode !== 'menu';
   if (isOver && !overShown) showOver();
   if (!isOver && overShown) { $('over').hidden = true; overShown = false; }
+  updateGear();
   requestAnimationFrame(loop);
 }
 
@@ -1665,7 +1794,7 @@ function myTeams() {
   return [...new Set(G.p.filter(p => p.ctrl.type === 'key').map(p => p.side))];
 }
 function showOver() {
-  overShown = true;
+  overShown = true; closeLive();
   const g = G, mine = myTeams();
   let title;
   if (g.winner === -1) title = 'DRAW!';
@@ -1682,8 +1811,33 @@ function showOver() {
 }
 
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
+
+// ---------- in-match settings (⚙ button or P) ----------
+// Offline the match pauses while it's open. Online it keeps running, and only the host can change
+// anything; guests see the current values.
+const liveEditable = () => mode === 'local' || mode === 'cpu' || net.role === 'host';
+const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu');
+function openLive() { if (!G || G.phase === 'over') return; $('live').hidden = false; renderLive(); }
+function closeLive() { $('live').hidden = true; }
+function renderLive() {
+  if ($('live').hidden || !G) return;
+  renderOpts($('liveOpts'), G.settings, LIVE_KEYS, liveEditable(), setLiveOption);
+  $('liveHint').textContent = net.role === 'guest' ? 'Only the host can change these.'
+    : mode === 'online' ? 'Changes apply to everyone straight away. The match keeps running.' : 'The match is paused.';
+}
+function setLiveOption(k, v) {
+  if (net.role === 'host') { hostSetOption(k, v); return; }
+  if (!G || !liveEditable() || G.settings[k] === v) return;
+  G.settings[k] = v; toast(liveNotice(k, v));
+  settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings();
+  renderLive();
+}
+function updateGear() {
+  const show = !!G && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live'].every(id => $(id).hidden);
+  if ($('gear').hidden === show) $('gear').hidden = !show;
+}
 function toMenu() {
   if (net.role === 'host') hostBroadcast({ t: 'bye' });
   else if (net.role === 'guest') send({ t: 'bye' });
@@ -1698,7 +1852,10 @@ const OPTS = {
   teamSize: { label: 'Team size', values: [1, 2, 3, 4, 5], text: v => `${v}v${v}` },
   field: { label: 'Field', values: ['auto', 'S', 'M', 'L', 'XL'], text: v => v === 'auto' ? 'Auto' : FIELDS[v].label },
   time: { label: 'Match length', values: TIMES, text: v => `${v / 60 | 0}:${String(v % 60).padStart(2, '0')}` },
-  diff: { label: 'Bots', values: [0, 1, 2], text: v => DIFF_NAMES[v] },
+  diff: { label: 'Bots', values: [0, 1, 2, 3], text: v => DIFF_NAMES[v] },
+  sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
+  dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
+  jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
   p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
     current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
 };
@@ -1731,6 +1888,7 @@ function renderSetup() {
   const s = settings, n = s.teamSize, local = setupMode === 'local';
   const list = ['teamSize', 'field', 'time'];
   if (!local || n > 1) list.push('diff');
+  list.push('sprint', 'dbl', 'jump');
   if (local) list.push('p2Team');
   renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
   let who;
@@ -1756,7 +1914,7 @@ function renderLobby() {
     ? (r.ready ? `Share the room code. ${r.guests.size ? `${r.guests.size} friend${r.guests.size > 1 ? 's' : ''} connected.` : 'Bots play any empty spots.'}` : 'Creating your room…')
     : 'Waiting for the host to start the match…';
   if (!s || !slots) return;
-  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff'], host, hostSetOption);
+  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump'], host, hostSetOption);
   const n = s.teamSize;
   for (const t of [0, 1]) {
     const ul = $(t ? 'teamB' : 'teamA');
@@ -1793,6 +1951,8 @@ $('bAgain').onclick = () => {
   else if (G) { newGame(G.settings, buildLocalSlots(G.settings, mode)); hideAll(); }
 };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = toMenu);
+$('gear').onclick = () => { ac(); $('gear').blur(); openLive(); };   // blur: Space/Enter mustn't re-click it
+$('bLiveClose').onclick = closeLive;
 
 function fit() {
   const s = Math.min(innerWidth / W, innerHeight / H) * 0.98;
