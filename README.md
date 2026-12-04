@@ -66,4 +66,6 @@ The host listens on both at once, so each guest connects whichever way works, an
 
 On a direct connection, snapshots, inputs and pings go over a separate WebRTC channel that never resends lost packets or holds newer ones back. This avoids stutter when WiFi drops a packet. Every message has a sequence number, so late or out-of-order ones are ignored. Sound and goal events are repeated in the snapshots for half a second, so a lost packet can't drop one. Guests send their keys the moment they change. The host's lobby shows each guest's ping.
 
+Guests also hide the lag on their own screen. A guest moves its own player locally the moment a key is pressed, then eases toward the host's position as snapshots confirm it. Everything else (the ball and the other players) is drawn slightly in the past, blending smoothly between snapshots. The delay grows when snapshots arrive unevenly and shrinks when they don't.
+
 The relay is a public broker, so don't treat game traffic as private. It only contains positions, scores and names.

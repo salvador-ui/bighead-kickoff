@@ -264,7 +264,13 @@ function kickoff() {
 }
 
 function setBanner(text, t) { G.banner = text; G.bannerT = t; }
-function ev(type, x, y) { G.events.push([type, Math.round(x || 0), Math.round(y || 0)]); }
+// `who` (a player index) tags a player's own jump/swing, so a guest that already played it
+// locally (see guest prediction) doesn't play it a second time when the host's copy arrives.
+function ev(type, x, y, who) {
+  const e = [type, Math.round(x || 0), Math.round(y || 0)];
+  if (who !== undefined) e.push(who);
+  G.events.push(e);
+}
 
 // ================= PHYSICS =================
 function footPos(p) {
@@ -302,26 +308,7 @@ function touch(p) {
 
 function stepPlayers(dt) {
   const g = G;
-  for (const p of g.p) {
-    const inp = p.stun > 0 ? ZERO_IN : p.input;
-    p.vx = (inp.r - inp.l) * MOVE * p.speedMul;
-    if (inp.j && p.onGround) { p.vy = -JUMP; p.onGround = false; ev('jump', p.x, p.y); }
-    p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; }
-    // head bonks the crossbar from below
-    const inGoal = p.x < GOAL_W + 14 || p.x > FW - GOAL_W - 14;
-    const headTop = p.y - HEAD_OFF - HEAD_R;
-    if (inGoal && p.vy < 0 && headTop < GOAL_TOP + BAR && p.y > GOAL_TOP + BAR + 40) {
-      p.y = GOAL_TOP + BAR + HEAD_OFF + HEAD_R; p.vy = 0;
-    }
-    p.x = clamp(p.x, 28, FW - 28);
-    if (inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y); }
-    p.prevK = inp.k;
-    if (p.kickT > 0) p.kickT = Math.max(0, p.kickT - dt);
-    if (p.stun > 0) p.stun -= dt;
-    if (p.touchCD > 0) p.touchCD -= dt;
-    if (g.phase === 'play') p.meter = Math.min(100, p.meter + dt * 2.5);
-  }
+  for (const p of g.p) stepPlayer(p, dt);
   // opponents push each other apart (teammates can run through each other)
   const ps = g.p, minD = HEAD_R * 2 - 4;
   for (let a = 0; a < ps.length; a++) for (let c = a + 1; c < ps.length; c++) {
@@ -333,6 +320,28 @@ function stepPlayers(dt) {
       A.x = clamp(A.x - o, 28, FW - 28); B.x = clamp(B.x + o, 28, FW - 28);
     }
   }
+}
+// One player's movement, jump and kick swing. Online guests also run this for their own player.
+function stepPlayer(p, dt) {
+  const g = G;
+  const inp = p.stun > 0 ? ZERO_IN : p.input;
+  p.vx = (inp.r - inp.l) * MOVE * p.speedMul;
+  if (inp.j && p.onGround) { p.vy = -JUMP; p.onGround = false; ev('jump', p.x, p.y, p.i); }
+  p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; }
+  // head bonks the crossbar from below
+  const inGoal = p.x < GOAL_W + 14 || p.x > FW - GOAL_W - 14;
+  const headTop = p.y - HEAD_OFF - HEAD_R;
+  if (inGoal && p.vy < 0 && headTop < GOAL_TOP + BAR && p.y > GOAL_TOP + BAR + 40) {
+    p.y = GOAL_TOP + BAR + HEAD_OFF + HEAD_R; p.vy = 0;
+  }
+  p.x = clamp(p.x, 28, FW - 28);
+  if (inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y, p.i); }
+  p.prevK = inp.k;
+  if (p.kickT > 0) p.kickT = Math.max(0, p.kickT - dt);
+  if (p.stun > 0) p.stun -= dt;
+  if (p.touchCD > 0) p.touchCD -= dt;
+  if (g.phase === 'play') p.meter = Math.min(100, p.meter + dt * 2.5);
 }
 
 function stepBall(dt) {
@@ -613,6 +622,7 @@ function closeNet() {
   Object.assign(net, { role: null, phase: null, room: null, link: null, lastRx: 0, hostId: '', code: '',
     settings: null, slots: null, mySlot: -1, lastSent: '',
     snapSeq: 0, evSeq: 0, evLog: [], inSeq: 0, lastSnapSeq: 0, lastEvId: 0, rtt: 0 });
+  resetSmoothing();
 }
 
 // Messages that go stale within a frame or two. On a direct link they use a separate "fast"
@@ -973,7 +983,103 @@ function guestSnap(d) {
   }
   // Just joined mid-match: skip the sounds of the last half second instead of replaying them.
   if (justArrived && Array.isArray(d.ev)) for (const e of d.ev) if (Array.isArray(e) && e[0] > net.lastEvId) net.lastEvId = e[0];
+  if (G.matchId !== sm.matchId) { resetSmoothing(); sm.matchId = G.matchId; }
+  const me = myPredicted(), saved = me && { x: me.x, y: me.y, vx: me.vx, vy: me.vy, kickT: me.kickT };
   applySnap(d);
+  if (me) Object.assign(me, saved);            // own player: keep the prediction, correct it below
+  bufferSnap(d);
+  if (me) reconcile(me, d.p[me.i]);
+}
+
+// ---------- guest smoothing and prediction ----------
+// Snapshots arrive unevenly on WiFi, and the host's view of this guest's own player is a full
+// round trip old. So a guest:
+//  - draws everyone else and the ball a little in the past, blending between the two snapshots
+//    around that moment (interpolation). The delay adapts to how unevenly snapshots arrive.
+//  - runs its own player's movement locally from its own keys (prediction), so moving, jumping
+//    and swinging respond at once. Each snapshot is compared with where the prediction was one
+//    round trip ago, and any difference is eased out; a big one (a kickoff, a collision the
+//    guest didn't see) snaps to the host's position.
+const sm = { buf: [], off: 0, offSet: false, iv: 16, jit: 0, delay: 50, hist: [], acc: 0, last: 0, matchId: -1 };
+function resetSmoothing() {
+  Object.assign(sm, { buf: [], off: 0, offSet: false, iv: 16, jit: 0, delay: 50, hist: [], acc: 0, last: performance.now(), matchId: -1 });
+}
+function myPredicted() {
+  if (net.role !== 'guest' || !G) return null;
+  const p = G.p[net.mySlot];
+  return p && p.ctrl.type === 'remote' && p.id === net.myId ? p : null;
+}
+const PLAYERS_MOVE = ph => ph === 'play' || ph === 'goal' || ph === 'over';
+
+function bufferSnap(d) {
+  if (typeof d.ht !== 'number' || !Array.isArray(d.b)) return;
+  const now = performance.now(), sample = now - d.ht;     // host->guest clock offset + this snapshot's travel time
+  // The fastest snapshot sets the baseline; it drifts up slowly in case the clocks or the route change.
+  if (!sm.offSet || sample < sm.off) { sm.off = sample; sm.offSet = true; } else sm.off += (sample - sm.off) * 0.002;
+  sm.jit = sm.jit * 0.95 + (sample - sm.off) * 0.05;     // how late snapshots usually are beyond the fastest
+  const prev = sm.buf[sm.buf.length - 1];
+  if (prev && d.ht > prev.ht) sm.iv = sm.iv * 0.9 + (d.ht - prev.ht) * 0.1;
+  const want = clamp(sm.iv * 1.5 + sm.jit * 2 + 4, 20, 160);
+  sm.delay += (want - sm.delay) * 0.05;
+  if (prev && d.ht <= prev.ht) return;
+  sm.buf.push({ ht: d.ht, b: d.b.slice(0, 4), p: d.p.map(a => Array.isArray(a) ? [a[0], a[1], a[7], a[8]] : [0, 0, 0, 0]) });
+  if (sm.buf.length > 40) sm.buf.shift();
+}
+
+// Each frame: put the ball and the other players where they were `sm.delay` ms ago in host time.
+function guestSmooth() {
+  const buf = sm.buf; if (!G || !buf.length) return;
+  const t = performance.now() - sm.off - sm.delay;
+  let a = buf[0], b = null;
+  for (let i = buf.length - 1; i >= 0; i--) if (buf[i].ht <= t) { a = buf[i]; b = buf[i + 1] || null; break; }
+  const f = b ? clamp((t - a.ht) / (b.ht - a.ht), 0, 1) : 0;
+  const ext = b ? 0 : clamp(t - a.ht, 0, 100) / 1000;    // no newer snapshot yet: carry on briefly from the last one
+  const at = (A, B, grav, floor) => {
+    if (B) return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+    return [A[0] + A[2] * ext, Math.min(floor, A[1] + A[3] * ext + 0.5 * grav * ext * ext)];
+  };
+  const bl = G.ball;
+  [bl.x, bl.y] = at(a.b, b && b.b, BALL_GRAV, GROUND - bl.r);
+  const me = myPredicted();
+  G.p.forEach((p, i) => { if (p !== me && a.p[i]) [p.x, p.y] = at(a.p[i], b && b.p[i], GRAV, GROUND); });
+}
+
+// Run from the 60 Hz sim clock: step this guest's own player at the same 120 Hz as the host.
+function guestPredict() {
+  const now = performance.now(), dt = Math.min(0.25, (now - sm.last) / 1000); sm.last = now;
+  const me = myPredicted();
+  if (!me || !PLAYERS_MOVE(G.phase)) { sm.acc = 0; sm.hist = []; return; }
+  me.input = union(readSet(SET1), readSet(SET2));
+  sm.acc += dt;
+  while (sm.acc >= STEP) { stepPlayer(me, STEP); sm.acc -= STEP; }
+  for (const e of G.events) playEvent(e);      // own jump/swing sounds, straight away
+  G.events = [];
+  sm.hist.push({ t: now, x: me.x, y: me.y });
+  while (sm.hist.length && now - sm.hist[0].t > 1500) sm.hist.shift();
+}
+
+// Compare the host's position for this guest's player with where the prediction had it one round
+// trip ago (that's the moment the host's snapshot reflects).
+function reconcile(me, s) {
+  if (!Array.isArray(s)) return;
+  const hardSnap = () => {
+    [me.x, me.y, me.kickT] = [s[0], s[1], s[2]]; me.vx = s[7]; me.vy = s[8];
+    me.onGround = me.y >= GROUND - 0.5; sm.hist = [];
+  };
+  if (!PLAYERS_MOVE(G.phase) || !sm.hist.length) { hardSnap(); return; }
+  const then = performance.now() - (net.rtt || 100), h = sm.hist;
+  let k = h.length - 1;
+  while (k > 0 && h[k].t > then) k--;
+  const A = h[k], B = h[k + 1];
+  const f = B ? clamp((then - A.t) / (B.t - A.t), 0, 1) : 0;
+  const hx = B ? A.x + (B.x - A.x) * f : A.x, hy = B ? A.y + (B.y - A.y) * f : A.y;
+  const ex = s[0] - hx, ey = s[1] - hy;
+  if (Math.hypot(ex, ey) > 90) { hardSnap(); return; }
+  // ease out a fifth of the error per snapshot; ignore tiny timing noise
+  const cx = Math.abs(ex) > 3 ? ex * 0.2 : 0, cy = Math.abs(ey) > 3 ? ey * 0.2 : 0;
+  if (!cx && !cy) return;
+  me.x = clamp(me.x + cx, 28, FW - 28); me.y = Math.min(GROUND, me.y + cy);
+  for (let i = k; i < h.length; i++) { h[i].x += cx; h[i].y += cy; }   // so the same error isn't corrected twice
 }
 
 function guestNetTick() {
@@ -991,7 +1097,7 @@ function leaveOnline(msg) { toMenu(); if (msg) $('menuSub').textContent = msg; }
 const r1 = v => Math.round(v * 10) / 10;
 function snap() {
   const g = G, b = g.ball;
-  return { t: 's', q: ++net.snapSeq, m: g.matchId, b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
+  return { t: 's', q: ++net.snapSeq, m: g.matchId, ht: Math.round(performance.now()), b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
     p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy)]),
     s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner,
     // Every event from the last half second, each with an id. A lost snapshot can't drop a
@@ -1005,7 +1111,12 @@ function applySnap(d) {
   if (Array.isArray(d.s)) g.score = d.s;
   g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
   if (Array.isArray(d.ev)) for (const e of d.ev) {
-    if (Array.isArray(e) && typeof e[0] === 'number' && e[0] > net.lastEvId) { net.lastEvId = e[0]; playEvent(e.slice(1)); }
+    if (Array.isArray(e) && typeof e[0] === 'number' && e[0] > net.lastEvId) {
+      net.lastEvId = e[0];
+      // own jump/swing: already played by the prediction
+      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing') && myPredicted()) continue;
+      playEvent(e.slice(1));
+    }
   }
 }
 
@@ -1500,6 +1611,7 @@ function simTick() {
   net.tick++;
   if (net.role === 'host' && net.room) hostNetTick();
   if (net.role === 'guest') guestNetTick();
+  if (net.role === 'guest' && G && net.phase === 'match') guestPredict();
   const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
   if (!simulating) { acc = 0; return; }
   acc += dt;
@@ -1532,10 +1644,7 @@ function simTick() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow += dt;
-  if (net.role === 'guest' && G) {
-    // light client-side extrapolation between snapshots
-    const b = G.ball; b.x += b.vx * dt * 0.5; b.y += b.vy * dt * 0.5;
-  }
+  if (net.role === 'guest' && G) guestSmooth();
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
   if (cheer > 0) cheer -= dt;
   for (const t of toasts) t.t -= dt;

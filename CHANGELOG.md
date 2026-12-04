@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Online play feels much less laggy for guests, especially on WiFi.
+
+### Improved
+- **Your own player responds instantly when you're a guest.** Your computer moves your player as soon as you press a key, instead of waiting a round trip for the host. If the host's position differs, the difference is eased out; a big one (a kickoff, a collision) snaps to the host's position.
+- **Other players and the ball move smoothly** instead of stuttering when WiFi delivers snapshots unevenly. Guests draw them a little in the past and blend between snapshots; the delay adapts to the connection (about 25 ms on a good one).
+- Your own jump and kick sounds play straight away, without a second copy from the host.
+
 ## v2.0.0 (2026-12-04)
 
 Team play, bigger fields and a proper online lobby.
