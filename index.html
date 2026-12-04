@@ -10,12 +10,13 @@
   canvas{display:block;border-radius:14px;box-shadow:0 12px 50px #000a}
   .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,12,24,.72);backdrop-filter:blur(3px)}
   .overlay[hidden]{display:none}
-  .panel{background:linear-gradient(#222b47,#1a2138);border:2px solid #34416b;border-radius:18px;padding:26px 30px;width:min(470px,90vw);text-align:center;box-shadow:0 20px 60px #0009}
+  .panel{background:linear-gradient(#222b47,#1a2138);border:2px solid #34416b;border-radius:18px;padding:24px 28px;width:min(500px,92vw);max-height:94vh;overflow:auto;box-sizing:border-box;text-align:center;box-shadow:0 20px 60px #0009}
   h1{margin:0 0 4px;font-size:40px;letter-spacing:1px;color:#ffd23f;text-shadow:0 4px 0 #b0640a,0 6px 14px #000a;font-weight:900}
-  h2{margin:0 0 14px;font-size:26px}
-  .sub{opacity:.7;margin-bottom:18px;font-size:14px}
+  h2{margin:0 0 12px;font-size:26px}
+  .sub{opacity:.7;margin-bottom:16px;font-size:14px}
   button{font:inherit;font-weight:700;font-size:17px;border:0;border-radius:12px;padding:12px 16px;margin:5px 0;width:100%;cursor:pointer;color:#fff;background:#3b6cff;box-shadow:0 4px 0 #2747b3;transition:transform .08s}
   button:hover{filter:brightness(1.12)} button:active{transform:translateY(3px);box-shadow:0 1px 0 #2747b3}
+  button:disabled{cursor:default;opacity:.5;filter:none;transform:none}
   button.alt{background:#ff5a5f;box-shadow:0 4px 0 #b3363a}
   button.green{background:#1fb86b;box-shadow:0 4px 0 #13804a}
   button.ghost{background:#3a4466;box-shadow:0 4px 0 #262d47}
@@ -26,6 +27,21 @@
   kbd{background:#3a4466;border-radius:5px;padding:1px 6px;font-family:inherit;font-size:12px}
   .status{min-height:20px;font-size:14px;color:#9fb3ff;margin-top:8px}
   .label{font-size:13px;opacity:.7;text-align:left;margin-top:8px}
+  .ver{font-size:11px;opacity:.4;margin-top:10px}
+  .opt{display:flex;align-items:center;gap:10px;margin:7px 0;text-align:left}
+  .optl{width:120px;font-size:13px;opacity:.85;flex:none}
+  .seg{display:flex;gap:4px;flex:1}
+  .seg button{flex:1;margin:0;padding:7px 2px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f;min-width:0;white-space:nowrap}
+  .seg button.on{background:#3b6cff;box-shadow:0 3px 0 #2747b3}
+  .seg button.on:disabled{opacity:.9}
+  .hint{font-size:12.5px;opacity:.7;margin:8px 0 4px;line-height:1.5}
+  .teams{display:flex;gap:10px;margin:12px 0 4px}
+  .team{flex:1;background:#0003;border-radius:12px;padding:8px 10px;text-align:left;border-top:4px solid}
+  .team h3{margin:0 0 6px;font-size:14px;letter-spacing:1px}
+  .team ul{list-style:none;margin:0;padding:0;font-size:14px}
+  .team li{padding:3px 0;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
+  .tag{font-size:11px;opacity:.6;flex:none}
+  .tag.you{color:#ffd23f;opacity:1}
 </style>
 </head>
 <body>
@@ -35,15 +51,11 @@
 <div class="overlay" id="menu">
   <div class="panel">
     <h1>BIGHEAD KICKOFF</h1>
-    <div class="sub">1v1 big-head street soccer</div>
+    <div class="sub" id="menuSub">Big-head street soccer · 1v1 up to 5v5</div>
     <div class="label">Your name</div>
     <input id="name" maxlength="12" placeholder="Player">
-    <button class="green" id="bLocal">Local 2 Players (same keyboard)</button>
-    <div class="row">
-      <button id="bEasy" class="ghost">CPU Easy</button>
-      <button id="bNorm">CPU Normal</button>
-      <button id="bHard" class="alt">CPU Hard</button>
-    </div>
+    <button class="green" id="bCpu">Play vs CPU</button>
+    <button class="ghost" id="bLocal">Local multiplayer (same keyboard)</button>
     <div class="row">
       <button id="bHost">Host online</button>
       <button id="bJoin" class="alt">Join online</button>
@@ -51,20 +63,41 @@
     <div class="keys">
       <b>Player 1 / solo:</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>Space</kbd> or <kbd>S</kbd> kick · <kbd>1</kbd>–<kbd>4</kbd> emotes<br>
       <b>Player 2:</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> or <kbd>Enter</kbd> kick · <kbd>7</kbd>–<kbd>0</kbd> emotes<br>
-      Touch the ball to charge your <b>power meter</b>. When it's full, your next kick is a <b>fire shot</b> that stuns anyone it hits.<br>
+      Touch the ball to charge your <b>power meter</b>. When it's full, your next kick is a <b>fire shot</b> that stuns any opponent it hits.<br>
+      Play 1v1 up to 5v5. Bots fill any empty spots, and bigger fields scroll to follow the action.<br>
       <kbd>Esc</kbd> back to the menu
     </div>
+    <div class="ver" id="ver"></div>
   </div>
 </div>
 
-<!-- HOST -->
-<div class="overlay" id="hostBox" hidden>
+<!-- MATCH SETUP (vs CPU / local) -->
+<div class="overlay" id="setup" hidden>
   <div class="panel">
-    <h2>Hosting a match</h2>
-    <div class="sub">Give your friend this room code</div>
-    <div class="code" id="hostCode">·····</div>
-    <div class="status" id="hostStatus">Connecting to the server…</div>
-    <button class="ghost" data-back>Cancel</button>
+    <h2 id="setupTitle">Match setup</h2>
+    <div id="setupOpts"></div>
+    <div class="hint" id="setupHint"></div>
+    <button class="green" id="bStart">Start match</button>
+    <button class="ghost" data-back>Back</button>
+  </div>
+</div>
+
+<!-- ONLINE LOBBY -->
+<div class="overlay" id="lobby" hidden>
+  <div class="panel">
+    <h2 style="margin-bottom:2px">Room <span class="code" id="lobbyCode" style="font-size:34px;letter-spacing:6px">·····</span></h2>
+    <div class="sub" id="lobbyHint"></div>
+    <div id="lobbyOpts"></div>
+    <div class="teams">
+      <div class="team" style="border-color:#2f7bff"><h3 style="color:#8ab8ff">BLUE</h3><ul id="teamA"></ul></div>
+      <div class="team" style="border-color:#ff4757"><h3 style="color:#ff9aa3">RED</h3><ul id="teamB"></ul></div>
+    </div>
+    <div class="status" id="lobbyStatus"></div>
+    <div class="row">
+      <button class="ghost" id="bSwitch">Switch team</button>
+      <button class="green" id="bLobbyStart">Start match</button>
+    </div>
+    <button class="ghost" data-back>Leave room</button>
   </div>
 </div>
 
@@ -85,61 +118,148 @@
     <h1 id="overTitle">YOU WIN!</h1>
     <div class="sub" id="overScore"></div>
     <button class="green" id="bAgain">Play again</button>
+    <button id="bToLobby">Back to lobby</button>
     <div class="status" id="overStatus"></div>
-    <button class="ghost" data-back>Main menu</button>
+    <button class="ghost" id="bOverBack" data-back>Main menu</button>
   </div>
 </div>
 
 <script>
 "use strict";
+const VERSION = '2.0.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+// Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
+const W = 960, H = 540;
 // Tuned against frame-by-frame measurements of the reference clip:
 // floaty ball (low gravity + light air drag), short hops, tall goals, ~600px/s kicks.
-const W = 960, H = 540, GROUND = 470, GOAL_W = 88, GOAL_TOP = 222, BAR = 10;
+const GROUND = 470, GOAL_W = 88, GOAL_TOP = 222, BAR = 10;
 const GRAV = 1700, BALL_GRAV = 560, MOVE = 270, JUMP = 600;
 const AIR_DRAG = 0.25, BALL_BOUNCE = 0.62, GROUND_FRICTION = 0.9, BALL_MAX = 1100;
 const BALL_R = 13, HEAD_R = 29, FOOT_R = 11, BODY_R = 18, HEAD_OFF = 80;
-const KICK_T = 0.24, MATCH_TIME = 90, STEP = 1 / 120;
+const KICK_T = 0.24, STEP = 1 / 120;
 const EMOJI = ['😂', '😡', '😎', '😭'];
 const TEAM = [
-  { main: '#2f7bff', dark: '#1b4fc0', skin: '#f2c29b', hair: '#3a2416', name: 'BLUE' },
-  { main: '#ff4757', dark: '#b8222f', skin: '#d9a07a', hair: '#ff8c1a', name: 'RED' }
+  { main: '#2f7bff', dark: '#1b4fc0', name: 'BLUE' },
+  { main: '#ff4757', dark: '#b8222f', name: 'RED' }
 ];
+// One look per slot so teammates are easy to tell apart. Slot 0 keeps the original 1v1 faces.
+// hair: 0 spiky, 1 mohawk, 2 buzz cut, 3 afro, 4 swept fringe
+const LOOKS = [
+  [{ hair: 0, hc: '#3a2416', brow: '#2a1a10', skin: '#f2c29b' }, { hair: 3, hc: '#1d140c', brow: '#1d140c', skin: '#8d5a3b' },
+   { hair: 2, hc: '#151515', brow: '#151515', skin: '#c68d5e' }, { hair: 4, hc: '#e8c15a', brow: '#a8842a', skin: '#f6d0b0' },
+   { hair: 1, hc: '#2b2b2b', brow: '#2b2b2b', skin: '#a86b48' }],
+  [{ hair: 1, hc: '#ff8c1a', brow: '#b85d00', skin: '#d9a07a' }, { hair: 4, hc: '#3a2416', brow: '#2a1a10', skin: '#f2c29b' },
+   { hair: 3, hc: '#2b1a0e', brow: '#2b1a0e', skin: '#6e4630' }, { hair: 0, hc: '#f1e05a', brow: '#b0a030', skin: '#ffdbb8' },
+   { hair: 2, hc: '#5a3a22', brow: '#3a2416', skin: '#c68d5e' }]
+];
+const NUMBERS = [[10, 7, 4, 11, 1], [9, 8, 5, 3, 2]];
+const FIELDS = { S: { w: 960, label: 'Classic' }, M: { w: 1440, label: 'Wide' }, L: { w: 1920, label: 'Big' }, XL: { w: 2560, label: 'Huge' } };
+const AUTO_FIELD = [null, 'S', 'M', 'L', 'XL', 'XL'];   // "Auto" field, by team size
+const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
+const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
+const DIFF_NAMES = ['Easy', 'Normal', 'Hard'], BOT_NAMES = ['Rookie', 'Pro', 'Legend'];
+const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0 });
+const SUBTITLE = 'Big-head street soccer · 1v1 up to 5v5';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-// ================= STATE =================
-let mode = 'menu';           // menu | local | cpu | host | guest
-let G = null;                // game state
-let aiDiff = 1;
-let names = ['Player 1', 'Player 2'];
-const net = { link: null, session: 0, cleanup: [], lastRx: 0, remoteInput: { l: 0, r: 0, j: 0, k: 0 }, lastSent: '', sendTick: 0,
-  snapSeq: 0, lastSnapSeq: 0, inSeq: 0, lastInSeq: 0, evSeq: 0, evLog: [], lastEvId: 0, rtt: 0 };
-const keys = {};
-let particles = [], trail = [], shake = 0, cheer = 0, timeNow = 0;
+// ================= SETTINGS =================
+const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1 };
+const TIMES = [60, 90, 120, 180, 300];
+function sanitizeSettings(s) {
+  const o = { ...DEFAULTS, ...(s && typeof s === 'object' ? s : {}) };
+  o.teamSize = clamp(o.teamSize | 0, 1, 5);
+  if (o.field !== 'auto' && !Object.prototype.hasOwnProperty.call(FIELDS, o.field)) o.field = 'auto';
+  if (!TIMES.includes(o.time)) o.time = 90;
+  o.diff = clamp(o.diff | 0, 0, 2);
+  o.p2Team = o.p2Team === 0 ? 0 : 1;
+  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team };
+}
+let settings = sanitizeSettings(null);
+try { settings = sanitizeSettings(JSON.parse(localStorage.getItem('bhk-settings') || 'null')); } catch (e) {}
+function saveSettings() { try { localStorage.setItem('bhk-settings', JSON.stringify(settings)); } catch (e) {} }
+const fieldKey = s => s.field === 'auto' ? AUTO_FIELD[s.teamSize] : s.field;
+const fieldWidth = s => FIELDS[fieldKey(s)].w;
 
-function makePlayer(side) {
-  return { side, x: side ? W - 230 : 230, y: GROUND, vx: 0, vy: 0, onGround: true,
-    kickT: 0, kickHit: false, prevK: 0, meter: 0, emote: -1, emoteT: 0, stun: 0, touchCD: 0,
-    input: { l: 0, r: 0, j: 0, k: 0 }, speedMul: 1, aiTimer: 0, aiPlan: { l: 0, r: 0, j: 0, k: 0 } };
+// ================= STATE =================
+let mode = 'menu';             // menu | local | cpu | online
+let G = null;                  // the match being played (null in menus and lobbies)
+let FW = W;                    // field width of the current match
+let world = null;              // pre-rendered background for the current field
+let setupMode = 'cpu';         // which match the setup screen is preparing
+const keys = {};
+let particles = [], trail = [], toasts = [], shake = 0, cheer = 0, timeNow = 0;
+const cam = { x: 0, z: 1, snap: true };
+const net = {
+  role: null,                  // 'host' | 'guest' | null
+  phase: null,                 // 'lobby' | 'match' (online only)
+  session: 0, cleanup: [], tick: 0, lastSent: '',
+  snapSeq: 0, evSeq: 0, evLog: [],      // host: snapshot sequence numbers, recent events for redundancy
+  room: null,                  // host: { code, myId, settings, slots, guests, matchId, relay, ready }
+  link: null, lastRx: 0, myId: '', hostId: '', code: '', settings: null, slots: null, mySlot: -1,   // guest
+  inSeq: 0, lastSnapSeq: 0, lastEvId: 0, rtt: 0
+};
+
+// ================= SLOTS & PLAYERS =================
+// A slot is one player position. Index order: blue slots 0..n-1, then red slots 0..n-1.
+// slot.ctrl: { type: 'key', set: '1' | '2' | 'any' }   a keyboard on this computer
+//            { type: 'remote', id }                      an online guest
+//            { type: 'ai' }                              a bot
+const teamOf = (i, n) => i < n ? 0 : 1;
+const botName = (i, n, diff) => n === 1 ? 'CPU ' + BOT_NAMES[diff] : `${BOT_NAMES[diff]} ${i % n + 1}`;
+const botSlot = (i, n, diff) => ({ ctrl: { type: 'ai' }, name: botName(i, n, diff), id: '' });
+const emptySlots = s => Array.from({ length: s.teamSize * 2 }, (_, i) => botSlot(i, s.teamSize, s.diff));
+
+function buildLocalSlots(s, m) {
+  const n = s.teamSize, slots = emptySlots(s);
+  slots[0] = { ctrl: { type: 'key', set: m === 'local' ? '1' : 'any' }, name: myName(), id: '' };
+  if (m === 'local') {
+    const i2 = n > 1 && s.p2Team === 0 ? 1 : n;   // P2 joins blue as slot 1, or plays red slot 0
+    slots[i2] = { ctrl: { type: 'key', set: '2' }, name: 'Player 2', id: '' };
+  }
+  return slots;
 }
 
-function newGame() {
-  G = { ball: { x: W / 2, y: 140, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
-    p: [makePlayer(0), makePlayer(1)], score: [0, 0], time: MATCH_TIME, phase: 'ready', phaseT: 1.3,
-    golden: false, banner: '', bannerT: 0, winner: -1, events: [] };
-  if (mode === 'cpu') G.p[1].speedMul = [0.72, 0.9, 1.0][aiDiff];
+function makePlayer(i, n, slot, diff) {
+  const team = teamOf(i, n), k = i % n;
+  const p = { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true,
+    kickT: 0, kickHit: false, prevK: 0, meter: 0, emote: -1, emoteT: 0, stun: 0, touchCD: 0,
+    input: { ...ZERO_IN }, speedMul: 1, aiTimer: 0, aiPlan: { ...ZERO_IN }, role: 'chase', zone: 0, zones: 0, dribble: false,
+    look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length], name: '', ctrl: { type: 'ai' }, id: '' };
+  setSlot(p, slot, diff);
+  return p;
+}
+// Point a player at a (possibly new) controller, e.g. when a guest joins or a bot takes over.
+function setSlot(p, slot, diff) {
+  p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || '';
+  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0][diff] : 1;
+  p.input = { ...ZERO_IN }; p.aiPlan = { ...ZERO_IN }; p.aiTimer = 0;
+}
+
+function newGame(s, slots, matchId = 0) {
+  const n = s.teamSize;
+  FW = fieldWidth(s); world = getWorld(FW);
+  G = { settings: { ...s }, n, matchId,
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    p: slots.map((sl, i) => makePlayer(i, n, sl, s.diff)), score: [0, 0], time: s.time, phase: 'ready', phaseT: 1.3,
+    golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
+  particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
   kickoff();
+}
+
+function kickoffX(p) {
+  const half = FW / 2, f = 0.85 - 0.7 * (p.slot + 0.5) / G.n;   // slot 0 starts furthest forward
+  return p.side ? FW - half * f : half * f;
 }
 
 function kickoff() {
   const g = G;
   for (const p of g.p) {
-    p.x = p.side ? W - 230 : 230; p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
+    p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
   }
-  Object.assign(g.ball, { x: W / 2, y: 130, vx: (Math.random() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
-  g.phase = 'ready'; g.phaseT = 1.3;
+  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (Math.random() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
+  g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
 }
 
@@ -183,18 +303,18 @@ function touch(p) {
 function stepPlayers(dt) {
   const g = G;
   for (const p of g.p) {
-    const inp = p.stun > 0 ? { l: 0, r: 0, j: 0, k: 0 } : p.input;
+    const inp = p.stun > 0 ? ZERO_IN : p.input;
     p.vx = (inp.r - inp.l) * MOVE * p.speedMul;
     if (inp.j && p.onGround) { p.vy = -JUMP; p.onGround = false; ev('jump', p.x, p.y); }
     p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; }
     // head bonks the crossbar from below
-    const inGoal = p.x < GOAL_W + 14 || p.x > W - GOAL_W - 14;
+    const inGoal = p.x < GOAL_W + 14 || p.x > FW - GOAL_W - 14;
     const headTop = p.y - HEAD_OFF - HEAD_R;
     if (inGoal && p.vy < 0 && headTop < GOAL_TOP + BAR && p.y > GOAL_TOP + BAR + 40) {
       p.y = GOAL_TOP + BAR + HEAD_OFF + HEAD_R; p.vy = 0;
     }
-    p.x = clamp(p.x, 28, W - 28);
+    p.x = clamp(p.x, 28, FW - 28);
     if (inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y); }
     p.prevK = inp.k;
     if (p.kickT > 0) p.kickT = Math.max(0, p.kickT - dt);
@@ -202,12 +322,16 @@ function stepPlayers(dt) {
     if (p.touchCD > 0) p.touchCD -= dt;
     if (g.phase === 'play') p.meter = Math.min(100, p.meter + dt * 2.5);
   }
-  // players push each other apart
-  const [a, b] = g.p;
-  const dx = b.x - a.x, dy = (b.y) - (a.y);
-  if (Math.abs(dx) < HEAD_R * 2 - 4 && Math.abs(dy) < 70) {
-    const o = (HEAD_R * 2 - 4 - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1);
-    a.x = clamp(a.x - o, 28, W - 28); b.x = clamp(b.x + o, 28, W - 28);
+  // opponents push each other apart (teammates can run through each other)
+  const ps = g.p, minD = HEAD_R * 2 - 4;
+  for (let a = 0; a < ps.length; a++) for (let c = a + 1; c < ps.length; c++) {
+    const A = ps[a], B = ps[c];
+    if (A.side === B.side) continue;
+    const dx = B.x - A.x;
+    if (Math.abs(dx) < minD && Math.abs(B.y - A.y) < 70) {
+      const o = (minD - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1);
+      A.x = clamp(A.x - o, 28, FW - 28); B.x = clamp(B.x + o, 28, FW - 28);
+    }
   }
 }
 
@@ -227,16 +351,16 @@ function stepBall(dt) {
   }
   if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.7; }
   if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.7; }
-  if (b.x + b.r > W) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.7; }
+  if (b.x + b.r > FW) { b.x = FW - b.r; b.vx = -Math.abs(b.vx) * 0.7; }
   collideRect(b, 0, GOAL_TOP, GOAL_W, BAR, 1);
-  collideRect(b, W - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1);
+  collideRect(b, FW - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1);
 
   for (const p of g.p) {
     const dir = p.side ? -1 : 1;
     const f = footPos(p);
-    // fire shot hits a player -> stun
-    const hitFire = (hit) => {
-      if (hit && b.fire > 0 && b.fireOwner !== p.side) {
+    // a fire shot that hits an opponent stuns them
+    const hitFire = () => {
+      if (b.fire > 0 && b.fireOwner !== p.side) {
         p.stun = 1.1; b.fire = 0; ev('stun', p.x, p.y - HEAD_OFF); shake = 10;
       }
     };
@@ -254,13 +378,18 @@ function stepBall(dt) {
     }
     let h = collideCircle(b, p.x, p.y - HEAD_OFF, HEAD_R, p.vx, p.vy, 0.75);
     if (h) {
-      hitFire(true);
-      if (h.ny < -0.3) b.vy -= 60;
+      hitFire();
+      if (h.ny < -0.3) {
+        // A header sends the ball on toward the other goal (as in the reference game) instead of
+        // straight up: otherwise two players jumping together juggle it into the roof forever.
+        b.vx = b.vx * 0.4 + dir * 420;
+        b.vy = Math.max(b.vy - 60, -520);
+      }
       if (h.vn < -150) ev('head', b.x, b.y);
       touch(p);
     }
     h = collideCircle(b, p.x, p.y - 33, BODY_R, p.vx, p.vy, 0.5);
-    if (h) { hitFire(true); touch(p); }
+    if (h) { hitFire(); touch(p); }
     if (collideCircle(b, f.x, f.y, FOOT_R, p.vx, p.vy, 0.45)) touch(p);
   }
   const sp = Math.hypot(b.vx, b.vy);
@@ -269,7 +398,7 @@ function stepBall(dt) {
   // goals
   if (g.phase === 'play' && b.y > GOAL_TOP + BAR + 2) {
     if (b.x < GOAL_W - b.r * 0.5) scoreGoal(1);
-    else if (b.x > W - GOAL_W + b.r * 0.5) scoreGoal(0);
+    else if (b.x > FW - GOAL_W + b.r * 0.5) scoreGoal(0);
   }
 }
 
@@ -278,7 +407,7 @@ function scoreGoal(side) {
   g.score[side]++;
   g.phase = 'goal'; g.phaseT = 2.4;
   setBanner('GOAL!', 2.2);
-  ev('goal', side ? GOAL_W / 2 : W - GOAL_W / 2, GOAL_TOP + 80);
+  ev('goal', side ? GOAL_W / 2 : FW - GOAL_W / 2, GOAL_TOP + 80);
 }
 
 function endMatch() {
@@ -322,32 +451,71 @@ function update(dt) {
 }
 
 // ================= AI =================
+// Every tick each team picks one "chaser" (human or bot): whoever is best placed to play the ball.
+// The other bots spread out instead of swarming: the last one in slot order keeps goal, and the
+// rest hold zones between their own goal and the ball.
+function assignRoles() {
+  const b = G.ball;
+  for (const team of [0, 1]) {
+    const dir = team ? -1 : 1, members = G.p.filter(p => p.side === team);
+    const cost = p => Math.abs(b.x - dir * 26 - p.x) + ((b.x - p.x) * dir < -10 ? 140 : 0) + (p.stun > 0 ? 1e4 : 0);
+    let best = null, bc = Infinity;
+    for (const p of members) { const c = cost(p); if (c < bc) { bc = c; best = p; } }
+    const cur = G.p[G.chaser[team]];
+    if (cur && cur.side === team && cost(cur) < bc + 70) best = cur;      // hysteresis: don't flip-flop
+    G.chaser[team] = best.i;
+    best.role = 'chase';
+    const rest = members.filter(p => p !== best);                           // slot order keeps roles stable
+    rest.forEach((p, k) => { p.role = k === rest.length - 1 ? 'keep' : 'mid'; p.zone = k; p.zones = rest.length - 1; });
+  }
+}
+
 function aiThink(p, dt) {
-  const b = G.ball, dir = p.side ? -1 : 1;
+  const b = G.ball, dir = p.side ? -1 : 1, diff = G.settings.diff;
   p.aiTimer -= dt;
   if (p.aiTimer > 0) { p.input = { ...p.aiPlan, k: 0 }; return; }
-  p.aiTimer = [0.14, 0.07, 0.025][aiDiff];
-  // Simulate the ball forward and pick the first point we can reach in time at a playable height.
-  const horizon = [0.35, 0.8, 1.3][aiDiff], s = 1 / 60, spd = MOVE * p.speedMul;
-  let x = b.x, y = b.y, vx = b.vx, vy = b.vy, ix = b.x, iy = b.y;
-  for (let t = 0; t <= horizon; t += s) {
-    vy += BALL_GRAV * s; vx *= 1 - AIR_DRAG * s; x += vx * s; y += vy * s;
-    if (y > GROUND - b.r) { y = GROUND - b.r; vy = -vy * BALL_BOUNCE; }
-    if (x < b.r || x > W - b.r) { vx = -vx; x = clamp(x, b.r, W - b.r); }
-    ix = x; iy = y;
-    if (y > p.y - 200 && Math.abs(x - dir * 26 - p.x) / spd <= t) break;
+  p.aiTimer = [0.14, 0.07, 0.025][diff];
+  const ownGoal = p.side ? FW - GOAL_W : GOAL_W;          // x of my goal mouth
+  const ballUp = (b.x - ownGoal) * dir;                    // how far up the field the ball is
+  let attack = p.role === 'chase', target = p.x, bx = b.x;
+  if (p.role === 'keep') {
+    if (ballUp < 160 && b.y > GROUND - 140) attack = true;   // ball in my box: go clear it
+    else target = ownGoal + dir * clamp(40 + ballUp * 0.08, 40, 130);
+  } else if (p.role === 'mid') {
+    const frac = 0.55 + 0.3 * (p.zone + 1) / (p.zones + 1);   // follow the play up the field
+    target = ownGoal + dir * Math.max(170, ballUp * frac);
+    const ch = G.p[G.chaser[p.side]];
+    if (ch && Math.abs(target - ch.x) < 90) target -= dir * 100;   // don't crowd the chaser
   }
-  const behind = (ix - p.x) * dir < -6;            // ball is between me and my own goal
-  const target = ix - dir * 26;
+  if (attack) {
+    // Simulate the ball forward and pick the first point we can reach in time at a playable height.
+    const horizon = [0.35, 0.8, 1.3][diff], s = 1 / 60, spd = MOVE * p.speedMul;
+    let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
+    for (let t = 0; t <= horizon; t += s) {
+      vy += BALL_GRAV * s; vx *= 1 - AIR_DRAG * s; x += vx * s; y += vy * s;
+      if (y > GROUND - b.r) { y = GROUND - b.r; vy = -vy * BALL_BOUNCE; }
+      if (x < b.r || x > FW - b.r) { vx = -vx; x = clamp(x, b.r, FW - b.r); }
+      bx = x;
+      if (y > p.y - 200 && Math.abs(x - dir * 26 - p.x) / spd <= t) break;
+    }
+    target = bx - dir * 26;
+    // Team games: carry the ball forward and save the shot for when it's in range or an
+    // opponent closes in. (In 1v1 the CPU shoots on sight, like the reference game.)
+    const toGoal = ((p.side ? GOAL_W : FW - GOAL_W) - b.x) * dir;
+    const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < 150 && (o.x - b.x) * dir > -20);
+    p.dribble = G.n > 1 && toGoal > 650 && !pressed && b.y > GROUND - 60;
+    if (p.dribble && (b.x - p.x) * dir > 0 && (b.x - p.x) * dir < 45) target = b.x + dir * 60;   // run through it
+  } else p.dribble = false;
+  target = clamp(target, 30, FW - 30);
   const dx = target - p.x;
   const plan = { l: dx < -10 ? 1 : 0, r: dx > 10 ? 1 : 0, j: 0, k: 0 };
   const near = Math.abs(b.x - p.x) < 90;
   if (near && b.y < p.y - 115 && b.y > p.y - 240 && b.vy > -150) plan.j = 1;
   // ball behind me and low: hop over it instead of shoving it into my own net
-  if (behind && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && aiDiff > 0) plan.j = 1;
+  if (attack && (bx - p.x) * dir < -6 && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && diff > 0) plan.j = 1;
   const ahead = (b.x - p.x) * dir;
-  if (ahead > -8 && ahead < 75 && b.y > p.y - 80 && Math.random() < [0.35, 0.7, 0.95][aiDiff]) plan.k = 1;
-  if (Math.random() < [0.18, 0.06, 0][aiDiff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
+  if (!p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80 && Math.random() < [0.35, 0.7, 0.95][diff]) plan.k = 1;
+  if (Math.random() < [0.18, 0.06, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
   p.aiPlan = plan;
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
 }
@@ -359,46 +527,54 @@ const readSet = s => ({ l: +s.l.some(k => keys[k]), r: +s.r.some(k => keys[k]), 
 const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k });
 
 addEventListener('keydown', e => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && document.activeElement.tagName !== 'INPUT') e.preventDefault();
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true;
-  if (mode === 'menu') return;
-  if (mode === 'guest') sendGuestInput(false);   // send now instead of waiting up to 16 ms for the next tick
-  if (e.code === 'Escape') { toMenu(); return; }
+  sendGuestInput(false);    // online guest: send now instead of waiting up to 16 ms for the next tick
+  if (e.code === 'Escape') { if (mode !== 'menu' || $('menu').hidden) toMenu(); return; }
+  if (!G || typing) return;
   const d = e.code.startsWith('Digit') ? +e.code[5] : -1;
-  if (d >= 1 && d <= 4) emote(mode === 'guest' ? 1 : 0, d - 1);
-  else if (mode === 'local' && [7, 8, 9, 0].includes(d)) emote(1, [7, 8, 9, 0].indexOf(d));
+  if (d >= 1 && d <= 4) emoteKey('1', d - 1);
+  else if ([7, 8, 9, 0].includes(d)) emoteKey('2', [7, 8, 9, 0].indexOf(d));
 });
-addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'guest') sendGuestInput(false); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (mode === 'guest') sendGuestInput(false); });
+addEventListener('keyup', e => { keys[e.code] = false; sendGuestInput(false); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; sendGuestInput(false); });
 
+// Online guest: send the keys held right now (only if they changed, unless forced).
+// Each message has a sequence number so the host can drop late or out-of-order ones.
 function sendGuestInput(force) {
-  if (!G || !net.link) return;
+  if (net.role !== 'guest' || net.phase !== 'match' || !G || !net.link) return;
   const k = union(readSet(SET1), readSet(SET2)), ks = JSON.stringify(k);
   if (force || ks !== net.lastSent) { send({ t: 'i', q: ++net.inSeq, k }); net.lastSent = ks; }
 }
 
-function emote(side, i) {
-  if (mode === 'guest') { send({ t: 'e', i }); return; }
-  G.p[side].emote = i; G.p[side].emoteT = 1.8; ev('pop');
+function emoteKey(set, i) {
+  if (net.role === 'guest') { send({ t: 'e', i }); return; }
+  const p = G.p.find(p => p.ctrl.type === 'key' && (p.ctrl.set === set || p.ctrl.set === 'any'));
+  if (p) setEmote(p, i);
 }
+function setEmote(p, i) { p.emote = i; p.emoteT = 1.8; ev('pop'); }
 
 function gatherInputs(dt) {
   const s1 = readSet(SET1), s2 = readSet(SET2);
-  const [a, b] = G.p;
-  if (mode === 'local') { a.input = s1; b.input = s2; }
-  else if (mode === 'cpu') { a.input = union(s1, s2); aiThink(b, dt); }
-  else if (mode === 'host') { a.input = union(s1, s2); b.input = { ...net.remoteInput }; }
+  if (G.p.some(p => p.ctrl.type === 'ai')) assignRoles();
+  for (const p of G.p) {
+    const c = p.ctrl;
+    if (c.type === 'key') p.input = c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
+    else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
+    else aiThink(p, dt);
+  }
 }
 
 // ================= NETWORK =================
-// Two transports behind one interface, a "link": { kind, send(msg), close() }.
-//  - direct: WebRTC through PeerJS. Lowest lag, but many routers and almost all mobile
-//    networks block it, and no free public relay (TURN) server is left to work around that.
+// The host runs the match; guests send key presses and draw the host's snapshots.
+// Two transports carry messages:
+//  - direct: WebRTC through PeerJS. Lowest lag, but many routers and almost all mobile networks
+//    block it, and no free public relay (TURN) server is left to work around that.
 //  - relay:  a free public MQTT broker over secure WebSockets (wss://, the same as any website).
 //    A bit more lag, but it works on any network that can open web pages.
-// The host listens on both. The guest tries direct first, then falls back to the relay.
-
+// The host listens on both. Each guest tries direct first, then falls back to the relay.
 function loadScript(urls, i = 0) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -416,28 +592,33 @@ const loadMqtt = () => window.mqtt ? Promise.resolve() : loadScript([
 const PEER_OPTS = { debug: 0, config: { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }
 ] } };
-// Public MQTT brokers, fastest first. The guest searches all of them for the host's room.
+// Public MQTT brokers, fastest first. Guests search all of them for the host's room.
 const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081', 'wss://broker.emqx.io:8084/mqtt'];
-const TOPIC = code => 'bighead-kickoff/v1/' + code;
-const DIRECT_WAIT = 6000;    // how long the guest gives the direct connection before using the relay
-const LINK_TIMEOUT = 6000;   // no messages for this long = the other player is gone
+const TOPIC = code => 'bighead-kickoff/v2/' + code;
+const DIRECT_WAIT = 6000;      // how long a guest gives the direct connection before using the relay
+const LINK_TIMEOUT = 6000;     // no messages for this long = the other side is gone
 
 const genCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
 const genId = () => Math.random().toString(36).slice(2, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const send = m => { if (net.link) net.link.send(m); };
+const parse = buf => { try { return JSON.parse(buf.toString()); } catch (e) { return null; } };
+const cleanName = (s, dflt) => (String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim() || dflt).slice(0, 12);
+const send = m => { if (net.link) net.link.send(m); };      // guest -> host
 
 function closeNet() {
   net.session++;
-  for (const fn of net.cleanup.splice(0)) { try { fn(); } catch (e) {} }
-  net.link = null; net.remoteInput = { l: 0, r: 0, j: 0, k: 0 }; net.lastSent = '';
-  net.snapSeq = net.lastSnapSeq = net.inSeq = net.lastInSeq = net.evSeq = net.lastEvId = net.rtt = 0; net.evLog = [];
+  // give a goodbye message a moment to go out before the connections close
+  const fns = net.cleanup.splice(0);
+  setTimeout(() => { for (const fn of fns) { try { fn(); } catch (e) {} } }, 300);
+  Object.assign(net, { role: null, phase: null, room: null, link: null, lastRx: 0, hostId: '', code: '',
+    settings: null, slots: null, mySlot: -1, lastSent: '',
+    snapSeq: 0, evSeq: 0, evLog: [], inSeq: 0, lastSnapSeq: 0, lastEvId: 0, rtt: 0 });
 }
 
 // Messages that go stale within a frame or two. On a direct link they use a separate "fast"
 // channel that never resends a lost packet or holds later ones back waiting for it. On WiFi,
 // a single lost packet on PeerJS's reliable channel stalls every message behind it.
-// Every fast message has a sequence number, so a late or out-of-order one is ignored.
+// Fast messages carry sequence numbers, so a late or out-of-order one is ignored.
 const FAST_TYPES = new Set(['s', 'i', 'pi', 'po']);
 function directLink(conn, onMsg) {
   const link = { kind: 'direct', conn, fast: null,
@@ -448,24 +629,18 @@ function directLink(conn, onMsg) {
     },
     close: () => conn.close() };
   try {
-    // Both sides create it with the same id, so it needs no extra signalling.
+    // Both sides create it with the same id, so it needs no extra signalling. Every connection
+    // has its own peerConnection, so each guest gets its own fast channel.
     link.fast = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
-    link.fast.onmessage = e => { const d = parse(e.data); if (d) onMsg(d); };
+    link.fast.onmessage = e => { const d = parse(e.data); if (d && typeof d === 'object') onMsg(d); };
   } catch (e) { link.fast = null; }   // falls back to the reliable channel
   return link;
 }
-const onPing = d => { if (typeof d.c === 'number') send({ t: 'po', c: d.c }); };
-const onPong = d => {
-  if (typeof d.c !== 'number') return;
-  const r = performance.now() - d.c;
-  net.rtt = net.rtt ? net.rtt * 0.7 + r * 0.3 : r;
-};
-function relayLink(client, code, me, myId, peerId) {
-  const out = TOPIC(code) + (me === 'h' ? '/g' : '/h');
-  const link = { kind: 'relay', client, peerId,
-    send: m => client.publish(out, JSON.stringify({ ...m, from: myId, to: link.peerId || undefined }), { qos: 0 }),
+const smoothRtt = (prev, c) => { const r = performance.now() - c; return prev ? prev * 0.7 + r * 0.3 : r; };
+function relayLink(client, code, myId) {
+  return { kind: 'relay', client,
+    send: m => client.publish(TOPIC(code) + '/h', JSON.stringify({ ...m, from: myId }), { qos: 0 }),
     close: () => client.end(true) };
-  return link;
 }
 function connectRelay(i) {
   return new Promise((res, rej) => {
@@ -477,125 +652,252 @@ function connectRelay(i) {
     setTimeout(fail, 6000);
   });
 }
-const parse = buf => { try { return JSON.parse(buf.toString()); } catch (e) { return null; } };
 
 // ---------- host ----------
-async function hostGame() {
-  const status = t => { $('hostStatus').textContent = t; };
-  closeNet();
-  const sess = net.session, alive = () => sess === net.session && mode !== 'host';
-  show('hostBox'); $('hostCode').textContent = '·····'; status('Setting up your room…');
-  const code = genCode(), myId = genId();
-  let ready = false;
-  const markReady = () => {
-    if (ready || !alive()) return;
-    ready = true; $('hostCode').textContent = code; status('Waiting for a friend to join… Keep this screen open.');
-  };
-  const acceptGuest = (link, d) => {
-    net.link = link; net.lastRx = performance.now();
-    names[1] = (d.name || 'Guest').slice(0, 12);
-    send({ t: 'hello', name: names[0] });
-    mode = 'host'; newGame(); hideAll();
-  };
-  const onData = d => {
-    net.lastRx = performance.now();
-    if (d.t === 'i') {
-      if (typeof d.q === 'number') { if (d.q <= net.lastInSeq) return; net.lastInSeq = d.q; }
-      net.remoteInput = d.k;
+// guest record: { id, name, input, lastRx, lastInSeq, rtt, kind: 'direct' | 'relay', conn, link }
+function hostSendTo(g, m) {
+  const r = net.room; if (!r) return;
+  if (g.kind === 'direct') { if (g.link) g.link.send(m); }
+  else if (r.relay) r.relay.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId, to: g.id }), { qos: 0 });
+}
+function hostBroadcast(m) {
+  const r = net.room; if (!r) return;
+  let relayed = false;
+  for (const g of r.guests.values()) {
+    if (g.kind === 'direct') { if (g.link) g.link.send(m); }
+    else if (!relayed && r.relay) {      // one publish reaches every relay guest
+      relayed = true;
+      r.relay.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId }), { qos: 0 });
     }
-    else if (d.t === 'pi') onPing(d);
-    else if (d.t === 'po') onPong(d);
-    else if (d.t === 'e' && G) { G.p[1].emote = d.i; G.p[1].emoteT = 1.8; ev('pop'); }
-    else if (d.t === 'hello') send({ t: 'hello', name: names[0] });   // guest retried; answer again
-  };
+  }
+}
+function rosterMsg(t = 'roster') {
+  const r = net.room;
+  return { t, phase: net.phase, settings: r.settings, code: r.code, m: r.matchId,
+    slots: r.slots.map(s => [s.name, s.ctrl.type === 'ai' ? 0 : 1, s.id || '']) };
+}
+// Tell everyone about a changed roster, and update the running match to match it.
+function rosterChanged() {
+  const r = net.room; if (!r) return;
+  hostBroadcast(rosterMsg());
+  if (G && net.phase === 'match') G.p.forEach((p, i) => { if (r.slots[i] && p.ctrl !== r.slots[i].ctrl) setSlot(p, r.slots[i], G.settings.diff); });
+  if (net.phase === 'lobby') renderLobby();
+}
+const humansOn = (slots, n, team) => slots.slice(team * n, team * n + n).filter(s => s.ctrl.type !== 'ai').length;
+function freeSlot(slots, n, team) {
+  for (let k = 0; k < n; k++) if (slots[team * n + k].ctrl.type === 'ai') return team * n + k;
+  return -1;
+}
+function pickSlot(slots, n) {           // newcomers join the team with fewer humans (blue on a tie)
+  const first = humansOn(slots, n, 1) < humansOn(slots, n, 0) ? 1 : 0;
+  const i = freeSlot(slots, n, first);
+  return i >= 0 ? i : freeSlot(slots, n, 1 - first);
+}
 
-  // Relay listener (works on any network).
+function hostRoom() {
+  closeNet();
+  mode = 'online'; G = null;
+  const sess = net.session, alive = () => sess === net.session;
+  const r = { code: genCode(), myId: genId(), settings: { ...settings }, slots: null, guests: new Map(), matchId: 0, relay: null, ready: false };
+  r.slots = emptySlots(r.settings);
+  r.slots[0] = { ctrl: { type: 'key', set: 'any' }, name: myName(), id: 'host' };
+  net.room = r; net.role = 'host'; net.phase = 'lobby';
+  show('lobby'); setLobbyStatus('Setting up your room…'); renderLobby();
+  const markReady = () => {
+    if (!alive() || r.ready) return;
+    r.ready = true; setLobbyStatus(''); renderLobby();
+  };
+  // relay listener: works on any network
   loadMqtt().then(async () => {
     for (let i = 0; i < RELAYS.length; i++) {
       let client;
       try { client = await connectRelay(i); } catch (e) { continue; }
-      if (sess !== net.session) { client.end(true); return; }
+      if (!alive()) { client.end(true); return; }
       net.cleanup.push(() => client.end(true));
-      client.subscribe(TOPIC(code) + '/h', { qos: 0 });
+      r.relay = client;
+      client.subscribe(TOPIC(r.code) + '/h', { qos: 0 });
       client.on('message', (topic, buf) => {
-        const d = parse(buf); if (!d || !d.from) return;
-        const l = net.link;
-        if (l && l.kind === 'relay' && d.from === l.peerId) { onData(d); return; }
-        if (d.t !== 'hello') return;
-        if (mode === 'host' || !alive()) { client.publish(TOPIC(code) + '/g', JSON.stringify({ t: 'full', to: d.from })); return; }
-        acceptGuest(relayLink(client, code, 'h', myId, d.from), d);
+        const d = parse(buf);
+        if (alive() && d && typeof d === 'object' && typeof d.from === 'string') hostReceive(d, d.from, { kind: 'relay' });
       });
       markReady();
       return;
     }
   }).catch(() => {});
-
-  // Direct listener (lower lag when the networks allow it).
+  // direct listener: lower lag when the networks allow it
   loadPeer().then(() => {
-    if (sess !== net.session) return;
-    const peer = new Peer('bhk-kickoff-' + code, PEER_OPTS);
+    if (!alive()) return;
+    const peer = new Peer('bhk-kickoff-' + r.code, PEER_OPTS);
     net.cleanup.push(() => peer.destroy());
     peer.on('open', markReady);
     peer.on('error', () => {});   // the relay still works without PeerJS
     peer.on('connection', conn => {
-      conn.on('data', d => {
-        const l = net.link;
-        if (l && l.conn === conn) { onData(d); return; }
-        if (d.t !== 'hello') return;
-        if (mode === 'host' || !alive()) { conn.send({ t: 'full' }); return; }
-        const link = directLink(conn, m => { if (net.link === link) onData(m); });
-        acceptGuest(link, d);
+      let link = null;
+      const onMsg = d => {
+        if (!alive() || !d || typeof d !== 'object') return;
+        if (!link) link = directLink(conn, onMsg);     // the connection is up now: add its fast channel
+        const id = conn.guestId || (d.t === 'hello' && typeof d.id === 'string' ? d.id : '');
+        hostReceive(d, id, { kind: 'direct', conn, link });
+      };
+      conn.on('data', onMsg);
+      conn.on('close', () => {
+        const g = conn.guestId && r.guests.get(conn.guestId);
+        if (alive() && g && g.kind === 'direct' && g.conn === conn) removeGuest(g, 'left');
       });
-      conn.on('close', () => { if (net.link && net.link.conn === conn) disconnected(); });
     });
   }).catch(() => {});
+  setTimeout(() => {
+    if (alive() && !r.ready) setLobbyStatus("Couldn't reach any online server. Check the internet connection. A firewall or antivirus may be blocking the game.");
+  }, 12000);
+}
 
-  await sleep(12000);
-  if (!ready && alive()) status("Couldn't reach any online server. Check the internet connection. A firewall or antivirus may be blocking the game.");
+function hostReceive(d, id, ch) {
+  const r = net.room;
+  if (!r || !id) return;
+  let g = r.guests.get(id);
+  if (d.t === 'hello') {
+    if (!g) {
+      const n = r.settings.teamSize, i = pickSlot(r.slots, n);
+      if (i < 0) { hostSendTo({ id, kind: ch.kind, link: ch.link }, { t: 'full' }); return; }
+      g = { id, name: cleanName(d.name, 'Guest'), input: { ...ZERO_IN }, lastRx: 0, lastInSeq: 0, rtt: 0,
+        kind: ch.kind, conn: ch.conn, link: ch.link };
+      r.guests.set(id, g);
+      r.slots[i] = { ctrl: { type: 'remote', id }, name: g.name, id };
+      toast(`${g.name} joined ${TEAM[teamOf(i, n)].name}`);
+      rosterChanged();
+    } else { g.kind = ch.kind; g.conn = ch.conn; g.link = ch.link; }   // the guest retried, maybe on the other transport
+    if (ch.conn) ch.conn.guestId = id;
+    g.lastRx = performance.now();
+    hostSendTo(g, rosterMsg('welcome'));
+    return;
+  }
+  // ignore guests we don't know, and stray messages on a transport the guest no longer uses
+  if (!g || g.kind !== ch.kind || (ch.kind === 'direct' && g.conn !== ch.conn)) return;
+  g.lastRx = performance.now();
+  if (d.t === 'i' && d.k && typeof d.k === 'object') {
+    if (typeof d.q === 'number') { if (d.q <= g.lastInSeq) return; g.lastInSeq = d.q; }   // late or out of order
+    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0 };
+  } else if (d.t === 'pi') { if (typeof d.c === 'number') hostSendTo(g, { t: 'po', c: d.c }); }
+  else if (d.t === 'po') { if (typeof d.c === 'number') g.rtt = smoothRtt(g.rtt, d.c); }
+  else if (d.t === 'e' && G && net.phase === 'match') {
+    const p = G.p.find(p => p.id === id);
+    if (p) setEmote(p, clamp(d.i | 0, 0, EMOJI.length - 1));
+  } else if (d.t === 'team') switchTeam(id);
+  else if (d.t === 'bye') removeGuest(g, 'left');
+}
+
+function removeGuest(g, why) {
+  const r = net.room;
+  if (!r || r.guests.get(g.id) !== g) return;
+  r.guests.delete(g.id);
+  const i = r.slots.findIndex(s => s.id === g.id);
+  if (i >= 0) r.slots[i] = botSlot(i, r.settings.teamSize, r.settings.diff);
+  toast(`${g.name} ${why}${net.phase === 'match' ? ' · a bot took over' : ''}`);
+  rosterChanged();
+}
+
+function switchTeam(id) {
+  const r = net.room;
+  if (!r || net.phase !== 'lobby') return;
+  const n = r.settings.teamSize, i = r.slots.findIndex(s => s.id === id);
+  if (i < 0) return;
+  const j = freeSlot(r.slots, n, 1 - teamOf(i, n));
+  if (j < 0) { if (id === 'host') setLobbyStatus('The other team is full.'); return; }
+  r.slots[j] = r.slots[i]; r.slots[i] = botSlot(i, n, r.settings.diff);
+  rosterChanged();
+}
+
+// Re-seat humans after the team size (or bot level) changes. Returns null if they don't fit.
+function reslot(s, old) {
+  const n = s.teamSize, on = old.length / 2, slots = emptySlots(s);
+  for (let i = 0; i < old.length; i++) {
+    const sl = old[i];
+    if (sl.ctrl.type === 'ai') continue;
+    const t = teamOf(i, on);
+    let j = freeSlot(slots, n, t);
+    if (j < 0) j = freeSlot(slots, n, 1 - t);
+    if (j < 0) return null;
+    slots[j] = sl;
+  }
+  return slots;
+}
+function hostSetOption(key, val) {
+  const r = net.room;
+  if (!r || net.phase !== 'lobby') return;
+  const next = sanitizeSettings({ ...r.settings, [key]: val });
+  const slots = reslot(next, r.slots);
+  if (!slots) { setLobbyStatus(`Too many players for ${next.teamSize}v${next.teamSize}.`); return; }
+  r.settings = next; r.slots = slots;
+  settings = sanitizeSettings({ ...settings, ...next }); saveSettings();
+  setLobbyStatus('');
+  rosterChanged();
+}
+function hostStartMatch() {
+  const r = net.room;
+  if (!r || !r.ready) return;
+  net.phase = 'match'; r.matchId++;
+  newGame(r.settings, r.slots, r.matchId);
+  hideAll();
+  rosterChanged();
+}
+function hostToLobby() {
+  if (!net.room) return;
+  net.phase = 'lobby'; G = null;
+  show('lobby'); rosterChanged();
+}
+
+function hostNetTick() {
+  const r = net.room, now = performance.now();
+  for (const g of [...r.guests.values()]) if (now - g.lastRx > LINK_TIMEOUT) removeGuest(g, 'lost connection');
+  if (net.tick % 120 === 0) hostBroadcast(rosterMsg());     // every ~2 s: heals lost messages, keeps lobbies alive
+  if (net.tick % 60 === 30) {                               // every ~1 s: measure each guest's ping
+    hostBroadcast({ t: 'pi', c: performance.now() });
+    if (net.phase === 'lobby') renderLobby();
+  }
 }
 
 // ---------- guest ----------
 async function joinGame() {
   const status = t => { $('joinStatus').textContent = t; };
   const code = $('joinCode').value.trim().toUpperCase();
-  if (code.length !== 5) { status('Enter the 5-letter room code.'); return; }
+  if (!/^[A-Z0-9]{5}$/.test(code)) { status('Enter the 5-letter room code.'); return; }
   closeNet();
-  const sess = net.session, live = () => sess === net.session && mode !== 'guest';
-  const myId = genId();
-  let done = false, full = false;
+  const sess = net.session, live = () => sess === net.session && net.role !== 'guest';
+  const myId = genId(), hello = { t: 'hello', id: myId, name: myName() };
+  let done = false, full = false, directPeer = null;
   const finish = (link, d) => {
     if (done || !live()) return;
-    done = true; net.link = link; net.lastRx = performance.now();
-    names[0] = (d.name || 'Host').slice(0, 12);
-    mode = 'guest'; newGame(); hideAll();
+    done = true;
+    if (link.kind === 'relay' && directPeer) { try { directPeer.destroy(); } catch (e) {} }
+    mode = 'online'; net.role = 'guest'; net.link = link; net.myId = myId; net.code = code;
+    net.hostId = typeof d.from === 'string' ? d.from : '';
+    net.lastRx = performance.now();
+    guestRoster(d, true);
   };
   const onData = (link, d) => {
-    if (d.t === 'hello') finish(link, d);
-    else if (d.t === 'full') { if (!done) full = true; }
-    else if (net.link === link) {
-      net.lastRx = performance.now();
-      if (d.t === 's' && G) {
-        if (typeof d.q === 'number') { if (d.q <= net.lastSnapSeq) return; net.lastSnapSeq = d.q; }
-        applySnap(d);
-      }
-      else if (d.t === 'pi') onPing(d);
-      else if (d.t === 'po') onPong(d);
+    if (!d || typeof d !== 'object') return;
+    if (!done) {
+      if (d.t === 'welcome') finish(link, d);
+      else if (d.t === 'full') full = true;
+      return;
     }
+    if (net.link === link) guestReceive(d);
   };
 
   // 1) direct
   status('Step 1/2: trying a direct connection…');
   const direct = (async () => {
     await loadPeer();
-    const peer = new Peer(PEER_OPTS);
+    if (!live()) return;
+    const peer = directPeer = new Peer(PEER_OPTS);
     net.cleanup.push(() => peer.destroy());
     await new Promise((res, rej) => { peer.on('open', res); peer.on('error', rej); });
     const conn = peer.connect('bhk-kickoff-' + code, { reliable: true });
     await new Promise((res, rej) => { conn.on('open', res); conn.on('error', rej); peer.on('error', rej); });
     const link = directLink(conn, d => onData(link, d));
     conn.on('data', d => onData(link, d));
-    conn.on('close', () => { if (net.link === link) disconnected(); });
-    link.send({ t: 'hello', name: names[1] });
+    conn.on('close', () => { if (net.link === link) leaveOnline('Lost connection to the host.'); });
+    link.send(hello);
     for (let i = 0; i < 30 && !done; i++) await sleep(100);
   })().catch(() => {});
   await Promise.race([direct, sleep(DIRECT_WAIT)]);
@@ -603,49 +905,108 @@ async function joinGame() {
 
   // 2) relay
   status('Step 2/2: direct connection blocked, connecting through the relay…');
-  try { await loadMqtt(); } catch (e) { status("Couldn't download the online library. Check the internet connection."); return; }
+  try { await loadMqtt(); } catch (e) { if (live()) status("Couldn't download the online library. Check the internet connection."); return; }
   for (let i = 0; i < RELAYS.length && !done && live(); i++) {
     let client;
     try { client = await connectRelay(i); } catch (e) { continue; }
     if (!live()) { client.end(true); return; }
     net.cleanup.push(() => client.end(true));
-    const link = relayLink(client, code, 'g', myId, null);
+    const link = relayLink(client, code, myId);
     client.subscribe(TOPIC(code) + '/g', { qos: 0 });
     client.on('message', (topic, buf) => {
-      const d = parse(buf); if (!d || (d.to && d.to !== myId)) return;
-      if (d.t === 'hello') link.peerId = d.from;
+      const d = parse(buf);
+      if (!d || typeof d !== 'object' || (d.to && d.to !== myId)) return;
+      if (done && net.hostId && d.from !== net.hostId) return;      // only listen to our own host
       onData(link, d);
     });
-    for (let k = 0; k < 5 && !done && live(); k++) { link.send({ t: 'hello', name: names[1] }); await sleep(700); }
-    if (!done) client.end(true);
+    for (let k = 0; k < 5 && !done && live(); k++) { link.send(hello); await sleep(700); }
+    if (net.link !== link) client.end(true);
   }
   if (done || !live()) return;
-  status(full ? 'That room is already full.' : 'Room not found. Check the code, and make sure the host still has the Hosting screen open.');
+  status(full ? 'That room is full. Ask the host to pick a bigger team size.'
+              : 'Room not found. Check the code, and make sure the host still has the room open.');
 }
 
-function disconnected() {
-  if (mode === 'host' || mode === 'guest') {
-    closeNet(); toMenu();
-    $('menu').querySelector('.sub').textContent = 'The other player disconnected.';
+function guestReceive(d) {
+  net.lastRx = performance.now();
+  if (d.t === 's') guestSnap(d);
+  else if (d.t === 'roster' || d.t === 'welcome') guestRoster(d, false);
+  else if (d.t === 'pi') { if (typeof d.c === 'number') send({ t: 'po', c: d.c }); }
+  else if (d.t === 'po') { if (typeof d.c === 'number') net.rtt = smoothRtt(net.rtt, d.c); }
+  else if (d.t === 'bye') leaveOnline('The host closed the room.');
+}
+
+function guestRoster(d, first) {
+  if (!d.settings || !Array.isArray(d.slots)) return;
+  const s = sanitizeSettings(d.settings);
+  if (d.slots.length !== s.teamSize * 2) return;
+  const slots = d.slots.map(x => Array.isArray(x) ? [cleanName(x[0], '?'), x[1] ? 1 : 0, typeof x[2] === 'string' ? x[2] : ''] : ['?', 0, '']);
+  if (!first && G && net.phase === 'match') {        // joined / left notices
+    const before = new Map((net.slots || []).filter(x => x[1]).map(x => [x[2], x[0]]));
+    const after = new Map(slots.filter(x => x[1]).map(x => [x[2], x[0]]));
+    for (const [id, name] of after) if (!before.has(id) && id !== net.myId) toast(`${name} joined`);
+    for (const [id, name] of before) if (!after.has(id)) toast(`${name} left · a bot took over`);
+  }
+  const prevPhase = first ? null : net.phase;
+  net.settings = s; net.slots = slots;
+  net.code = typeof d.code === 'string' ? d.code : net.code;
+  net.mySlot = slots.findIndex(x => x[2] === net.myId);
+  net.phase = d.phase === 'match' ? 'match' : 'lobby';
+  if (net.phase === 'lobby') {
+    if (prevPhase !== 'lobby') { G = null; show('lobby'); setLobbyStatus(''); }
+    renderLobby();
+  } else {
+    if (prevPhase !== 'match') hideAll();
+    if (G && G.p.length === slots.length) G.p.forEach((p, i) => setGuestView(p, slots[i]));
   }
 }
+const setGuestView = (p, x) => { p.name = x[0]; p.id = x[2]; p.ctrl = x[1] ? { type: 'remote', id: x[2] } : { type: 'ai' }; };
 
+function guestSnap(d) {
+  if (net.phase !== 'match' || !net.settings || !Array.isArray(d.p)) return;
+  if (typeof d.q === 'number') { if (d.q <= net.lastSnapSeq) return; net.lastSnapSeq = d.q; }   // late or out of order
+  const justArrived = !G;
+  if (!G || G.matchId !== d.m || G.p.length !== d.p.length) {
+    if (d.p.length !== net.slots.length) return;       // this match's roster hasn't arrived yet
+    newGame(net.settings, net.slots.map(x => ({ ctrl: x[1] ? { type: 'remote', id: x[2] } : { type: 'ai' }, name: x[0], id: x[2] })), d.m);
+    hideAll();
+  }
+  // Just joined mid-match: skip the sounds of the last half second instead of replaying them.
+  if (justArrived && Array.isArray(d.ev)) for (const e of d.ev) if (Array.isArray(e) && e[0] > net.lastEvId) net.lastEvId = e[0];
+  applySnap(d);
+}
+
+function guestNetTick() {
+  if (!net.link) return;
+  // Direct: keys every tick (tiny, and a lost one is replaced 16 ms later).
+  // Relay: on change, plus a refresh every 15 ticks, to go easy on the public broker.
+  sendGuestInput(net.link.kind === 'direct' || net.tick % 15 === 0);
+  if (net.tick % 60 === 0) send({ t: 'pi', c: performance.now() });   // ping; also keeps the lobby alive
+  if (performance.now() - net.lastRx > LINK_TIMEOUT) leaveOnline('Lost connection to the host.');
+}
+
+function leaveOnline(msg) { toMenu(); if (msg) $('menuSub').textContent = msg; }
+
+// ---------- snapshots ----------
 const r1 = v => Math.round(v * 10) / 10;
 function snap() {
   const g = G, b = g.ball;
-  return { t: 's', q: ++net.snapSeq, b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
+  return { t: 's', q: ++net.snapSeq, m: g.matchId, b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
     p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy)]),
     s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner,
     // Every event from the last half second, each with an id. A lost snapshot can't drop a
-    // sound or goal effect, and the guest plays each id only once.
+    // sound or goal effect, and guests play each id only once.
     ev: net.evLog.map(([id, e]) => [id, ...e]) };
 }
 function applySnap(d) {
   const g = G, b = g.ball;
-  [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b;
-  d.p.forEach((a, i) => { const p = g.p[i]; [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a; });
-  g.score = d.s; g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
-  for (const [id, ...e] of d.ev) if (id > net.lastEvId) { net.lastEvId = id; playEvent(e); }
+  if (Array.isArray(d.b)) [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b;
+  d.p.forEach((a, i) => { const p = g.p[i]; if (p && Array.isArray(a)) [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a; });
+  if (Array.isArray(d.s)) g.score = d.s;
+  g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
+  if (Array.isArray(d.ev)) for (const e of d.ev) {
+    if (Array.isArray(e) && typeof e[0] === 'number' && e[0] > net.lastEvId) { net.lastEvId = e[0]; playEvent(e.slice(1)); }
+  }
 }
 
 // ================= AUDIO =================
@@ -688,7 +1049,9 @@ const SFX = {
 };
 
 function playEvent([type, x, y]) {
-  SFX[type] && SFX[type]();
+  if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(SFX, type)) return;
+  x = +x || 0; y = +y || 0;
+  SFX[type]();
   if (type === 'kick' || type === 'head') burst(x, y, 6, ['#fff', '#ddd'], 160);
   if (type === 'fire') burst(x, y, 22, ['#ffd23f', '#ff7b00', '#ff3b00'], 320);
   if (type === 'bounce') burst(x, y + 12, 4, ['#c9b48a'], 90);
@@ -696,7 +1059,7 @@ function playEvent([type, x, y]) {
   if (type === 'goal') { burst(x, y, 70, ['#ffd23f', '#2f7bff', '#ff4757', '#1fb86b', '#fff'], 520, true); cheer = 3; shake = 12; }
 }
 
-// ================= PARTICLES =================
+// ================= PARTICLES & TOASTS =================
 function burst(x, y, n, colors, speed, confetti) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
@@ -711,52 +1074,116 @@ function updateParticles(dt) {
   }
   particles = particles.filter(p => p.life > 0 && p.y < H + 20);
 }
+function toast(text) { toasts.push({ text, t: 3.5 }); if (toasts.length > 4) toasts.shift(); }
 
-// ================= RENDERING =================
-const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
-const crowd = [];
-(function buildBackground() {
+// ================= WORLD (pre-rendered background) =================
+// Drawn once per field width. It covers x 0..fw and y -SKY..H, so zoomed-out views show sky,
+// floodlights and the stadium roof (the ball bounces off the roof edge at y = 0).
+const worldCache = new Map();
+function getWorld(fw) {
+  if (!worldCache.has(fw)) worldCache.set(fw, buildWorld(fw));
+  return worldCache.get(fw);
+}
+function buildWorld(fw) {
+  const bg = document.createElement('canvas'); bg.width = fw; bg.height = H + SKY;
   const c = bg.getContext('2d');
-  let gr = c.createLinearGradient(0, 0, 0, 260);
+  c.translate(0, SKY);
+  // sky: above the classic screen, then the original gradient
+  let gr = c.createLinearGradient(0, -SKY, 0, 0);
+  gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#4fa3ff');
+  c.fillStyle = gr; c.fillRect(0, -SKY, fw, SKY);
+  gr = c.createLinearGradient(0, 0, 0, 260);
   gr.addColorStop(0, '#4fa3ff'); gr.addColorStop(1, '#bfe3ff');
-  c.fillStyle = gr; c.fillRect(0, 0, W, 260);
+  c.fillStyle = gr; c.fillRect(0, 0, fw, 260);
+  // clouds (only visible when zoomed out)
+  c.fillStyle = 'rgba(255,255,255,.7)';
+  for (let x = 140; x < fw; x += 430) {
+    const y = -330 + ((x * 7) % 170);
+    for (const [ox, oy, r] of [[0, 0, 26], [28, -10, 32], [60, 0, 24], [30, 8, 24]]) { c.beginPath(); c.arc(x + ox, y + oy, r, 0, 7); c.fill(); }
+  }
+  // floodlight towers above the roof
+  for (let x = 220; x < fw; x += 720) {
+    c.fillStyle = '#2b3047'; c.fillRect(x - 5, -300, 10, 262);
+    c.fillStyle = '#1f2336'; c.fillRect(x - 42, -330, 84, 40);
+    c.fillStyle = '#fff6c8';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc(x - 30 + i * 20, -320 + j * 18, 6, 0, 7); c.fill(); }
+  }
+  // stadium roof: its bottom edge is the ceiling the ball bounces off
+  c.fillStyle = '#262b40'; c.fillRect(0, -40, fw, 40);
+  c.strokeStyle = '#3a4160'; c.lineWidth = 2;
+  for (let x = 0; x < fw; x += 40) { c.beginPath(); c.moveTo(x, -38); c.lineTo(x + 40, -4); c.moveTo(x + 40, -38); c.lineTo(x, -4); c.stroke(); }
+  c.fillStyle = '#1a1e2e'; c.fillRect(0, -6, fw, 6);
+  c.fillStyle = '#fff6c8'; for (let x = 20; x < fw; x += 60) c.fillRect(x, -4, 14, 3);
   // distant city blocks
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i * 58 - 10 < fw; i++) {
     const x = i * 58 - 10, h = 40 + ((i * 37) % 60);
-    c.fillStyle = i % 2 ? '#8fb6d9' : '#7ea6cc'; c.fillRect(x, 60 - h + 60, 56, h);
+    c.fillStyle = i % 2 ? '#8fb6d9' : '#7ea6cc'; c.fillRect(x, 120 - h, 56, h);
   }
   // stands
-  c.fillStyle = '#39405a'; c.fillRect(0, 88, W, 140);
-  for (let r = 0; r < 6; r++) { c.fillStyle = r % 2 ? '#434b69' : '#3b4260'; c.fillRect(0, 96 + r * 21, W, 21); }
-  c.fillStyle = '#2a2f45'; c.fillRect(0, 80, W, 10);
+  c.fillStyle = '#39405a'; c.fillRect(0, 88, fw, 140);
+  for (let r = 0; r < 6; r++) { c.fillStyle = r % 2 ? '#434b69' : '#3b4260'; c.fillRect(0, 96 + r * 21, fw, 21); }
+  c.fillStyle = '#2a2f45'; c.fillRect(0, 80, fw, 10);
   // ad boards
   const ads = ['BIGHEAD KICKOFF', 'STREET LEAGUE', 'GO FOR GOAL', 'HEADERS ONLY'];
-  for (let i = 0; i < 4; i++) {
-    c.fillStyle = ['#ffd23f', '#1fb86b', '#ff5a5f', '#3b6cff'][i]; c.fillRect(i * 240, 226, 240, 30);
-    c.fillStyle = i === 0 ? '#3a2400' : '#fff'; c.font = '900 17px Segoe UI, sans-serif'; c.textAlign = 'center';
-    c.fillText(ads[i], i * 240 + 120, 247);
+  c.font = '900 17px Segoe UI, sans-serif'; c.textAlign = 'center';
+  for (let i = 0; i * 240 < fw; i++) {
+    const k = i % 4;
+    c.fillStyle = ['#ffd23f', '#1fb86b', '#ff5a5f', '#3b6cff'][k]; c.fillRect(i * 240, 226, 240, 30);
+    c.fillStyle = k === 0 ? '#3a2400' : '#fff'; c.fillText(ads[k], i * 240 + 120, 247);
   }
   // pitch
   gr = c.createLinearGradient(0, 256, 0, H);
   gr.addColorStop(0, '#3fae4b'); gr.addColorStop(1, '#2a8a39');
-  c.fillStyle = gr; c.fillRect(0, 256, W, H - 256);
-  for (let i = 0; i < 12; i++) if (i % 2) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(i * 80, 256, 80, H - 256); }
+  c.fillStyle = gr; c.fillRect(0, 256, fw, H - 256);
+  for (let i = 0; i * 80 < fw; i++) if (i % 2) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(i * 80, 256, 80, H - 256); }
   c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 3;
-  c.beginPath(); c.moveTo(W / 2, 262); c.lineTo(W / 2, H - 8); c.stroke();
-  c.beginPath(); c.ellipse(W / 2, GROUND, 110, 34, 0, 0, Math.PI * 2); c.stroke();
-  c.beginPath(); c.moveTo(0, GROUND + 2); c.lineTo(W, GROUND + 2); c.stroke();
-  c.strokeRect(-3, GROUND - 40, 170, 60); c.strokeRect(W - 167, GROUND - 40, 170, 60);
+  c.beginPath(); c.moveTo(fw / 2, 262); c.lineTo(fw / 2, H - 8); c.stroke();
+  c.beginPath(); c.ellipse(fw / 2, GROUND, 110, 34, 0, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.moveTo(0, GROUND + 2); c.lineTo(fw, GROUND + 2); c.stroke();
+  c.strokeRect(-3, GROUND - 40, 170, 60); c.strokeRect(fw - 167, GROUND - 40, 170, 60);
   // crowd members
+  const crowd = [];
   const cols = ['#ff4757', '#2f7bff', '#ffd23f', '#1fb86b', '#fff', '#ff8c1a', '#a55eea'];
   const skins = ['#f2c29b', '#d9a07a', '#a86b48', '#6e4630', '#ffdbb8'];
-  for (let r = 0; r < 6; r++) for (let x = 10 + (r % 2) * 11; x < W; x += 22)
+  for (let r = 0; r < 6; r++) for (let x = 10 + (r % 2) * 11; x < fw; x += 22)
     if (Math.random() < 0.85) crowd.push({ x: x + Math.random() * 4, y: 110 + r * 21, c: cols[Math.random() * cols.length | 0], s: skins[Math.random() * skins.length | 0], ph: Math.random() * 6 });
-})();
+  return { fw, bg, crowd };
+}
 
+// ================= CAMERA =================
+// Each computer has its own camera. It keeps the ball and this computer's player(s) in view,
+// zooming out (down to ZOOM_MIN) when they are far apart on a big field.
+function myPlayers() {
+  if (!G) return [];
+  if (net.role === 'guest') return net.mySlot >= 0 && G.p[net.mySlot] ? [G.p[net.mySlot]] : [];
+  return G.p.filter(p => p.ctrl.type === 'key');
+}
+function updateCamera(dt) {
+  if (!G || FW <= W) { cam.x = 0; cam.z = 1; cam.snap = false; return; }
+  const b = G.ball, mine = myPlayers();
+  const xs = [b.x, ...mine.map(p => p.x)];
+  const lo = Math.min(...xs) - 140, hi = Math.max(...xs) + 140;
+  const zMin = Math.max(ZOOM_MIN, W / FW);
+  const zT = clamp(W / (hi - lo), zMin, 1);
+  cam.z += (zT - cam.z) * (cam.snap ? 1 : Math.min(1, dt * 2.5));
+  const vw = W / cam.z;
+  let cx = (lo + hi) / 2;
+  if (hi - lo > vw && mine.length) {   // can't fit everything: keep my player(s) in view, lean toward the ball
+    const fx = mine.reduce((s, p) => s + p.x, 0) / mine.length;
+    cx = clamp(b.x, fx - vw / 2 + 120, fx + vw / 2 - 120);
+  }
+  const xT = clamp(cx - vw / 2, 0, FW - vw);
+  cam.x += (xT - cam.x) * (cam.snap ? 1 : Math.min(1, dt * 6));
+  cam.x = clamp(cam.x, 0, FW - vw);
+  cam.snap = false;
+}
+
+// ================= RENDERING =================
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
-function drawCrowd() {
+function drawCrowd(crowd, x0, vw) {
   for (const f of crowd) {
+    if (f.x < x0 - 20 || f.x > x0 + vw + 20) continue;
     const jump = cheer > 0 ? Math.abs(Math.sin(timeNow * 9 + f.ph)) * 6 * Math.min(1, cheer) : Math.sin(timeNow * 2 + f.ph) * 0.8;
     ctx.fillStyle = f.c; ctx.fillRect(f.x - 6, f.y - jump + 4, 12, 12);
     ctx.fillStyle = f.s; ctx.beginPath(); ctx.arc(f.x, f.y - jump, 6, 0, 7); ctx.fill();
@@ -764,8 +1191,8 @@ function drawCrowd() {
   }
 }
 
-function drawGoalBack(side) {
-  const x0 = side ? W - GOAL_W : 0;
+function drawGoalBack(side, fw) {
+  const x0 = side ? fw - GOAL_W : 0;
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x0, GOAL_TOP, GOAL_W, GROUND - GOAL_TOP);
   ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
@@ -773,31 +1200,53 @@ function drawGoalBack(side) {
   for (let y = GOAL_TOP; y <= GROUND; y += 12) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + GOAL_W, y); ctx.stroke(); }
   ctx.restore();
 }
-function drawGoalFront(side) {
-  const x0 = side ? W - GOAL_W : 0, postX = side ? W - GOAL_W : GOAL_W;
+function drawGoalFront(side, fw) {
+  const x0 = side ? fw - GOAL_W : 0, postX = side ? fw - GOAL_W : GOAL_W;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x0, GOAL_TOP + BAR, GOAL_W, 4);
   ctx.fillStyle = '#f4f4f4'; ctx.fillRect(x0, GOAL_TOP, GOAL_W, BAR);
   ctx.fillRect(postX - 4, GOAL_TOP, 8, GROUND - GOAL_TOP);
   ctx.fillStyle = '#d0d0d0'; ctx.fillRect(x0, GOAL_TOP + BAR - 3, GOAL_W, 3);
 }
 
+// Hair is drawn in a mirrored local frame: facing right, head centre at (0,0), radius 33.
+function drawHair(L) {
+  const R = 33;
+  ctx.fillStyle = L.hc;
+  if (L.hair === 0) {          // spiky
+    ctx.beginPath(); ctx.arc(0, 0, R + 1, Math.PI * 1.02, Math.PI * 1.98); ctx.lineTo(R, -8); ctx.lineTo(-R, -8); ctx.fill();
+    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 9 - 6, -26 + Math.abs(i) * 3); ctx.lineTo(i * 9 + 6, -42 + Math.abs(i) * 4); ctx.lineTo(i * 9 + 6, -26 + Math.abs(i) * 3); ctx.fill(); }
+  } else if (L.hair === 1) {   // mohawk
+    ctx.beginPath(); ctx.arc(0, 0, R + 1, Math.PI * 1.15, Math.PI * 1.85); ctx.lineTo(0, -14); ctx.fill();
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 8 - 5, -30); ctx.lineTo(i * 8 - 4, -52 + Math.abs(i) * 5); ctx.lineTo(i * 8 + 5, -30); ctx.fill(); }
+  } else if (L.hair === 2) {   // buzz cut
+    ctx.beginPath(); ctx.arc(0, 0, R + 1, Math.PI * 1.08, Math.PI * 1.92); ctx.quadraticCurveTo(0, -20, -R * 0.92, -10); ctx.fill();
+  } else if (L.hair === 3) {   // afro (the big part is drawn behind the head)
+    ctx.beginPath(); ctx.arc(0, 0, R + 1, Math.PI, Math.PI * 2); ctx.lineTo(R, -10); ctx.quadraticCurveTo(0, -24, -R, -10); ctx.fill();
+  } else {                     // swept fringe
+    ctx.beginPath(); ctx.moveTo(-R - 1, 0); ctx.arc(0, 0, R + 2, Math.PI, Math.PI * 2); ctx.lineTo(R - 2, -6);
+    ctx.quadraticCurveTo(6, -28, -R + 6, -10); ctx.closePath(); ctx.fill();
+  }
+}
+
+function isMine(p) { return net.role === 'guest' ? p.i === net.mySlot : p.ctrl.type === 'key'; }
+
 function drawPlayer(p) {
-  const T = TEAM[p.side], dir = p.side ? -1 : 1, b = G.ball;
+  const T = TEAM[p.side], L = p.look, dir = p.side ? -1 : 1, b = G.ball;
   const hx = p.x, hy = p.y - HEAD_OFF, f = footPos(p);
   // shadow
   const sh = clamp(1 - (GROUND - p.y) / 300, 0.3, 1);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 3, 30 * sh, 7 * sh, 0, 0, 7); ctx.fill();
   // back leg
-  ctx.strokeStyle = T.skin; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.strokeStyle = L.skin; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(p.x - dir * 6, p.y - 16); ctx.lineTo(p.x - dir * 8, p.y - 6); ctx.stroke();
   ctx.fillStyle = '#222'; ctx.beginPath(); ctx.ellipse(p.x - dir * 9, p.y - 4, 10, 6, 0, 0, 7); ctx.fill();
   // body
-  ctx.fillStyle = T.skin; ctx.fillRect(p.x - 6, p.y - 60, 12, 12);   // neck
+  ctx.fillStyle = L.skin; ctx.fillRect(p.x - 6, p.y - 60, 12, 12);   // neck
   ctx.fillStyle = T.main; rrect(p.x - 18, p.y - 54, 36, 40, 10); ctx.fill();
   ctx.fillStyle = T.dark; ctx.fillRect(p.x - 18, p.y - 22, 36, 8);
-  ctx.fillStyle = '#fff'; ctx.font = '900 14px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(p.side ? '9' : '10', p.x, p.y - 29);
+  ctx.fillStyle = '#fff'; ctx.font = '900 14px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(p.num, p.x, p.y - 29);
   // kicking leg
-  ctx.strokeStyle = T.skin; ctx.lineWidth = 8;
+  ctx.strokeStyle = L.skin; ctx.lineWidth = 8;
   ctx.beginPath(); ctx.moveTo(p.x + dir * 6, p.y - 16); ctx.lineTo(f.x, f.y); ctx.stroke();
   ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(-dir * f.a * 0.6);
   ctx.fillStyle = '#1d1d1d'; ctx.beginPath(); ctx.ellipse(dir * 4, 0, 13, 7.5, 0, 0, 7); ctx.fill();
@@ -807,20 +1256,14 @@ function drawPlayer(p) {
   // head (face art is drawn at radius 33 and scaled to HEAD_R)
   ctx.save(); ctx.translate(hx, hy); ctx.scale(HEAD_R / 33, HEAD_R / 33); ctx.translate(-hx, -hy);
   { const HEAD_R = 33;
-  ctx.fillStyle = T.skin; ctx.beginPath(); ctx.arc(hx, hy, HEAD_R, 0, 7); ctx.fill();
+  if (L.hair === 3) { ctx.fillStyle = L.hc; ctx.beginPath(); ctx.arc(hx - dir * 3, hy - 10, HEAD_R + 9, 0, 7); ctx.fill(); }
+  ctx.fillStyle = L.skin; ctx.beginPath(); ctx.arc(hx, hy, HEAD_R, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 2; ctx.stroke();
   // ear
-  ctx.fillStyle = T.skin; ctx.beginPath(); ctx.arc(hx - dir * 22, hy + 2, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = L.skin; ctx.beginPath(); ctx.arc(hx - dir * 22, hy + 2, 7, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.stroke();
   // hair
-  ctx.fillStyle = T.hair;
-  if (p.side === 0) {
-    ctx.beginPath(); ctx.arc(hx, hy, HEAD_R + 1, Math.PI * 1.02, Math.PI * 1.98); ctx.lineTo(hx + HEAD_R, hy - 8); ctx.lineTo(hx - HEAD_R, hy - 8); ctx.fill();
-    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(hx + i * 9 - 6, hy - 26 + Math.abs(i) * 3); ctx.lineTo(hx + i * 9 + dir * 6, hy - 42 + Math.abs(i) * 4); ctx.lineTo(hx + i * 9 + 6, hy - 26 + Math.abs(i) * 3); ctx.fill(); }
-  } else {
-    ctx.beginPath(); ctx.arc(hx, hy, HEAD_R + 1, Math.PI * 1.15, Math.PI * 1.85); ctx.lineTo(hx, hy - 14); ctx.fill();
-    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(hx + i * 8 - 5, hy - 30); ctx.lineTo(hx + i * 8 - dir * 4, hy - 52 + Math.abs(i) * 5); ctx.lineTo(hx + i * 8 + 5, hy - 30); ctx.fill(); }
-  }
+  ctx.save(); ctx.translate(hx, hy); ctx.scale(dir, 1); drawHair(L); ctx.restore();
   // headband
   ctx.fillStyle = T.main; ctx.save(); ctx.beginPath(); ctx.arc(hx, hy, HEAD_R, 0, 7); ctx.clip();
   ctx.fillRect(hx - HEAD_R, hy - 17, HEAD_R * 2, 7); ctx.restore();
@@ -836,7 +1279,7 @@ function drawPlayer(p) {
     }
   }
   // brows
-  ctx.strokeStyle = T.hair === '#ff8c1a' ? '#b85d00' : '#2a1a10'; ctx.lineWidth = 3;
+  ctx.strokeStyle = L.brow; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(hx + dir * -2, hy - 12); ctx.lineTo(hx + dir * 9, hy - 10); ctx.moveTo(hx + dir * 15, hy - 10); ctx.lineTo(hx + dir * 26, hy - 13); ctx.stroke();
   // nose & mouth
   ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.arc(hx + dir * 15, hy + 7, 4, 0, 7); ctx.fill();
@@ -851,16 +1294,32 @@ function drawPlayer(p) {
   // stun stars
   if (stunned) for (let i = 0; i < 3; i++) {
     const a = timeNow * 6 + i * 2.1;
-    ctx.font = '16px Segoe UI Emoji'; ctx.fillText('⭐', hx + Math.cos(a) * 30, hy - 40 + Math.sin(a) * 8);
+    ctx.font = '16px Segoe UI Emoji'; ctx.textAlign = 'center'; ctx.fillText('⭐', hx + Math.cos(a) * 30, hy - 40 + Math.sin(a) * 8);
   }
   // power glow
   if (p.meter >= 100) {
     ctx.strokeStyle = `rgba(255,170,0,${0.5 + 0.4 * Math.sin(timeNow * 10)})`; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(hx, hy, HEAD_R + 6, 0, 7); ctx.stroke();
   }
+  // name, power bar and "this is you" marker (team games and online)
+  const tagged = G.n > 1 || mode === 'online';
+  if (tagged) {
+    const ty = hy - 60 - (p.tagLift || 0), mine = isMine(p);
+    ctx.font = '700 12px Segoe UI'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(p.name, hx, ty);
+    ctx.fillStyle = mine ? '#ffd23f' : '#fff'; ctx.fillText(p.name, hx, ty);
+    if (G.n > 1) {
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(hx - 18, ty + 5, 36, 4);
+      ctx.fillStyle = p.meter >= 100 ? '#ff8c1a' : '#ffd23f'; ctx.fillRect(hx - 18, ty + 5, 36 * p.meter / 100, 4);
+      if (mine) {
+        const my = ty - 18 + Math.sin(timeNow * 5) * 2;
+        ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(hx - 7, my - 6); ctx.lineTo(hx + 7, my - 6); ctx.lineTo(hx, my + 2); ctx.fill();
+      }
+    }
+  }
   // emote bubble
-  if (p.emoteT > 0 && p.emote >= 0) {
-    const s = Math.min(1, (1.8 - p.emoteT) * 8), by = hy - 78;
+  if (p.emoteT > 0 && p.emote >= 0 && p.emote < EMOJI.length) {
+    const s = Math.min(1, (1.8 - p.emoteT) * 8), by = hy - 78 - (tagged ? 30 + (p.tagLift || 0) : 0);
     ctx.save(); ctx.translate(hx, by); ctx.scale(s, s);
     ctx.fillStyle = '#fff'; rrect(-26, -24, 52, 46, 14); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-6, 21); ctx.lineTo(0, 32); ctx.lineTo(6, 21); ctx.fill();
@@ -885,18 +1344,16 @@ function drawBall() {
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(b.x, GROUND + 3, 14 * sh, 4 * sh, 0, 0, 7); ctx.fill();
   if (b.fire > 0) { ctx.fillStyle = 'rgba(255,140,0,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 9, 0, 7); ctx.fill(); }
   ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.scale(b.r / 15, b.r / 15);
-  { const b = { r: 15 };
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill();
   ctx.fillStyle = '#222';
   ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; ctx.lineTo(Math.cos(a) * 5.5, Math.sin(a) * 5.5); } ctx.fill();
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.63; ctx.beginPath(); ctx.arc(Math.cos(a) * 13, Math.sin(a) * 13, 4.2, 0, 7); ctx.fill(); }
-  }
   ctx.restore();
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.stroke();
 }
 
 function drawHUD() {
-  const g = G, cx = W / 2;
+  const g = G, cx = W / 2, solo = g.n === 1;
   ctx.fillStyle = 'rgba(15,20,38,.88)'; rrect(cx - 190, 8, 380, 58, 16); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.stroke();
   for (let s = 0; s < 2; s++) {
@@ -905,33 +1362,80 @@ function drawHUD() {
     ctx.fillStyle = '#fff'; ctx.font = '900 28px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(g.score[s], x, 44);
     ctx.font = '700 12px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.textAlign = s ? 'left' : 'right';
-    ctx.fillText(names[s], s ? cx + 104 : cx - 104, 30);
-    // power meter
-    const mx = s ? cx + 104 : cx - 174, mw = 70;
-    ctx.fillStyle = 'rgba(255,255,255,.15)'; rrect(mx, 38, mw, 9, 5); ctx.fill();
-    const full = g.p[s].meter >= 100;
-    ctx.fillStyle = full ? `hsl(${30 + 15 * Math.sin(timeNow * 12)},100%,55%)` : '#ffd23f';
-    const fw = mw * g.p[s].meter / 100;
-    if (fw > 1) { rrect(s ? mx : mx + mw - fw, 38, fw, 9, 5); ctx.fill(); }
+    ctx.fillText(solo ? g.p[s].name : `${TEAM[s].name} ${g.n}`, s ? cx + 104 : cx - 104, 30);
+    if (solo) {   // 1v1: power meters live in the scoreboard; in team games they float over each head
+      const mx = s ? cx + 104 : cx - 174, mw = 70;
+      ctx.fillStyle = 'rgba(255,255,255,.15)'; rrect(mx, 38, mw, 9, 5); ctx.fill();
+      const full = g.p[s].meter >= 100;
+      ctx.fillStyle = full ? `hsl(${30 + 15 * Math.sin(timeNow * 12)},100%,55%)` : '#ffd23f';
+      const fw = mw * g.p[s].meter / 100;
+      if (fw > 1) { rrect(s ? mx : mx + mw - fw, 38, fw, 9, 5); ctx.fill(); }
+    }
   }
-  ctx.textAlign = 'center'; ctx.fillStyle = g.golden ? '#ffd23f' : '#fff';
-  ctx.font = '900 24px Segoe UI';
-  const t = Math.ceil(g.time);
-  ctx.fillText(g.golden ? 'GG' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, cx, 43);
-  if (g.time <= 10 && !g.golden && g.phase === 'play' && Math.floor(timeNow * 4) % 2) { ctx.fillStyle = '#ff5a5f'; ctx.fillText(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, cx, 43); }
-  if (mode === 'host' || mode === 'guest') {
+  ctx.textAlign = 'center'; ctx.font = '900 24px Segoe UI';
+  const t = Math.ceil(g.time), clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  const flash = g.time <= 10 && !g.golden && g.phase === 'play' && Math.floor(timeNow * 4) % 2;
+  ctx.fillStyle = g.golden ? '#ffd23f' : flash ? '#ff5a5f' : '#fff';
+  ctx.fillText(g.golden ? 'GG' : clock, cx, 43);
+  if (mode === 'online') {
     ctx.font = '700 11px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left';
-    const via = net.link && net.link.kind === 'relay' ? 'RELAY' : 'DIRECT';
-    const ping = net.rtt ? ` · ${Math.round(net.rtt)} ms` : '';
-    ctx.fillText(`● ONLINE (${via}${ping}) · you are ${mode === 'host' ? 'BLUE' : 'RED'}`, 12, H - 10);
+    let txt;
+    if (net.role === 'host') {
+      const gs = net.room ? [...net.room.guests.values()] : [], worst = Math.max(0, ...gs.map(g => g.rtt || 0));
+      txt = `● HOSTING · room ${net.room ? net.room.code : ''} · ${gs.length + 1} online${worst ? ` · worst ping ${Math.round(worst)} ms` : ''}`;
+    } else {
+      const ping = net.rtt ? ` · ${Math.round(net.rtt)} ms` : '';
+      txt = `● ONLINE (${net.link && net.link.kind === 'relay' ? 'RELAY' : 'DIRECT'}${ping}) · room ${net.code}`;
+    }
+    ctx.fillText(txt, 12, H - 10);
   }
+}
+
+function drawMinimap() {
+  if (FW <= W) return;
+  const mw = 300, mh = 22, mx = W / 2 - mw / 2, my = H - 34, s = mw / FW;
+  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(mx - 5, my - 5, mw + 10, mh + 10, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(63,174,75,.6)'; ctx.fillRect(mx, my, mw, mh);
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(mx + mw / 2, my); ctx.lineTo(mx + mw / 2, my + mh); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillRect(mx, my + 5, 2, mh - 10); ctx.fillRect(mx + mw - 2, my + 5, 2, mh - 10);
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeRect(mx + cam.x * s, my - 2, (W / cam.z) * s, mh + 4);
+  for (const p of G.p) {
+    const x = mx + p.x * s, y = my + clamp(p.y / H, 0, 1) * mh;
+    ctx.fillStyle = TEAM[p.side].main; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill();
+    if (isMine(p)) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx + G.ball.x * s, my + clamp(G.ball.y / H, 0, 1) * mh, 2.5, 0, 7); ctx.fill();
+}
+
+function drawOffscreenBall() {
+  const b = G.ball, vw = W / cam.z;
+  if (b.x >= cam.x && b.x <= cam.x + vw) return;
+  const left = b.x < cam.x, x = left ? 20 : W - 20;
+  const y = clamp(b.y * cam.z + H * (1 - cam.z), 90, H - 60);
+  ctx.fillStyle = 'rgba(10,14,28,.65)'; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath();
+  if (left) { ctx.moveTo(x - 9, y); ctx.lineTo(x + 3, y - 8); ctx.lineTo(x + 3, y + 8); }
+  else { ctx.moveTo(x + 9, y); ctx.lineTo(x - 3, y - 8); ctx.lineTo(x - 3, y + 8); }
+  ctx.fill();
+}
+
+function drawToasts() {
+  ctx.font = '700 13px Segoe UI'; ctx.textAlign = 'center';
+  toasts.forEach((t, i) => {
+    const y = 86 + i * 24, w = ctx.measureText(t.text).width + 24;
+    ctx.globalAlpha = Math.min(1, t.t * 2);
+    ctx.fillStyle = 'rgba(10,14,28,.75)'; rrect(W / 2 - w / 2, y - 15, w, 22, 11); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(t.text, W / 2, y);
+  });
+  ctx.globalAlpha = 1;
 }
 
 function drawBanner() {
   const g = G;
   if (!g.banner || (g.bannerT <= 0 && g.phase !== 'over')) return;
   const age = (g.banner === 'GOAL!' ? 2.2 : g.banner === 'READY' || g.banner === 'GOLDEN GOAL' ? (g.phase === 'ready' ? 1.3 : 2) : g.banner === 'GO!' ? 0.7 : 99) - g.bannerT;
-  const s = g.phase === 'over' ? 1 : Math.min(1, age * 6) * (1 + Math.max(0, 0.25 - age) );
+  const s = g.phase === 'over' ? 1 : Math.min(1, age * 6) * (1 + Math.max(0, 0.25 - age));
   ctx.save(); ctx.translate(W / 2, H / 2 - 20); ctx.scale(s, s); ctx.rotate(-0.04);
   const big = g.banner === 'GOAL!' ? 110 : 64;
   ctx.font = `900 ${big}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -943,58 +1447,76 @@ function drawBanner() {
 }
 
 function render() {
-  ctx.save();
-  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-  ctx.drawImage(bg, 0, 0);
-  drawCrowd();
+  const wd = G ? world : getWorld(W), fw = wd.fw;
+  const z = G ? cam.z : 1, cx = G ? cam.x : 0;
+  const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+  // world space: screen = (world - camera) * zoom, with the bottom of the field pinned to the bottom of the screen
+  ctx.setTransform(z, 0, 0, z, -cx * z + sx, H * (1 - z) + sy);
+  const vw = W / z, vh = H / z, vy = H - vh;
+  ctx.drawImage(wd.bg, cx, vy + SKY, vw, vh, cx, vy, vw, vh);
+  drawCrowd(wd.crowd, cx, vw);
+  drawGoalBack(0, fw); drawGoalBack(1, fw);
   if (G) {
-    drawGoalBack(0); drawGoalBack(1);
-    for (const p of G.p) drawPlayer(p);
+    // Name tags of players standing close together (teammates can overlap) are stacked, not overprinted.
+    const byX = [...G.p].sort((a, c) => a.x - c.x);
+    byX.forEach((p, k) => {
+      p.tagLift = 0;
+      for (let j = k - 1; j >= 0 && p.x - byX[j].x < 70; j--) {
+        if (Math.abs(byX[j].y - p.y) < 60 && byX[j].tagLift === p.tagLift) p.tagLift += 18;
+      }
+    });
+    // draw this computer's players last so they're never hidden behind a teammate
+    for (const p of G.p) if (!isMine(p)) drawPlayer(p);
+    for (const p of G.p) if (isMine(p)) drawPlayer(p);
     drawBall();
-    drawGoalFront(0); drawGoalFront(1);
+  }
+  drawGoalFront(0, fw); drawGoalFront(1, fw);
+  if (G) {
     for (const p of particles) {
       ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c;
       if (p.confetti) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.sz / 2, -p.sz / 4, p.sz, p.sz / 2); ctx.restore(); }
       else { ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, 7); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
-    drawHUD();
-    drawBanner();
-  } else {
-    drawGoalBack(0); drawGoalBack(1); drawGoalFront(0); drawGoalFront(1);
   }
-  ctx.restore();
+  // screen space
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (G) {
+    drawOffscreenBall();
+    drawHUD();
+    drawMinimap();
+    drawToasts();
+    drawBanner();
+  }
 }
 
 // ================= MAIN LOOP =================
 // The simulation and networking run on a ~60 Hz timer from a Web Worker, separate from drawing.
 // Browsers pause requestAnimationFrame for hidden or background windows. Without this, a host
-// who switched windows would freeze the match for both players.
+// who switched windows would freeze the match for everyone.
 let simLast = performance.now(), acc = 0, overShown = false;
 function simTick() {
   const now = performance.now(), dt = Math.min(0.25, (now - simLast) / 1000); simLast = now;
-  if (G && (mode === 'local' || mode === 'cpu' || mode === 'host')) {
-    acc += dt;
-    while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
-    if (mode === 'host') {
-      // 60 snapshots/s direct, 30/s through the relay (be gentle with the free public broker).
-      net.sendTick++;
-      for (const e of G.events) net.evLog.push([++net.evSeq, e, net.sendTick]);
-      if (!net.link || net.link.kind === 'direct' || net.sendTick % 2 === 0) {
-        net.evLog = net.evLog.filter(x => net.sendTick - x[2] < 30);
-        send(snap());
-      }
+  net.tick++;
+  if (net.role === 'host' && net.room) hostNetTick();
+  if (net.role === 'guest') guestNetTick();
+  const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
+  if (!simulating) { acc = 0; return; }
+  acc += dt;
+  while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
+  if (net.role === 'host') {
+    // 60 snapshots/s for one or two direct guests; 30/s with more guests or anyone on the relay
+    // (be gentle with the free public broker). Events stay in the log for 30 ticks (~0.5 s).
+    const r = net.room, gs = [...r.guests.values()];
+    for (const e of G.events) net.evLog.push([++net.evSeq, e, net.tick]);
+    if (!gs.length) net.evLog = [];
+    else if (net.tick % (gs.length > 2 || gs.some(g => g.kind === 'relay') ? 2 : 1) === 0) {
+      net.evLog = net.evLog.filter(x => net.tick - x[2] < 30);
+      hostBroadcast(snap());
     }
-    for (const e of G.events) playEvent(e);
-    G.events = [];
-  } else if (mode === 'guest' && G) {
-    net.sendTick++;
-    // Direct: every tick (tiny, and a lost one is replaced 16 ms later). Relay: on change,
-    // plus a refresh every 15 ticks, to go easy on the public broker.
-    sendGuestInput(!net.link || net.link.kind === 'direct' || net.sendTick % 15 === 0);
   }
-  if ((mode === 'host' || mode === 'guest') && net.link && net.sendTick % 60 === 0) send({ t: 'pi', c: performance.now() });
-  if ((mode === 'host' || mode === 'guest') && performance.now() - net.lastRx > LINK_TIMEOUT) disconnected();
+  for (const e of G.events) playEvent(e);
+  G.events = [];
 }
 (function startSimClock() {
   let fallback = null;
@@ -1010,13 +1532,16 @@ function simTick() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow += dt;
-  if (mode === 'guest' && G) {
+  if (net.role === 'guest' && G) {
     // light client-side extrapolation between snapshots
     const b = G.ball; b.x += b.vx * dt * 0.5; b.y += b.vy * dt * 0.5;
   }
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
   if (cheer > 0) cheer -= dt;
+  for (const t of toasts) t.t -= dt;
+  toasts = toasts.filter(t => t.t > 0);
   updateParticles(dt);
+  updateCamera(dt);
   render();
   // game-over overlay
   const isOver = G && G.phase === 'over' && mode !== 'menu';
@@ -1025,42 +1550,139 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+function myTeams() {
+  if (!G) return [];
+  if (net.role === 'guest') return net.mySlot >= 0 ? [teamOf(net.mySlot, G.n)] : [];
+  return [...new Set(G.p.filter(p => p.ctrl.type === 'key').map(p => p.side))];
+}
 function showOver() {
   overShown = true;
-  const g = G, me = mode === 'guest' ? 1 : 0;
+  const g = G, mine = myTeams();
   let title;
   if (g.winner === -1) title = 'DRAW!';
-  else if (mode === 'local') title = `${names[g.winner].toUpperCase()} WINS!`;
-  else title = g.winner === me ? 'YOU WIN!' : 'YOU LOSE';
+  else if (mine.length === 1) title = g.winner === mine[0] ? 'YOU WIN!' : 'YOU LOSE';
+  else title = g.n === 1 ? `${g.p[g.winner].name.toUpperCase()} WINS!` : `${TEAM[g.winner].name} WINS!`;
   $('overTitle').textContent = title;
-  $('overScore').textContent = `${names[0]} ${g.score[0]} – ${g.score[1]} ${names[1]}`;
-  $('bAgain').style.display = mode === 'guest' ? 'none' : '';
-  $('overStatus').textContent = mode === 'guest' ? 'Waiting for the host to start a rematch…' : '';
+  const a = g.n === 1 ? g.p[0].name : 'BLUE', b = g.n === 1 ? g.p[1].name : 'RED';
+  $('overScore').textContent = `${a} ${g.score[0]} – ${g.score[1]} ${b}`;
+  $('bAgain').hidden = net.role === 'guest';
+  $('bToLobby').hidden = net.role !== 'host';
+  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…' : '';
+  $('bOverBack').textContent = mode === 'online' ? 'Leave room' : 'Main menu';
   $('over').hidden = false;
 }
 
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'hostBox', 'joinBox', 'over']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
 function toMenu() {
-  closeNet(); mode = 'menu'; G = null; particles = []; trail = [];
-  $('menu').querySelector('.sub').textContent = '1v1 big-head street soccer';
+  if (net.role === 'host') hostBroadcast({ t: 'bye' });
+  else if (net.role === 'guest') send({ t: 'bye' });
+  closeNet(); mode = 'menu'; G = null; particles = []; trail = []; toasts = [];
+  $('menuSub').textContent = SUBTITLE;
   show('menu');
 }
-function myName() { return ($('name').value.trim() || 'Player').slice(0, 12); }
-function startLocal(m) { ac(); mode = m; hideAll(); newGame(); }
+function myName() { return cleanName($('name').value, 'Player'); }
+function setLobbyStatus(t) { $('lobbyStatus').textContent = t; }
 
+const OPTS = {
+  teamSize: { label: 'Team size', values: [1, 2, 3, 4, 5], text: v => `${v}v${v}` },
+  field: { label: 'Field', values: ['auto', 'S', 'M', 'L', 'XL'], text: v => v === 'auto' ? 'Auto' : FIELDS[v].label },
+  time: { label: 'Match length', values: TIMES, text: v => `${v / 60 | 0}:${String(v % 60).padStart(2, '0')}` },
+  diff: { label: 'Bots', values: [0, 1, 2], text: v => DIFF_NAMES[v] },
+  p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
+    current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
+};
+function renderOpts(el, s, list, editable, onPick) {
+  el.innerHTML = '';
+  for (const k of list) {
+    const o = OPTS[k], cur = o.current ? o.current(s) : s[k];
+    const row = document.createElement('div'); row.className = 'opt';
+    const lab = document.createElement('div'); lab.className = 'optl';
+    lab.textContent = k === 'field' ? `Field · ${FIELDS[fieldKey(s)].label}` : o.label;
+    const seg = document.createElement('div'); seg.className = 'seg';
+    for (const v of o.values) {
+      const b = document.createElement('button');
+      b.textContent = o.text(v);
+      if (v === cur) b.className = 'on';
+      b.disabled = !editable || (o.off ? o.off(v, s) : false);
+      b.onclick = () => onPick(k, v);
+      seg.appendChild(b);
+    }
+    row.append(lab, seg); el.appendChild(row);
+  }
+}
+
+function openSetup(m) {
+  setupMode = m;
+  $('setupTitle').textContent = m === 'cpu' ? 'Play vs CPU' : 'Local multiplayer';
+  renderSetup(); show('setup');
+}
+function renderSetup() {
+  const s = settings, n = s.teamSize, local = setupMode === 'local';
+  const list = ['teamSize', 'field', 'time'];
+  if (!local || n > 1) list.push('diff');
+  if (local) list.push('p2Team');
+  renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
+  let who;
+  if (!local) who = n === 1 ? 'You vs one CPU player.' : `You and ${n - 1} bot${n > 2 ? 's' : ''} vs ${n} bots.`;
+  else if (n === 1) who = 'P1 (A/D/W/Space) vs P2 (arrow keys).';
+  else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
+  else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
+  $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
+}
+function startMatch() {
+  ac(); mode = setupMode;
+  newGame(settings, buildLocalSlots(settings, mode));
+  hideAll();
+}
+
+function renderLobby() {
+  const host = net.role === 'host', r = net.room;
+  const s = host ? r.settings : net.settings;
+  const slots = host ? r.slots.map(x => [x.name, x.ctrl.type === 'ai' ? 0 : 1, x.id || '']) : net.slots;
+  const me = host ? 'host' : net.myId;
+  $('lobbyCode').textContent = host ? (r.ready ? r.code : '·····') : net.code;
+  $('lobbyHint').textContent = host
+    ? (r.ready ? `Share the room code. ${r.guests.size ? `${r.guests.size} friend${r.guests.size > 1 ? 's' : ''} connected.` : 'Bots play any empty spots.'}` : 'Creating your room…')
+    : 'Waiting for the host to start the match…';
+  if (!s || !slots) return;
+  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff'], host, hostSetOption);
+  const n = s.teamSize;
+  for (const t of [0, 1]) {
+    const ul = $(t ? 'teamB' : 'teamA');
+    ul.innerHTML = '';
+    for (let k = 0; k < n; k++) {
+      const [name, human, id] = slots[t * n + k] || ['?', 0, ''];
+      const li = document.createElement('li');
+      const nm = document.createElement('span'); nm.textContent = name;   // textContent: names come from other players
+      const tag = document.createElement('span'); tag.className = 'tag' + (id === me ? ' you' : '');
+      const g = host && human && r.guests.get(id);
+      tag.textContent = id === me ? 'you' : id === 'host' ? 'host' : !human ? 'bot' : g && g.rtt ? `${Math.round(g.rtt)} ms` : '';
+      li.append(nm, tag); ul.appendChild(li);
+    }
+  }
+  $('bLobbyStart').hidden = !host;
+  $('bLobbyStart').disabled = host && !r.ready;
+}
+
+$('ver').textContent = 'v' + VERSION;
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });
-$('bLocal').onclick = () => { names = [myName(), 'Player 2']; startLocal('local'); };
-[['bEasy', 0], ['bNorm', 1], ['bHard', 2]].forEach(([id, d]) => $(id).onclick = () => {
-  aiDiff = d; names = [myName(), ['CPU Rookie', 'CPU Pro', 'CPU Legend'][d]]; startLocal('cpu');
-});
-$('bHost').onclick = () => { ac(); names = [myName(), 'Guest']; hostGame(); };
-$('bJoin').onclick = () => { ac(); names = ['Host', myName()]; show('joinBox'); $('joinStatus').textContent = ''; setTimeout(() => $('joinCode').focus(), 50); };
+$('bCpu').onclick = () => openSetup('cpu');
+$('bLocal').onclick = () => openSetup('local');
+$('bStart').onclick = startMatch;
+$('bHost').onclick = () => { ac(); hostRoom(); };
+$('bJoin').onclick = () => { ac(); show('joinBox'); $('joinStatus').textContent = ''; setTimeout(() => $('joinCode').focus(), 50); };
 $('bJoinGo').onclick = joinGame;
 $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
-$('bAgain').onclick = () => { hideAll(); newGame(); };
+$('bSwitch').onclick = () => { if (net.role === 'host') switchTeam('host'); else if (net.role === 'guest') send({ t: 'team' }); };
+$('bLobbyStart').onclick = hostStartMatch;
+$('bToLobby').onclick = hostToLobby;
+$('bAgain').onclick = () => {
+  if (net.role === 'host') { const r = net.room; r.matchId++; newGame(r.settings, r.slots, r.matchId); hideAll(); }
+  else if (G) { newGame(G.settings, buildLocalSlots(G.settings, mode)); hideAll(); }
+};
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = toMenu);
 
 function fit() {

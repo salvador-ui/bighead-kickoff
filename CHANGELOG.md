@@ -1,0 +1,40 @@
+# Changelog
+
+## v2.0.0 (2026-12-04)
+
+Team play, bigger fields and a proper online lobby.
+
+### New
+- **Team modes from 1v1 up to 5v5.** Bots fill any spot without a human.
+- **Field size setting:** Auto, Classic, Wide, Big and Huge. Auto picks a bigger field for bigger teams.
+- **Scrolling, zooming camera** on fields wider than the screen. It keeps the ball and your player in view, and zooms out (showing sky, floodlights and the stadium roof) when they're far apart.
+- **Minimap**, plus an arrow at the screen edge when the ball is off screen.
+- **Match setup screen** for vs CPU and local play: team size, field, match length (1–5 minutes) and bot level. Settings are remembered.
+- **Local co-op:** Player 2 can team up with Player 1 against bots, or play against them.
+- **Team AI:** each team sends one player to the ball, keeps one bot in goal, and spreads the others between goal and ball. In team games, bots dribble forward and shoot when in range.
+- **Each player has their own look** (hair, skin, shirt number), so teammates are easy to tell apart. Name tags and power bars float over heads in team and online games, with a marker over your own player.
+- **Online lobby for up to 10 players.**
+  - The host picks team size, field, match length and bot level.
+  - Players can switch team in the lobby, and the host's lobby shows each guest's ping.
+  - Players can join in the middle of a match by taking a bot's spot, and a bot takes over when someone leaves.
+  - After a match, the host can start a rematch or go back to the lobby.
+- **On-screen notices** when players join or leave mid-match.
+- The version number is shown in the menu.
+
+### Changed
+- **Headers now send the ball on toward the other goal**, like the reference game, instead of straight up. This stops two players juggling the ball into the roof.
+- Online snapshots go out at 30 per second when there are more than two guests or anyone is on the relay, and 60 per second otherwise.
+- Bot names show their level (Rookie, Pro, Legend).
+
+### Included from the lag fix (previously unreleased)
+- On direct connections, snapshots, inputs and pings use an unreliable WebRTC channel, so a lost WiFi packet no longer stalls everything behind it.
+- Sequence numbers drop late or out-of-order messages. Sound and goal events are repeated for half a second so none get lost.
+- Guests send key presses instantly.
+- The HUD shows the ping.
+
+## v1.x (unreleased, before 2026-12-04)
+
+- **1.3**: online lag fix (fast channel, sequence numbers, instant input, ping display).
+- **1.2**: relay fallback through a public MQTT broker, so online play works when direct WebRTC is blocked.
+- **1.1**: step-by-step connection status with timeouts. The match keeps running when the host's window is in the background.
+- **1.0**: first version. 1v1 head soccer with physics tuned to the reference footage, vs CPU, local 2 players, and online play over PeerJS.
