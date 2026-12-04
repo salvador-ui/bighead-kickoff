@@ -114,7 +114,8 @@ let mode = 'menu';           // menu | local | cpu | host | guest
 let G = null;                // game state
 let aiDiff = 1;
 let names = ['Player 1', 'Player 2'];
-const net = { link: null, session: 0, cleanup: [], pendingEv: [], lastRx: 0, remoteInput: { l: 0, r: 0, j: 0, k: 0 }, lastSent: '', sendTick: 0 };
+const net = { link: null, session: 0, cleanup: [], lastRx: 0, remoteInput: { l: 0, r: 0, j: 0, k: 0 }, lastSent: '', sendTick: 0,
+  snapSeq: 0, lastSnapSeq: 0, inSeq: 0, lastInSeq: 0, evSeq: 0, evLog: [], lastEvId: 0, rtt: 0 };
 const keys = {};
 let particles = [], trail = [], shake = 0, cheer = 0, timeNow = 0;
 
@@ -362,13 +363,20 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   keys[e.code] = true;
   if (mode === 'menu') return;
+  if (mode === 'guest') sendGuestInput(false);   // send now instead of waiting up to 16 ms for the next tick
   if (e.code === 'Escape') { toMenu(); return; }
   const d = e.code.startsWith('Digit') ? +e.code[5] : -1;
   if (d >= 1 && d <= 4) emote(mode === 'guest' ? 1 : 0, d - 1);
   else if (mode === 'local' && [7, 8, 9, 0].includes(d)) emote(1, [7, 8, 9, 0].indexOf(d));
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'guest') sendGuestInput(false); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (mode === 'guest') sendGuestInput(false); });
+
+function sendGuestInput(force) {
+  if (!G || !net.link) return;
+  const k = union(readSet(SET1), readSet(SET2)), ks = JSON.stringify(k);
+  if (force || ks !== net.lastSent) { send({ t: 'i', q: ++net.inSeq, k }); net.lastSent = ks; }
+}
 
 function emote(side, i) {
   if (mode === 'guest') { send({ t: 'e', i }); return; }
@@ -422,12 +430,36 @@ const send = m => { if (net.link) net.link.send(m); };
 function closeNet() {
   net.session++;
   for (const fn of net.cleanup.splice(0)) { try { fn(); } catch (e) {} }
-  net.link = null; net.pendingEv = []; net.remoteInput = { l: 0, r: 0, j: 0, k: 0 };
+  net.link = null; net.remoteInput = { l: 0, r: 0, j: 0, k: 0 }; net.lastSent = '';
+  net.snapSeq = net.lastSnapSeq = net.inSeq = net.lastInSeq = net.evSeq = net.lastEvId = net.rtt = 0; net.evLog = [];
 }
 
-function directLink(conn) {
-  return { kind: 'direct', conn, send: m => { if (conn.open) conn.send(m); }, close: () => conn.close() };
+// Messages that go stale within a frame or two. On a direct link they use a separate "fast"
+// channel that never resends a lost packet or holds later ones back waiting for it. On WiFi,
+// a single lost packet on PeerJS's reliable channel stalls every message behind it.
+// Every fast message has a sequence number, so a late or out-of-order one is ignored.
+const FAST_TYPES = new Set(['s', 'i', 'pi', 'po']);
+function directLink(conn, onMsg) {
+  const link = { kind: 'direct', conn, fast: null,
+    send: m => {
+      const f = link.fast;
+      if (f && f.readyState === 'open' && FAST_TYPES.has(m.t)) { if (f.bufferedAmount < 65536) f.send(JSON.stringify(m)); }
+      else if (conn.open) conn.send(m);
+    },
+    close: () => conn.close() };
+  try {
+    // Both sides create it with the same id, so it needs no extra signalling.
+    link.fast = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
+    link.fast.onmessage = e => { const d = parse(e.data); if (d) onMsg(d); };
+  } catch (e) { link.fast = null; }   // falls back to the reliable channel
+  return link;
 }
+const onPing = d => { if (typeof d.c === 'number') send({ t: 'po', c: d.c }); };
+const onPong = d => {
+  if (typeof d.c !== 'number') return;
+  const r = performance.now() - d.c;
+  net.rtt = net.rtt ? net.rtt * 0.7 + r * 0.3 : r;
+};
 function relayLink(client, code, me, myId, peerId) {
   const out = TOPIC(code) + (me === 'h' ? '/g' : '/h');
   const link = { kind: 'relay', client, peerId,
@@ -467,7 +499,12 @@ async function hostGame() {
   };
   const onData = d => {
     net.lastRx = performance.now();
-    if (d.t === 'i') net.remoteInput = d.k;
+    if (d.t === 'i') {
+      if (typeof d.q === 'number') { if (d.q <= net.lastInSeq) return; net.lastInSeq = d.q; }
+      net.remoteInput = d.k;
+    }
+    else if (d.t === 'pi') onPing(d);
+    else if (d.t === 'po') onPong(d);
     else if (d.t === 'e' && G) { G.p[1].emote = d.i; G.p[1].emoteT = 1.8; ev('pop'); }
     else if (d.t === 'hello') send({ t: 'hello', name: names[0] });   // guest retried; answer again
   };
@@ -506,7 +543,8 @@ async function hostGame() {
         if (l && l.conn === conn) { onData(d); return; }
         if (d.t !== 'hello') return;
         if (mode === 'host' || !alive()) { conn.send({ t: 'full' }); return; }
-        acceptGuest(directLink(conn), d);
+        const link = directLink(conn, m => { if (net.link === link) onData(m); });
+        acceptGuest(link, d);
       });
       conn.on('close', () => { if (net.link && net.link.conn === conn) disconnected(); });
     });
@@ -534,7 +572,15 @@ async function joinGame() {
   const onData = (link, d) => {
     if (d.t === 'hello') finish(link, d);
     else if (d.t === 'full') { if (!done) full = true; }
-    else if (net.link === link) { net.lastRx = performance.now(); if (d.t === 's' && G) applySnap(d); }
+    else if (net.link === link) {
+      net.lastRx = performance.now();
+      if (d.t === 's' && G) {
+        if (typeof d.q === 'number') { if (d.q <= net.lastSnapSeq) return; net.lastSnapSeq = d.q; }
+        applySnap(d);
+      }
+      else if (d.t === 'pi') onPing(d);
+      else if (d.t === 'po') onPong(d);
+    }
   };
 
   // 1) direct
@@ -546,7 +592,7 @@ async function joinGame() {
     await new Promise((res, rej) => { peer.on('open', res); peer.on('error', rej); });
     const conn = peer.connect('bhk-kickoff-' + code, { reliable: true });
     await new Promise((res, rej) => { conn.on('open', res); conn.on('error', rej); peer.on('error', rej); });
-    const link = directLink(conn);
+    const link = directLink(conn, d => onData(link, d));
     conn.on('data', d => onData(link, d));
     conn.on('close', () => { if (net.link === link) disconnected(); });
     link.send({ t: 'hello', name: names[1] });
@@ -587,16 +633,19 @@ function disconnected() {
 const r1 = v => Math.round(v * 10) / 10;
 function snap() {
   const g = G, b = g.ball;
-  return { t: 's', b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
+  return { t: 's', q: ++net.snapSeq, b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
     p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy)]),
-    s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner, ev: net.pendingEv };
+    s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner,
+    // Every event from the last half second, each with an id. A lost snapshot can't drop a
+    // sound or goal effect, and the guest plays each id only once.
+    ev: net.evLog.map(([id, e]) => [id, ...e]) };
 }
 function applySnap(d) {
   const g = G, b = g.ball;
   [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b;
   d.p.forEach((a, i) => { const p = g.p[i]; [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a; });
   g.score = d.s; g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
-  for (const e of d.ev) playEvent(e);
+  for (const [id, ...e] of d.ev) if (id > net.lastEvId) { net.lastEvId = id; playEvent(e); }
 }
 
 // ================= AUDIO =================
@@ -873,7 +922,8 @@ function drawHUD() {
   if (mode === 'host' || mode === 'guest') {
     ctx.font = '700 11px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left';
     const via = net.link && net.link.kind === 'relay' ? 'RELAY' : 'DIRECT';
-    ctx.fillText(`● ONLINE (${via}) · you are ${mode === 'host' ? 'BLUE' : 'RED'}`, 12, H - 10);
+    const ping = net.rtt ? ` · ${Math.round(net.rtt)} ms` : '';
+    ctx.fillText(`● ONLINE (${via}${ping}) · you are ${mode === 'host' ? 'BLUE' : 'RED'}`, 12, H - 10);
   }
 }
 
@@ -928,17 +978,22 @@ function simTick() {
     while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
     if (mode === 'host') {
       // 60 snapshots/s direct, 30/s through the relay (be gentle with the free public broker).
-      net.pendingEv.push(...G.events);
       net.sendTick++;
-      if (!net.link || net.link.kind === 'direct' || net.sendTick % 2 === 0) { send(snap()); net.pendingEv = []; }
+      for (const e of G.events) net.evLog.push([++net.evSeq, e, net.sendTick]);
+      if (!net.link || net.link.kind === 'direct' || net.sendTick % 2 === 0) {
+        net.evLog = net.evLog.filter(x => net.sendTick - x[2] < 30);
+        send(snap());
+      }
     }
     for (const e of G.events) playEvent(e);
     G.events = [];
   } else if (mode === 'guest' && G) {
-    const k = union(readSet(SET1), readSet(SET2)), ks = JSON.stringify(k);
     net.sendTick++;
-    if (ks !== net.lastSent || net.sendTick % 15 === 0) { send({ t: 'i', k }); net.lastSent = ks; }
+    // Direct: every tick (tiny, and a lost one is replaced 16 ms later). Relay: on change,
+    // plus a refresh every 15 ticks, to go easy on the public broker.
+    sendGuestInput(!net.link || net.link.kind === 'direct' || net.sendTick % 15 === 0);
   }
+  if ((mode === 'host' || mode === 'guest') && net.link && net.sendTick % 60 === 0) send({ t: 'pi', c: performance.now() });
   if ((mode === 'host' || mode === 'guest') && performance.now() - net.lastRx > LINK_TIMEOUT) disconnected();
 }
 (function startSimClock() {
