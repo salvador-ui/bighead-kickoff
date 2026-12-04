@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.1.0 (2026-12-04)
 
 Online play feels much less laggy for guests, especially on WiFi.
 
