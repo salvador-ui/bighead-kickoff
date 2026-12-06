@@ -5,7 +5,9 @@ const { loadNet, series } = require('./sim');
 const [, , file, n = 8, wk = 0, wks = 1] = process.argv;
 const copy = loadNet(file);
 const cands = [];
-for (const nearPx of [0, 60, 100, 140]) for (const speed of [1, 1.04]) for (const dt of [1 / 60, 1 / 120])
+// GRID='{"nearPx":[..],"speed":[..],"dt":[..]}' narrows the search (nearPx 0 = Expert's kicks and jumps only)
+const grid = { nearPx: [0, 60, 100, 140], speed: [1, 1.04], dt: [1 / 60, 1 / 120], ...JSON.parse(process.env.GRID || '{}') };
+for (const nearPx of grid.nearPx) for (const speed of grid.speed) for (const dt of grid.dt)
   cands.push({ reflex: nearPx ? 'near' : 'jk', nearPx, speed, dt });
 cands.forEach((c, i) => {
   if (i % +wks !== +wk) return;

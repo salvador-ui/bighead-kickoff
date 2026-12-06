@@ -5,8 +5,8 @@
 A CPU trained on a real player.
 
 ### New
-- **Salvador CPU level.** A neural network trained on salvador's 8 recorded matches against Expert (16 minutes of play). 60 times a second it picks the keys he would press in that situation. To make it stronger than him, it uses Expert's movement within 140 px of the ball, adds Expert's kicks and jumps to its own, and runs at Expert's speed. Its own network still makes 87–92% of its run decisions.
-- In 20 simulated 2-minute matches each, Salvador beat Expert 18 times (7.6–2.1 a match on average) and a copy of salvador 17 times (9.8–5.8). In his recorded matches, salvador and Expert won 4 each.
+- **Salvador CPU level.** A neural network trained on salvador's 18 recorded matches against Expert (36 minutes of play, 129,197 moments). 120 times a second it picks the keys he would press in that situation. To make it stronger than him, it uses Expert's movement within 140 px of the ball, adds Expert's kicks and jumps to its own, and runs at Expert's speed. Its own network still makes 89–93% of its run decisions.
+- In 20 simulated 2-minute matches each, Salvador beat Expert all 20 times (8.3–2.5 a match on average), a copy of salvador 18 times (8.2–4.3), and the first Salvador (trained on his first 8 matches) 14 times (6.5–5.0). In his recorded matches, salvador beat Expert 10 times out of 18.
 - In team games, only the bot going for the ball uses the network; its teammates play like Expert.
 - **Training tools** in `tools/salvador`: build a dataset from downloaded recordings, train the network (numpy), play simulated matches, search the CPU's settings, and export the network into the game. See its README to retrain with more matches.
 
