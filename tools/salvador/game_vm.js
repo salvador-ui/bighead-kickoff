@@ -40,6 +40,7 @@ function loadGame(htmlPath = path.join(__dirname, '..', '..', 'index.html')) {
   sanitizeSettings, newGame, buildLocalSlots, emptySlots, gatherInputs, update, aiThink, salThink, salFeatures, salForward, salAct, salLoad,
   keys, STEP, GROUND, KICK_T, SAL_NF, SALVADOR, ZERO_IN, setSal(n) { SAL = n; }
 };`, ctx, { filename: 'index.html' });
+  ctx.__api.ctx = ctx;
   return ctx.__api;
 }
 module.exports = { loadGame };

@@ -36,6 +36,8 @@ In team games, bots take roles instead of all chasing the ball. Each team sends 
 
 On its own, that copy of salvador loses to Expert. So the Salvador CPU combines it with Expert's reflexes. Its own network decides where it runs. Within 140 px of the ball, it moves with Expert's reading of the ball. Expert's kicks and jumps are added to its own, and it runs at Expert's speed. In simulated matches, 87–92% of its run decisions are still the network's own. These settings were picked by playing simulated matches against the copy of salvador and against Expert, and keeping the strongest. Over 20 simulated 2-minute matches each, it beat Expert 18 times (7.6–2.1 a match on average) and the copy of salvador 17 times (9.8–5.8). In his 8 recorded matches, salvador and Expert won 4 each.
 
+Since v4.1 he also defends. When the ball heads for his goal, or the opponent has it in his half and he isn't goal-side, he sprints back between the ball and his goal. He stops sprinting under 40% stamina so there is some left for that. And while the ball is near him he plays the next 0.8 s ahead with the real physics, so he can drop a move that would knock the ball into his own net. Against the v4.0 Salvador he won 12 simulated matches out of 12 (94–36 in goals).
+
 In team games, only the bot going for the ball uses the network; its teammates play like Expert bots. The training tools are in [tools/salvador](tools/salvador/README.md), and the model can be retrained with more matches.
 
 ## Replays

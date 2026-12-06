@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.1.0 (2026-12-06)
+
+Salvador is harder to beat. In salvador's 6 recorded matches against him, salvador won 5. About half of the goals salvador scored (19 of 40) came off Salvador himself, mostly from running back into the ball. On many of the others, his sprint bar was empty.
+
+### Changed
+- **Salvador defends.** When the ball is heading for his goal, or the opponent has it in his half and he isn't between it and his goal, he sprints back to a spot goal-side of the ball.
+- **He keeps sprint for that.** His own sprinting now stops when his bar drops under 40%, unless he is defending.
+- **Fewer own goals.** 120 times a second, while the ball is near him or his goal is in danger, he plays the next 0.8 s ahead with the real physics. If his planned move would let a goal in, he tries other moves, jumps and kicks and switches to one that stops it.
+- In 12 simulated 2-minute matches each, he beat Expert 12–0 (84–15 in goals; v4.0: 104–37), the v4.0 Salvador 12–0 (94–36), and a copy of salvador trained on all 24 of his matches 12–0 (167–24; v4.0: 136–55). His own goals against the copy fell from 20 to 2–12 per 12 matches.
+
 ## v4.0.0 (2026-12-06)
 
 TAS mode: play the CPU frame by frame. v4.0.0 is the first release since v3.0.0, so it also includes everything in v3.1.0 to v3.3.0 below: recording your matches, replays, the ball-path guide and the Salvador CPU.

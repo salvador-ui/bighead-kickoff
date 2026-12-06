@@ -47,3 +47,5 @@ Recordings and datasets are personal play data: keep them out of the repository.
 | `search.js` | Grid search over the CPU's settings |
 | `export.js` | Writes the network into `index.html` as `SAL_NET` |
 | `confirm.js` | Plays the shipped Salvador CPU against Expert or the copy |
+
+`sim.js` also counts own goals (`ownGoals`, blue then red): goals where the defending side touched the ball last. The defending settings in `SAL_NET.cfg` are `defend` (run back goal-side), `reserve` (stamina % kept for defending), `guard` (look ahead to avoid own goals) and `gHz` (look-aheads a second). Pass them to `sim.js` like the other settings, e.g. `node sim.js copy.json 10 '{"guard":1,"defend":1,"reserve":40,"gHz":120}'`.
