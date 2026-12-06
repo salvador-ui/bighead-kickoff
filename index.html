@@ -42,6 +42,9 @@
   .team li{padding:3px 0;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
   .tag{font-size:11px;opacity:.6;flex:none}
   .tag.you{color:#ffd23f;opacity:1}
+  .rec{font-size:12.5px;line-height:1.55;text-align:left;background:#0004;border:1px solid #a8434a;border-radius:10px;padding:9px 12px;margin:8px 0}
+  .rec .seg button{padding:3px 2px;font-size:12px}
+  .rec .row button{font-size:13px;padding:7px 8px;margin:8px 0 0}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
@@ -80,6 +83,7 @@
     <h2 id="setupTitle">Match setup</h2>
     <div id="setupOpts"></div>
     <div class="hint" id="setupHint"></div>
+    <div class="rec" id="recBox" hidden></div>
     <button class="green" id="bStart">Start match</button>
     <button class="ghost" data-back>Back</button>
   </div>
@@ -140,7 +144,7 @@
 
 <script>
 "use strict";
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -272,6 +276,7 @@ function newGame(s, slots, matchId = 0) {
     golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
   particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
   kickoff();
+  recStart();
 }
 
 function kickoffX(p) {
@@ -455,7 +460,7 @@ function stepBall(dt) {
 
 function scoreGoal(side) {
   const g = G;
-  g.score[side]++;
+  g.score[side]++; recGoal(side);
   g.phase = 'goal'; g.phaseT = 2.4;
   setBanner('GOAL!', 2.2);
   ev('goal', side ? GOAL_W / 2 : FW - GOAL_W / 2, GOAL_TOP + 80);
@@ -467,6 +472,7 @@ function endMatch() {
   g.winner = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1;
   setBanner('FULL TIME', 99);
   ev('end');
+  recFinish();
 }
 
 function update(dt) {
@@ -1729,6 +1735,123 @@ function render() {
   }
 }
 
+// ================= RECORDER =================
+// Records your 1v1 matches vs the CPU so a CPU can be trained on how you play. Every physics
+// step stores the keys you held; every other step (60 a second) stores the match state: ball,
+// you, the CPU, the phase and the clock. Matches are kept in this browser (IndexedDB) until you
+// download them from the vs-CPU setup screen. Nothing is sent anywhere.
+const REC_V = 1, REC_MIN = 20;          // format version; shortest match worth keeping (seconds of play)
+// State fields stored per frame, all rounded to whole numbers (Int16).
+const REC_FIELDS = ['ballX', 'ballY', 'ballVX', 'ballVY', 'ballFire',
+  'youX', 'youY', 'youVX', 'youVY', 'youFlags', 'youMeter', 'youStam', 'youKickMs',
+  'cpuX', 'cpuY', 'cpuVX', 'cpuVY', 'cpuFlags', 'cpuMeter', 'cpuStam', 'cpuKickMs',
+  'phase', 'clockDs'];
+const REC_PHASES = ['ready', 'play', 'goal', 'over'];
+let rec = null;                          // the match being recorded
+let recOn = true;
+try { recOn = localStorage.getItem('bhk-rec-on') !== '0'; } catch (e) {}
+const recInfo = { n: 0, secs: 0 };      // what's saved so far
+
+function recDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no IndexedDB'));
+    const q = indexedDB.open('bhk-recordings', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('matches', { autoIncrement: true });
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function recAll() {
+  const db = await recDb();
+  return new Promise((res, rej) => {
+    const q = db.transaction('matches').objectStore('matches').getAll();
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+async function recTx(fn) {
+  const db = await recDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('matches', 'readwrite');
+    fn(tx.objectStore('matches'));
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function recRefresh() {
+  try { const all = await recAll(); recInfo.n = all.length; recInfo.secs = all.reduce((a, m) => a + m.playSecs, 0); }
+  catch (e) { recInfo.n = -1; }
+  if (!$('setup').hidden) renderSetup();
+}
+
+function recStart() {
+  rec = null;
+  if (!recOn || mode !== 'cpu' || !G || G.n !== 1) return;
+  const me = G.p.find(p => p.ctrl.type === 'key');
+  if (!me) return;
+  rec = { me: me.i, cpu: 1 - me.i, steps: 0, playSteps: 0, keys: [], state: [], goals: [], started: new Date().toISOString() };
+}
+const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0);
+const recPl = p => [p.x, p.y, p.vx, p.vy, recFlags(p), p.meter, p.stam, p.kickT * 1000];
+// After every physics step.
+function recStep() {
+  if (!rec || !G) return;
+  const g = G, me = g.p[rec.me], cpu = g.p[rec.cpu], k = me.input;
+  rec.keys.push(k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4);
+  if (rec.steps % 2 === 0) {
+    const b = g.ball;
+    for (const v of [b.x, b.y, b.vx, b.vy, b.fire > 0 ? 1 : 0, ...recPl(me), ...recPl(cpu), REC_PHASES.indexOf(g.phase), g.time * 10])
+      rec.state.push(Math.round(v));
+  }
+  if (g.phase === 'play') rec.playSteps++;
+  rec.steps++;
+}
+function recGoal(side) { if (rec) rec.goals.push([rec.steps, side === G.p[rec.me].side ? 'you' : 'cpu']); }
+// Save the match (also a match you leave early, if it had enough play in it).
+function recFinish() {
+  const r = rec; rec = null;
+  if (!r || r.playSteps * STEP < REC_MIN) return;
+  const g = G, me = g.p[r.me];
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); };
+  const m = { v: REC_V, game: VERSION, started: r.started, name: me.name, side: me.side, cpuLevel: DIFF_NAMES[g.settings.diff],
+    settings: { ...g.settings }, fieldW: FW, step: STEP, stateEvery: 2, fields: REC_FIELDS, phases: REC_PHASES,
+    keys: b64(new Uint8Array(r.keys)), state: b64(new Uint8Array(new Int16Array(r.state).buffer)),
+    steps: r.steps, playSecs: Math.round(r.playSteps * STEP), goals: r.goals, score: { you: g.score[me.side], cpu: g.score[1 - me.side] },
+    finished: g.phase === 'over' };
+  recInfo.n++; recInfo.secs += m.playSecs; g.recSaved = true;
+  recTx(st => st.add(m)).catch(() => {}).then(recRefresh);
+}
+async function recDownload() {
+  const all = await recAll();
+  const file = { format: 'bighead-kickoff-recordings', v: REC_V,
+    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16 },
+    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16 }, matches: all };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  a.download = `bighead-plays-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function renderRec(on) {
+  const el = $('recBox');
+  el.hidden = !on;
+  if (!on) return;
+  const saved = recInfo.n < 0 ? 'This browser can\'t store recordings.'
+    : recInfo.n ? `<b>${recInfo.n} match${recInfo.n === 1 ? '' : 'es'}</b> saved (${Math.round(recInfo.secs / 60)} min of play).` : 'No matches saved yet.';
+  el.innerHTML = `<b>🎥 Record my plays</b> <span class="seg" style="display:inline-flex;width:120px;vertical-align:middle;margin-left:6px">` +
+    `<button id="bRecOn" class="${recOn ? 'on' : ''}">On</button><button id="bRecOff" class="${recOn ? '' : 'on'}">Off</button></span><br>` +
+    `Your 1v1 matches vs the CPU are recorded in this browser for training a CPU on how you play${settings.teamSize > 1 ? ' (team games aren't recorded)' : ''}. ${saved}` +
+    (recInfo.n > 0 ? '<div class="row"><button class="green" id="bRecDl">Download recordings</button><button class="ghost" id="bRecDel">Delete all</button></div>' : '');
+  $('bRecOn').onclick = () => { recOn = true; try { localStorage.setItem('bhk-rec-on', '1'); } catch (e) {} renderSetup(); };
+  $('bRecOff').onclick = () => { recOn = false; try { localStorage.setItem('bhk-rec-on', '0'); } catch (e) {} renderSetup(); };
+  if (recInfo.n > 0) {
+    $('bRecDl').onclick = () => recDownload().catch(e => alert('Download failed: ' + e.message));
+    const del = $('bRecDel');
+    del.onclick = () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sure? Click again'; return; }
+      recTx(st => st.clear()).catch(() => {}).then(recRefresh);
+    };
+  }
+}
+
 // ================= MAIN LOOP =================
 // The simulation and networking run on a ~60 Hz timer from a Web Worker, separate from drawing.
 // Browsers pause requestAnimationFrame for hidden or background windows. Without this, a host
@@ -1743,7 +1866,7 @@ function simTick() {
   const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
   if (!simulating || livePaused()) { acc = 0; return; }
   acc += dt;
-  while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
+  while (acc >= STEP) { gatherInputs(STEP); update(STEP); recStep(); acc -= STEP; }
   if (net.role === 'host') {
     // 60 snapshots/s for one or two direct guests; 30/s with more guests or anyone on the relay
     // (be gentle with the free public broker). Events stay in the log for 30 ticks (~0.5 s).
@@ -1805,7 +1928,8 @@ function showOver() {
   $('overScore').textContent = `${a} ${g.score[0]} – ${g.score[1]} ${b}`;
   $('bAgain').hidden = net.role === 'guest';
   $('bToLobby').hidden = net.role !== 'host';
-  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…' : '';
+  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…'
+    : g.recSaved ? `Match recorded (${recInfo.n} saved). Download them from the vs CPU setup screen.` : '';
   $('bOverBack').textContent = mode === 'online' ? 'Leave room' : 'Main menu';
   $('over').hidden = false;
 }
@@ -1839,6 +1963,7 @@ function updateGear() {
   if ($('gear').hidden === show) $('gear').hidden = !show;
 }
 function toMenu() {
+  recFinish();
   if (net.role === 'host') hostBroadcast({ t: 'bye' });
   else if (net.role === 'guest') send({ t: 'bye' });
   closeNet(); mode = 'menu'; G = null; particles = []; trail = []; toasts = [];
@@ -1896,6 +2021,7 @@ function renderSetup() {
   else if (n === 1) who = 'P1 (A/D/W/Space) vs P2 (arrow keys).';
   else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
   else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
+  renderRec(!local);
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
 function startMatch() {
@@ -1934,6 +2060,7 @@ function renderLobby() {
 }
 
 $('ver').textContent = 'v' + VERSION;
+recRefresh();
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });
 $('bCpu').onclick = () => openSetup('cpu');

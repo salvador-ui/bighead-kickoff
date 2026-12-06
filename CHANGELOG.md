@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.1.0 (2026-12-06)
+
+Record your matches so a CPU can be trained on how you play.
+
+### New
+- **Record my plays** (vs-CPU setup screen, on by default). Records your 1v1 matches against the CPU in your browser: your keys 120 times a second, and the ball, you and the CPU 60 times a second. A match you leave early is kept if it had at least 20 seconds of play. The full-time screen says when a match was recorded.
+- **Download recordings** saves every recorded match as one JSON file. **Delete all** erases them. Nothing is uploaded.
+
 ## v3.0.0 (2026-12-04)
 
 Sprint, double jump, adjustable jump height, and a much tougher CPU.

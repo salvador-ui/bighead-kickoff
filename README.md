@@ -30,6 +30,12 @@ Fields wider than the screen get a camera that follows the ball and your player.
 
 In team games, bots take roles instead of all chasing the ball. Each team sends one player to the ball, keeps one bot in goal and spreads the others between goal and ball. A bot carries the ball forward and shoots once it's in range or an opponent closes in.
 
+## Recording your plays
+
+The vs-CPU setup screen has a **Record my plays** switch (on by default). While it's on, every 1v1 match you play against the CPU is recorded in your browser: the keys you pressed (120 times a second) and the positions and speeds of the ball, you and the CPU (60 times a second). Team games aren't recorded, and neither is a match with under 20 seconds of play.
+
+**Download recordings** saves them all as one `bighead-plays-YYYY-MM-DD.json` file, and **Delete all** erases them. Recordings stay in your browser until you download them. Nothing is uploaded. The recordings are used to train a CPU that plays like a specific player.
+
 ## Controls
 
 | | Move | Jump | Kick | Sprint | Emotes |
