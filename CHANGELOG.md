@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.2.0 (2026-12-06)
+
+Replays, and a ball-path guide.
+
+### New
+- **Replays.** Every match is recorded: vs CPU, local, and online (host or guest). Each replay stores the ball, every player and their keys 30 times a second, plus the match's sounds and effects. The newest 20 are kept in the browser. Open them from **📼 Replays** on the main menu, or **▶ Watch replay** on the full-time screen.
+- **Replay viewer:** play, pause, seek, frame step, and speeds from ¼× to 4×. Overlays for the ball's real path (past and next 1.5 s), player trails and each player's keys. Camera choices: auto, follow the ball, spectate any player (or click them), or a freecam with drag, wheel zoom and WASD / Q / E.
+- **Export video:** records a replay as a 1920×1080 video with the game's sound (MP4 where supported, otherwise WebM), in real time.
+- **Replay files:** download a replay as a file and open one from a file.
+- **Ball path setting** (setup screen and ⚙, separate on each computer): Off, Path, or Path + my kick. It draws where the ball will go, using the game's own physics, with bounce marks and a GOAL marker. "My kick" adds where your kick would send it when the ball is in reach.
+
+### Changed
+- All game sounds go through one volume node, so a video export can record them.
+
 ## v3.1.0 (2026-12-06)
 
 Record your matches so a CPU can be trained on how you play.
