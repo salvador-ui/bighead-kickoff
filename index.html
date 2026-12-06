@@ -111,6 +111,7 @@
     <div class="rec" id="recBox" hidden></div>
     <button class="green" id="bStart">Start match</button>
     <button class="ghost" id="bTas" title="Play vs the CPU frame by frame, with the ball's real trajectory, rewind and savestates">🔬 TAS mode (frame by frame)</button>
+    <label class="fileBtn" id="bTasOpen" title="Open a TAS run saved as a file">📂 Open a TAS run file<input type="file" id="tasFile" accept=".json,application/json" hidden></label>
     <button class="ghost" data-back>Back</button>
   </div>
 </div>
@@ -186,7 +187,7 @@
 
 <script>
 "use strict";
-const VERSION = '4.1.0';
+const VERSION = '4.2.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -2738,8 +2739,78 @@ function tasLoad(k) {
   tas.playing = false; tasSeek(tas.states.length - 1);
   toast(`Loaded state ${k + 1} (frame ${s.f})`);
 }
+
+// ---------- TAS run files ----------
+// A run is saved as its first state and the keys of every frame after it (one character a frame),
+// plus the 4 savestates the same way. Opening it plays the frames again, which gives back the exact
+// timeline: the match is seeded in TAS mode, so it always plays out the same way.
+const TAS_FILE = 'bighead-kickoff-tas', TAS_FILE_V = 1;
+const tasPackInps = a => String.fromCharCode(...a.map(k => 48 + k));
+function tasSaveFile() {
+  if (!G) return;
+  const part = (states, inps, base) => ({ base, start: states[0], inps: tasPackInps(inps) });
+  const file = { format: TAS_FILE, v: TAS_FILE_V, game: VERSION, saved: new Date().toISOString(),
+    ...part(tas.states, tas.inps, tas.base), cur: tas.c, slots: tas.slots.map(s => s && part(s.states, s.inps, s.base)) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  a.download = `bighead-tas-frame${tasFrameNo()}-${file.saved.slice(0, 19).replace(/[T:]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`Saved the run to a file (${tasFrameNo()} frames)`);
+}
+// A saved state must look like a 1v1–5v5 match before the game uses it.
+function tasValidState(g) {
+  const num = v => typeof v === 'number' && isFinite(v);
+  return g && typeof g === 'object' && g.settings && typeof g.settings === 'object' && Array.isArray(g.p) &&
+    g.p.length >= 2 && g.p.length <= 10 && g.p.length === g.n * 2 && num(g.rng) && num(g.time) && num(g.phaseT) &&
+    ['ready', 'play', 'goal', 'over'].includes(g.phase) && Array.isArray(g.score) && g.score.length === 2 && g.score.every(num) &&
+    g.ball && ['x', 'y', 'vx', 'vy', 'r', 'fire', 'spin'].every(k => num(g.ball[k])) && Array.isArray(g.events) && Array.isArray(g.chaser) &&
+    g.p.every((p, i) => p && p.i === i && (p.side === 0 || p.side === 1) && p.ctrl && ['key', 'ai'].includes(p.ctrl.type) &&
+      ['x', 'y', 'vx', 'vy', 'kickT', 'stun', 'meter', 'stam', 'speedMul', 'diff'].every(k => num(p[k])) && typeof p.name === 'string');
+}
+function tasValidPart(s) {
+  return s && Number.isInteger(s.base) && s.base >= 0 && typeof s.inps === 'string' && s.inps.length <= TAS_KEEP + 600 &&
+    /^[0-O]*$/.test(s.inps) && tasValidState(s.start);
+}
+// Plays a part's frames again from its first state: the timeline (states, keys and sounds).
+function tasRebuild(s) {
+  const states = [tasClone(s.start)], inps = [], evs = [];
+  G = tasClone(s.start);
+  try {
+    for (const ch of s.inps) {
+      const k = ch.charCodeAt(0) - 48;
+      tas.force = { l: k & 1, r: k >> 1 & 1, j: k >> 2 & 1, k: k >> 3 & 1, s: k >> 4 & 1 };
+      for (let i = 0; i < TAS_STEPS; i++) { gatherInputs(STEP); update(STEP); }
+      inps.push(k); evs.push(G.events); G.events = []; states.push(tasClone(G));
+    }
+  } finally { tas.force = null; }
+  return { states, inps, evs, base: s.base, f: s.base + inps.length };
+}
+async function tasOpenFile(file) {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { toast("That file isn't a TAS run"); return; }
+  if (!d || d.format !== TAS_FILE || d.v !== TAS_FILE_V || !tasValidPart(d) || !Array.isArray(d.slots) || d.slots.length !== 4 ||
+      !d.slots.every(s => s === null || tasValidPart(s)) || !Number.isInteger(d.cur)) { toast("That file isn't a TAS run"); return; }
+  if (G && mode !== 'tas' && mode !== 'menu') return;
+  const frames = d.inps.length + d.slots.reduce((n, s) => n + (s ? s.inps.length : 0), 0);
+  if (frames > 2000) { toast(`Opening the run: playing ${frames} frames again…`); await new Promise(r => setTimeout(r, 80)); }
+  ac(); mode = 'tas';
+  const s = sanitizeSettings(d.start.settings);
+  newGame(s, buildLocalSlots(s, 'cpu'));          // field size, world and screens for this match
+  const main = tasRebuild(d), slots = d.slots.map(p => p && tasRebuild(p));
+  Object.assign(tas, { states: main.states, inps: main.inps, evs: main.evs, base: main.base, c: 0, playing: false, acc: 0, pdt: 0,
+    latch: { ...ZERO_IN }, force: null, follow: false, slots, pred: null, predKey: '' });
+  tas.ver++;
+  tasSeek(clamp(d.cur, 0, tas.states.length - 1));
+  hideAll(); $('tasBar').hidden = false; tasBuildBar(); fit();
+  toast(`Opened a TAS run: frame ${tasFrameNo()} of ${main.f}` + (d.game !== VERSION ? ` (saved in v${d.game}, it may play out differently)` : ''));
+}
 function tasKey(e) {
   const c = e.code;
+  if ((e.ctrlKey || e.metaKey) && (c === 'KeyS' || c === 'KeyO')) {
+    if (!e.repeat) { if (c === 'KeyS') tasSaveFile(); else $('tasFile').click(); }
+    return true;
+  }
   if (c === 'ArrowRight' || c === 'Period') { tasStepFwd(); return true; }      // hold to repeat
   if (c === 'ArrowLeft' || c === 'Comma') { tasStepBack(); return true; }
   const d = /^Digit([1-4])$/.exec(c);
@@ -2934,14 +3005,18 @@ function tasBuildBar() {
     `<span class="seg rvSeg"><button id="tsFollow" class="${tas.follow ? 'on' : ''}" title="R: when you step forward over frames already played, replay them instead of using your keys">Follow rec</button></span></div>` +
     `<div class="rvRow"><span class="rvLab">Save</span><span class="seg rvSeg">${[0, 1, 2, 3].map(k => `<button data-save="${k}" title="Shift+${k + 1}">${k + 1}</button>`).join('')}</span>` +
     `<span class="rvLab">Load</span><span class="seg rvSeg">${tas.slots.map((s, k) => `<button data-load="${k}" title="${k + 1}" ${s ? '' : 'disabled'}>${k + 1}${s ? ` · f${s.f}` : ''}</button>`).join('')}</span>` +
+    `<span class="seg rvSeg"><button id="tsSaveFile" title="Ctrl+S: download the whole run (every frame and the 4 savestates) as a file">💾 Save file</button>` +
+    `<button id="tsOpenFile" title="Ctrl+O: open a run saved as a file">📂 Open file</button></span>` +
     `<span style="flex:1"></span><button class="rvBtn" id="tsExit" title="Esc">✕ Exit</button></div>` +
-    `<div class="rvHint">Your keys (A D W Space Shift) apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · R follow rec · P settings · Numbers on the path are frames from now</div>`;
+    `<div class="rvHint">Your keys (A D W Space Shift) apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · Ctrl+S save file · Ctrl+O open file · R follow rec · P settings · Numbers on the path are frames from now</div>`;
   el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { tas.speed = +b.dataset.speed; tasBuildBar(); });
   el.querySelectorAll('[data-latch]').forEach(b => b.onclick = () => { const k = b.dataset.latch; tas.latch[k] = tas.latch[k] ? 0 : 1; tasBuildBar(); });
   el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const k = b.dataset.show; tas.show[k] = !tas.show[k]; tasBuildBar(); });
   el.querySelectorAll('[data-save]').forEach(b => b.onclick = () => tasSave(+b.dataset.save));
   el.querySelectorAll('[data-load]').forEach(b => b.onclick = () => tasLoad(+b.dataset.load));
   $('tsFollow').onclick = () => { tas.follow = !tas.follow; tasBuildBar(); };
+  $('tsSaveFile').onclick = tasSaveFile;
+  $('tsOpenFile').onclick = () => $('tasFile').click();
   $('tsBack').onclick = tasStepBack;
   $('tsStep').onclick = tasStepFwd;
   $('tsPlay').onclick = tasTogglePlay;
@@ -3144,7 +3219,7 @@ function renderSetup() {
   else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
   else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
   renderRec(!local);
-  $('bTas').hidden = local;
+  $('bTas').hidden = local; $('bTasOpen').hidden = local;
   if (!local && s.diff === SALVADOR) who += ` Salvador is a CPU trained on salvador's own matches${SAL_NET && SAL_NET.trained ? ` (${SAL_NET.trained.matches} matches)` : ''}: it moves like he does, with sharper reflexes near the ball.`;
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
@@ -3191,6 +3266,7 @@ $('bCpu').onclick = () => openSetup('cpu');
 $('bLocal').onclick = () => openSetup('local');
 $('bStart').onclick = startMatch;
 $('bTas').onclick = startTas;
+$('tasFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) tasOpenFile(f); };
 $('bReplays').onclick = () => { ac(); openReplays(); };
 $('rpFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImport(f); };
 $('bWatch').onclick = () => { if (rp) rpFinish(); if (lastReplay) rvOpen(lastReplay); };

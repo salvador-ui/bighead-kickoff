@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.2.0 (2026-12-06)
+
+### New
+- **Save a TAS run to a file.** **💾 Save file** in the TAS bar (or `Ctrl`+`S`) downloads the whole run: every frame played and the 4 savestates. **📂 Open file** in the TAS bar, **📂 Open a TAS run file** on the vs-CPU setup screen, or `Ctrl`+`O` opens it again, at the frame you saved it at. The file holds the first state and one character per frame for the keys (about 4 KB for 800 frames). Opening it plays the frames again, which rebuilds exactly the same timeline because TAS matches are seeded. A file saved in another version may play out differently, and the game says so when you open one.
+
 ## v4.1.0 (2026-12-06)
 
 Salvador is harder to beat. In salvador's 6 recorded matches against him, salvador won 5. About half of the goals salvador scored (19 of 40) came off Salvador himself, mostly from running back into the ball. On many of the others, his sprint bar was empty.

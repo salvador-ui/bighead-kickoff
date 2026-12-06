@@ -67,6 +67,7 @@ In the replay viewer:
 - **Hold keys** on the bar latch a key for every frame, so you don't have to hold several keys while stepping.
 - **Timeline:** every frame is kept (over 3 minutes), so you can scrub back with the slider. Stepping forward with different keys starts a new branch from there. With the same keys, or with **Follow rec** (`R`) on, it moves along the frames already played.
 - **Savestates:** `Shift`+`1`–`4` saves, `1`–`4` loads (or the Save / Load buttons).
+- **Save a run to a file:** **💾 Save file** (or `Ctrl`+`S`) downloads the whole run: every frame you played and the 4 savestates. Open it later with **📂 Open file** in the TAS bar, **📂 Open a TAS run file** on the vs-CPU setup screen, or `Ctrl`+`O`. The file keeps the first state and the keys of every frame, so it's small (a few KB), and opening it plays the frames again to rebuild the exact timeline. A long run takes a few seconds to open.
 - **Trajectory** (`T`): where the ball has been (white) and where it really goes in the next 2 seconds (yellow). It runs the match itself ahead, CPU included, so it's exact as long as you keep holding the same keys. Numbers on the path count frames from now. It marks bounces, who touches the ball next, and a GOAL when it goes in.
 - **If I kick:** when a kick pressed now would reach the ball, an orange path shows where it would go.
 - **Players** (`G`): each player's path for the next 2 seconds, with ghost heads ½ s and 1 s ahead.
