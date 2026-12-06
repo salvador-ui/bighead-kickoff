@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.1.0 (2026-12-06)
+
+A new CPU level above Expert that learns how you play.
+
+### New
+- **Nemesis CPU level** (bots named "Nemesis"). It's Expert with faster reactions, plus a model of how you play, kept in your browser. Every vs-CPU match you play, on any level, teaches it. So you can play Expert, then switch to Nemesis and face a CPU that has studied you. Nemesis bots:
+  - **read your shots and headers.** When you'll reach the ball first, they work out where you'll send it, going by how you usually move, jump and kick in that spot. Then they stand in its path, and time jumps to block shots coming over their head;
+  - **aim their shots at where you'll be** a moment later, not where you are now;
+  - **pick the shots that beat you.** They shoot more from spots that have scored on you before, and less from spots where you've stopped every shot.
+- With Nemesis selected, the setup screen shows how much of your play it has studied, how often it calls your next move, some of your habits, and your record against it. **Forget my play** erases it all. The full-time screen of a vs-CPU match says how much more it studied.
+- It records about 20 moments a second, and older habits fade as you play more. It skips moments when you're stunned or haven't pressed a key for 2 seconds. Local multiplayer and online matches don't teach it.
+
+### Testing
+- Tested in 120 simulated one-minute 1v1 matches per CPU against a scripted stand-in player. Expert won 304–102. Nemesis with no training won 383–91. Nemesis that had watched the stand-in for 120 matches won 423–95, so training added about 10% more goals scored. Against a weaker stand-in the gain was small.
+
 ## v3.0.0 (2026-12-04)
 
 Sprint, double jump, adjustable jump height, and a much tougher CPU.

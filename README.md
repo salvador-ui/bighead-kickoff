@@ -8,7 +8,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 
 ## Modes
 
-- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard or Expert.
+- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert or Nemesis, which learns how you play (see below).
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
 
@@ -19,7 +19,7 @@ Before each match you choose:
 | Team size | 1v1, 2v2, 3v3, 4v4, 5v5 |
 | Field | Auto, Classic (960 px), Wide (1.5×), Big (2×), Huge (2.7×). Auto picks a bigger field for bigger teams. |
 | Match length | 1, 1½, 2, 3 or 5 minutes |
-| Bots | Easy, Normal, Hard, Expert |
+| Bots | Easy, Normal, Hard, Expert, Nemesis |
 | Sprint | On / Off |
 | Double jump | On / Off |
 | Jump height | Low, Normal, High, Moon |
@@ -29,6 +29,20 @@ Sprint, double jump and jump height can also be changed in the middle of a match
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
 In team games, bots take roles instead of all chasing the ball. Each team sends one player to the ball, keeps one bot in goal and spreads the others between goal and ball. A bot carries the ball forward and shoots once it's in range or an opponent closes in.
+
+## Nemesis: a CPU that learns how you play
+
+Nemesis is the Expert CPU with faster reactions, plus a model of how *you* play. Every vs-CPU match you play, on any level, teaches it. So you can play Expert for a while, then switch to Nemesis and face a CPU that has studied you.
+
+While you play, it records what you do in each situation: where the ball is, how high it is, how fast it's moving, where you are on the field, and whether someone is on you. For each, it notes whether you run forward or back, jump, kick or sprint. Nemesis bots use this to:
+
+- **Read your shots and headers.** When you'll reach the ball first, they work out where you'll send it and stand in its path instead of running at the ball. They also time jumps to block shots coming over their head.
+- **Aim where you'll be.** Their own shots go where your habits say you'll be a moment later, not where you are now.
+- **Pick shots that beat you.** They shoot more from spots that have scored against you before, and less from spots where you've stopped every shot.
+
+Older habits fade out as you play more, so it keeps up when your style changes. It skips moments when you're stunned or haven't pressed a key for 2 seconds. Local multiplayer and online matches don't teach it.
+
+Pick **Nemesis** on the vs-CPU setup screen to see how much of your play it has studied, how often it calls your next move, a few of your habits, and your record against it. **Forget my play** erases everything it learned. The model is stored in your browser's local storage, so it stays on your computer. Online, Nemesis bots play like this against the host only, because the host is the player they have studied.
 
 ## Controls
 

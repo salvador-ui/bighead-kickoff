@@ -42,6 +42,10 @@
   .team li{padding:3px 0;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
   .tag{font-size:11px;opacity:.6;flex:none}
   .tag.you{color:#ffd23f;opacity:1}
+  .brain{font-size:12.5px;line-height:1.55;text-align:left;background:#0004;border:1px solid #6b4aa8;border-radius:10px;padding:9px 12px;margin:8px 0}
+  .brain b{color:#d6b3ff}
+  .brain ul{margin:4px 0 2px;padding-left:18px}
+  .brain button{width:auto;font-size:12px;padding:5px 10px;margin:6px 0 0;border-radius:8px}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
@@ -80,6 +84,7 @@
     <h2 id="setupTitle">Match setup</h2>
     <div id="setupOpts"></div>
     <div class="hint" id="setupHint"></div>
+    <div class="brain" id="brainBox" hidden></div>
     <button class="green" id="bStart">Start match</button>
     <button class="ghost" data-back>Back</button>
   </div>
@@ -140,7 +145,7 @@
 
 <script>
 "use strict";
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -172,7 +177,8 @@ const FIELDS = { S: { w: 960, label: 'Classic' }, M: { w: 1440, label: 'Wide' },
 const AUTO_FIELD = [null, 'S', 'M', 'L', 'XL', 'XL'];   // "Auto" field, by team size
 const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
-const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master'];
+const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Nemesis'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Nemesis'];
+const NEMESIS = 4;              // the level that learns how you play (see NEMESIS below)
 const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0 });
 // Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
 // refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
@@ -259,7 +265,7 @@ function makePlayer(i, n, slot, diff) {
 // Point a player at a (possibly new) controller, e.g. when a guest joins or a bot takes over.
 function setSlot(p, slot, diff) {
   p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || ''; p.diff = diff;
-  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04][diff] : 1;
+  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04, 1.06][diff] : 1;
   p.input = { ...ZERO_IN }; p.aiPlan = { ...ZERO_IN }; p.aiTimer = 0;
 }
 
@@ -269,7 +275,8 @@ function newGame(s, slots, matchId = 0) {
   G = { settings: { ...s }, n, matchId,
     ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
     p: slots.map((sl, i) => makePlayer(i, n, sl, s.diff)), score: [0, 0], time: s.time, phase: 'ready', phaseT: 1.3,
-    golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
+    golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1],
+    lastTouch: -1, pend: null, pendH: null, brainSecs0: brain.secs };
   particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
   kickoff();
 }
@@ -283,10 +290,10 @@ function kickoff() {
   const g = G;
   for (const p of g.p) {
     p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
-    p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
+    p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0; p.lrn = null;
   }
   Object.assign(g.ball, { x: FW / 2, y: 130, vx: (Math.random() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
-  g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
+  g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1]; g.pend = g.pendH = null;
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
 }
 
@@ -330,6 +337,7 @@ function collideRect(b, rx, ry, rw, rh, pushDir) {
 }
 
 function touch(p) {
+  G.lastTouch = p.side;
   if (p.touchCD <= 0) { p.meter = Math.min(100, p.meter + 9); p.touchCD = 0.25; }
 }
 
@@ -417,7 +425,7 @@ function stepBall(dt) {
     };
     // active kick
     if (f.a > 0.25 && !p.kickHit && Math.hypot(b.x - f.x, b.y - f.y) < b.r + FOOT_R + 12) {
-      p.kickHit = true;
+      p.kickHit = true; brainKick(p);
       let power = 610, lift = b.y < f.y - 10 ? -400 : -300;
       if (p.meter >= 100) {
         power = 1000; lift = -150; p.meter = 0; b.fire = 1.6; b.fireOwner = p.side;
@@ -455,7 +463,7 @@ function stepBall(dt) {
 
 function scoreGoal(side) {
   const g = G;
-  g.score[side]++;
+  g.score[side]++; brainGoal(side);
   g.phase = 'goal'; g.phaseT = 2.4;
   setBanner('GOAL!', 2.2);
   ev('goal', side ? GOAL_W / 2 : FW - GOAL_W / 2, GOAL_TOP + 80);
@@ -467,6 +475,7 @@ function endMatch() {
   g.winner = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1;
   setBanner('FULL TIME', 99);
   ev('end');
+  brainMatchEnd();
 }
 
 function update(dt) {
@@ -527,15 +536,21 @@ function shotOnTarget(p) {
   const b = G.ball, dir = p.side ? -1 : 1, goalX = p.side ? GOAL_W : FW - GOAL_W, s = 1 / 60, fire = p.meter >= 100;
   let x = b.x, y = b.y;
   let vx = dir * (fire ? 1000 : 610) + p.vx * 0.3, vy = (fire ? -150 : b.y < p.y - 30 ? -400 : -300) + Math.min(0, p.vy * 0.3);
-  const opp = G.p.filter(o => o.side !== p.side);
+  // Nemesis aims at where you'll be, going by what you usually do here (others assume you stand still)
+  const opp = G.p.filter(o => o.side !== p.side).map(o => {
+    const r = p.diff === NEMESIS && o.ctrl.type === 'key' && o.stun <= 0 ? readHuman(o) : null;
+    return { o, vx: r ? r.vx : 0, jump: r && o.onGround && r.jump > 0.4 };
+  });
   for (let t = 0; t < 2.5; t += s) {
     vy += BALL_GRAV * s;
     if (!fire) { vx *= 1 - AIR_DRAG * s; vy *= 1 - AIR_DRAG * s; }
     x += vx * s; y += vy * s;
     if (y > GROUND - b.r) { y = GROUND - b.r; vy = -vy * BALL_BOUNCE; vx *= 0.985; }
     if (y < b.r) { y = b.r; vy = Math.abs(vy) * 0.7; }
-    for (const o of opp) {
-      if (Math.hypot(x - o.x, y - (o.y - HEAD_OFF)) < HEAD_R + 16 || (Math.abs(x - o.x) < 24 && y > o.y - 62)) return false;
+    for (const q of opp) {
+      const tt = Math.min(t, 0.5), ox = clamp(q.o.x + q.vx * tt, 28, FW - 28);
+      const oy = q.o.y - (q.jump ? jumpRise(tt - 0.08) : 0);
+      if (Math.hypot(x - ox, y - (oy - HEAD_OFF)) < HEAD_R + 16 || (Math.abs(x - ox) < 24 && y > oy - 62 && y < oy + 4)) return false;
     }
     if ((x - goalX) * dir >= 0) return y > GOAL_TOP + BAR + b.r;    // reached the goal line: under the bar?
     if (Math.abs(vx) < 60) return false;                            // runs out of steam first
@@ -543,11 +558,237 @@ function shotOnTarget(p) {
   return false;
 }
 
+// ================= NEMESIS: a CPU that learns how you play =================
+// Nemesis bots are Expert bots that react faster and keep a model of you in localStorage. Every
+// vs-CPU match you play (on any level) adds to it: 20 times a second it notes the situation you
+// were in (where the ball was, how high, how fast, where you were on the field, whether someone
+// was on you) and what you did in the next 0.2 s (run forward or back, jump, kick, sprint).
+// Nemesis bots use it to:
+//  - read your shots and headers: when you'll get to the ball first, they work out where you'll
+//    send it and stand in its path instead of running at the ball, and jump to block high ones;
+//  - aim their own shots at where you'll be a moment later (and above you if you tend to jump);
+//  - shoot more from spots that have beaten you before, and less from spots where you've
+//    stopped every shot.
+const BRAIN_KEY = 'bhk-brain', BRAIN_V = 1;
+const BE = {                       // bucket edges for the situation, seen from your side
+  rel: [-220, -90, -25, 30, 110, 260],   // ball ahead of you (+) or behind you (-), px
+  h: [35, 110, 220],                     // ball height above the grass
+  bv: [-320, -70, 70, 320],              // ball speed toward the goal you attack (+)
+  up: [0.36, 0.64]                       // how far up the field you are
+};
+const SHOT_E = [200, 380, 600, 850];    // ball distance to the goal, for the shot records
+const SHOT_RANGE = ['very close', 'close', 'mid', 'long', 'very long'];
+const NCELL = 7 * 4 * 5 * 3 * 2, NCOARSE = 7 * 4, F = 6;   // per cell: samples, ran forward, ran back, jumped, kicked, sprinted
+const CELL_CAP = 80, COARSE_CAP = 400;  // older samples fade out past this, so it keeps up with new habits
+const LEARN_DT = 0.05, LEARN_WIN = 0.2; // a new sample every 50 ms, each covering what you did in the next 200 ms
+const DEF_P = [0, 0.5, 0.2, 0.1, 0.15, 0.1];   // what it assumes before it has seen you
+const bucket = (v, e) => { let i = 0; while (i < e.length && v >= e[i]) i++; return i; };
+const jumpV = () => JUMP * Math.sqrt(JUMP_H[G.settings.jump] || 1);
+const jumpRise = t => t <= 0 ? 0 : Math.max(0, jumpV() * t - 0.5 * GRAV * t * t);   // height t s into a jump
+
+function newBrain() {
+  return { v: BRAIN_V, cells: new Array(NCELL * F).fill(0), coarse: new Array(NCOARSE * F).fill(0),
+    secs: 0, matches: 0, wins: [0, 0, 0],      // Nemesis matches: [you won, Nemesis won, draws]
+    acc: 0, accN: 0,                            // how often it called your next move right
+    botShots: new Array(15 * 2).fill(0),        // Nemesis's shots vs you [tries, goals], by range x where you were
+    yourShots: new Array(5 * 2).fill(0),        // your kicks [tries, goals], by range
+    vsShot: [0, 0],                             // a bot was about to shoot at you: [times, you jumped]
+    press: [0, 0] };                            // a bot had the ball near you: [times, you ran at it]
+}
+function validBrain(b) {
+  const arr = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+  return !!b && b.v === BRAIN_V && arr(b.cells, NCELL * F) && arr(b.coarse, NCOARSE * F) && arr(b.botShots, 30) &&
+    arr(b.yourShots, 10) && arr(b.vsShot, 2) && arr(b.press, 2) && arr(b.wins, 3) &&
+    [b.secs, b.matches, b.acc, b.accN].every(Number.isFinite);
+}
+let brain = newBrain(), brainSaved = 0;
+try { const b = JSON.parse(localStorage.getItem(BRAIN_KEY) || 'null'); if (validBrain(b)) brain = b; } catch (e) {}
+function saveBrain() {
+  brainSaved = brain.secs;
+  try { localStorage.setItem(BRAIN_KEY, JSON.stringify(brain, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)); } catch (e) {}
+}
+function forgetBrain() { brain = newBrain(); saveBrain(); }
+// Only your own play vs the CPU teaches it (not local multiplayer, not online).
+const learning = () => mode === 'cpu' && !!G && G.phase === 'play';
+
+function sitOf(h) {
+  const b = G.ball, hd = h.side ? -1 : 1;
+  const up = h.side ? (FW - h.x) / FW : h.x / FW;
+  const press = G.p.some(o => o.side !== h.side && (o.x - h.x) * hd > -20 && Math.abs(o.x - h.x) < 230) ? 1 : 0;
+  const r = bucket((b.x - h.x) * hd, BE.rel), y = bucket(GROUND - b.y, BE.h);
+  return { fine: (((r * 4 + y) * 5 + bucket(b.vx * hd, BE.bv)) * 3 + bucket(up, BE.up)) * 2 + press, coarse: r * 4 + y };
+}
+// What you're likely to do in the next 0.2 s, from what you did before in the same spot. Thin
+// data leans on a coarser table (ball position and height only), and that on DEF_P.
+function readHuman(h, s = sitOf(h)) {
+  const c = brain.cells, k = s.fine * F, q = brain.coarse, kc = s.coarse * F, PRIOR = 3;
+  const f = i => (c[k + i] + PRIOR * (q[kc + i] + PRIOR * DEF_P[i]) / (q[kc] + PRIOR)) / (c[k] + PRIOR);
+  const fwd = f(1), back = f(2), sprint = f(5);
+  return { fwd, back, jump: f(3), kick: f(4), sprint, n: c[k],
+    vx: (fwd - back) * MOVE * (1 + (SPRINT_MUL - 1) * sprint) * (h.side ? -1 : 1) };
+}
+function addSample(arr, k, cap, v) {
+  for (let i = 0; i < F; i++) arr[k + i] += v[i];
+  if (arr[k] > cap) { const m = cap / arr[k]; for (let i = 0; i < F; i++) arr[k + i] *= m; }
+}
+
+// Called every physics step with the inputs just gathered.
+function brainStep(dt) {
+  if (!learning()) return;
+  const g = G, b = g.ball;
+  // settle the last shot: a goal (see brainGoal), the other side touching it, or 2.5 s going by
+  for (const key of ['pend', 'pendH']) {
+    const s = g[key];
+    if (s && ((s.t += dt) > 2.5 || g.lastTouch !== s.side)) g[key] = null;
+  }
+  for (const h of g.p) {
+    if (h.ctrl.type !== 'key') continue;
+    const L = h.lrn || (h.lrn = { t: 0, q: [] }), inp = h.input, hd = h.side ? -1 : 1;
+    // not while stunned, or while you're away (no key for 2 s): that isn't how you play
+    L.idle = inp.l || inp.r || inp.j || inp.k || inp.s ? 0 : (L.idle || 0) + dt;
+    if (h.stun > 0 || L.idle > 2) { L.q = []; continue; }
+    const mv = (inp.r - inp.l) * hd, jumped = inp.j && !h.prevJ, kicked = inp.k && !h.prevK;
+    for (const w of L.q) {
+      w.n++; w.f += mv > 0; w.b += mv < 0; w.s += !!(inp.s && mv && h.stam > 0);
+      w.j |= jumped; w.k |= kicked; w.tow += (inp.r - inp.l) * w.towDir > 0;
+    }
+    // commit samples that have covered their 0.2 s
+    while (L.q.length && L.q[0].age + LEARN_WIN <= brain.secs + 1e-9) commitSample(L.q.shift());
+    if ((L.t += dt) < LEARN_DT) continue;
+    L.t -= LEARN_DT; brain.secs += LEARN_DT;
+    // open a new sample: what's the situation right now?
+    const w = { age: brain.secs, sit: sitOf(h), n: 0, f: 0, b: 0, s: 0, j: 0, k: 0, vs: 0, towDir: 0, tow: 0 };
+    for (const o of g.p) {
+      if (o.side === h.side || o.ctrl.type !== 'ai') continue;
+      const od = o.side ? -1 : 1, ahead = (b.x - o.x) * od, toMe = (h.x - o.x) * od;
+      if (ahead > -8 && ahead < 75 && b.y > o.y - 80 && toMe > 0 && toMe < 260) w.vs = 1;          // about to shoot at you
+      if (Math.abs(b.x - o.x) < 50 && b.y > GROUND - 60 && Math.abs(h.x - o.x) < 450 && Math.abs(h.x - o.x) > 40)
+        w.towDir = Math.sign(o.x - h.x);                                                            // has the ball near you
+    }
+    L.q.push(w);
+  }
+  if (brain.secs - brainSaved > 15) saveBrain();
+}
+function commitSample(w) {
+  if (!w.n) return;
+  const c = brain.cells, k = w.sit.fine * F;
+  const fwd = w.f / w.n, back = w.b / w.n;
+  // before learning from it: would it have called this move right?
+  if (c[k] >= 3) {
+    const pf = c[k + 1] / c[k], pb = c[k + 2] / c[k], ps = 1 - pf - pb;
+    const guess = pf >= pb && pf >= ps ? 1 : pb >= ps ? -1 : 0, did = fwd > 0.5 ? 1 : back > 0.5 ? -1 : 0;
+    brain.accN++; brain.acc += ((guess === did ? 1 : 0) - brain.acc) / Math.min(brain.accN, 400);
+  }
+  const v = [1, fwd, back, w.j, w.k, w.s / w.n];
+  addSample(c, k, CELL_CAP, v);
+  addSample(brain.coarse, w.sit.coarse * F, COARSE_CAP, v);
+  if (w.vs) { brain.vsShot[0]++; brain.vsShot[1] += w.j; }
+  if (w.towDir) { brain.press[0]++; brain.press[1] += w.tow / w.n > 0.5 ? 1 : 0; }
+}
+
+function toGoalOf(p) { const b = G.ball; return ((p.side ? GOAL_W : FW - GOAL_W) - b.x) * (p.side ? -1 : 1); }
+// Nemesis's shot records: range x where you were (close in front of the ball, further back, behind it).
+function botShotCell(p) {
+  const b = G.ball, dir = p.side ? -1 : 1;
+  const h = G.p.find(o => o.side !== p.side && o.ctrl.type === 'key');
+  const pos = !h ? 1 : (h.x - b.x) * dir < 0 ? 2 : Math.abs(h.x - b.x) < 200 ? 0 : 1;
+  return bucket(toGoalOf(p), SHOT_E) * 3 + pos;
+}
+function botShotStats(p) {
+  const c = botShotCell(p), n = brain.botShots[c * 2], g = brain.botShots[c * 2 + 1];
+  return { n, rate: (g + 0.5) / (n + 1.5) };
+}
+function brainKick(p) {
+  G.lastTouch = p.side;
+  if (!learning()) return;
+  if (p.ctrl.type === 'ai' && p.diff === NEMESIS) {
+    const c = botShotCell(p); brain.botShots[c * 2]++;
+    G.pend = { side: p.side, arr: brain.botShots, i: c * 2 + 1, t: 0 };
+  } else if (p.ctrl.type === 'key') {
+    const c = bucket(toGoalOf(p), SHOT_E); brain.yourShots[c * 2]++;
+    G.pendH = { side: p.side, arr: brain.yourShots, i: c * 2 + 1, t: 0 };
+  }
+}
+function brainGoal(side) {
+  if (mode !== 'cpu') return;
+  for (const key of ['pend', 'pendH']) { const s = G[key]; if (s && s.side === side) s.arr[s.i]++; G[key] = null; }
+}
+function brainMatchEnd() {
+  if (mode !== 'cpu') return;
+  const g = G, me = g.p.find(p => p.ctrl.type === 'key');
+  if (brain.secs - g.brainSecs0 > 10) brain.matches++;
+  if (me && g.settings.diff === NEMESIS) brain.wins[g.winner === -1 ? 2 : g.winner === me.side ? 0 : 1]++;
+  saveBrain();
+}
+
+// Where will you meet the ball, and what will you do with it? Follows the ball's path while
+// moving you the way you usually move in this spot, and checks whether you can get your head or
+// foot to it (jumping only if you tend to). If you'll touch it before I can, it works out where
+// your header, kick or block sends it and returns a spot on that path to stand on. Returns null
+// when I can get to the ball first (then I just attack it) or can't get in the way.
+function readShot(p) {
+  const b = G.ball, dir = p.side ? -1 : 1, spd = MOVE * p.speedMul, s = 1 / 60;
+  if ((b.x - p.x) * dir < 20) return null;              // only from the goal side of the ball
+  const jr = jumpV() * jumpV() / (2 * GRAV), standTop = GROUND - HEAD_OFF - HEAD_R - BALL_R, myReach = standTop - jr;
+  for (const h of G.p) {
+    if (h.side === p.side || h.ctrl.type !== 'key' || h.stun > 0) continue;
+    const hd = -dir, r = readHuman(h), hJump = r.jump > 0.25 || !h.onGround;
+    const hTop = h.y - HEAD_OFF - HEAD_R - BALL_R - (hJump ? jr : 0);
+    let x = b.x, y = b.y, vx = b.vx, vy = b.vy, hx = h.x, hit = null;
+    for (let t = 0; t < 0.9; t += s) {
+      vy += BALL_GRAV * s; vx *= 1 - AIR_DRAG * s; vy *= 1 - AIR_DRAG * s; x += vx * s; y += vy * s;
+      if (y > GROUND - BALL_R) { y = GROUND - BALL_R; vy = -vy * BALL_BOUNCE; }
+      if (x < BALL_R || x > FW - BALL_R) break;
+      // you: your usual move for the first 0.3 s, then straight for the ball
+      hx = t < 0.3 ? clamp(hx + r.vx * s, 28, FW - 28) : hx + clamp(x - hd * 20 - hx, -MOVE * s, MOVE * s);
+      // me: if I can play it here first, I'd rather attack it
+      if (y > myReach && Math.abs(x - dir * 26 - p.x) / spd <= t) return null;
+      if (Math.abs(x - hx) < 30 && y > hTop) { hit = { t, x, y, vx, vy }; break; }
+    }
+    if (!hit) continue;
+    // what you do with it: a header, a kick (if you tend to kick here) or just a block
+    let ovx, ovy, fire = false;
+    if (hit.y < h.y - 62) { ovx = hit.vx * 0.4 + hd * 420; ovy = Math.max(-Math.abs(hit.vy) * 0.75 - 60, -520); }
+    else if (r.kick > 0.22) { fire = h.meter >= 100; ovx = hd * (fire ? 1000 : 610) + r.vx * 0.3; ovy = fire ? -150 : -300; }
+    else { ovx = -hit.vx * 0.5 + r.vx * 0.5; ovy = -Math.abs(hit.vy) * 0.5; }
+    if (ovx * dir > -150) continue;                     // not coming my way
+    x = hit.x; y = hit.y; vx = ovx; vy = ovy;
+    for (let t = s; t < 1.2; t += s) {
+      vy += BALL_GRAV * s;
+      if (!fire) { vx *= 1 - AIR_DRAG * s; vy *= 1 - AIR_DRAG * s; }
+      x += vx * s; y += vy * s;
+      if (y > GROUND - BALL_R) { y = GROUND - BALL_R; vy = -vy * BALL_BOUNCE; }
+      if (x < 30 || x > FW - 30) break;
+      if ((hit.x - x) * dir < 45 || y < standTop) continue;  // still at your head/foot, or I'd have to jump for it
+      if (Math.abs(x - p.x) / spd <= hit.t + t + 0.05) return { x };
+    }
+  }
+  return null;
+}
+// A ball coming at my goal will pass over my head: jump so my head is in the way when it gets here.
+function blockJump(p) {
+  const b = G.ball, dir = p.side ? -1 : 1;
+  if (!p.onGround || b.vx * dir > -150 || (b.x - p.x) * dir <= 0) return false;
+  const jv = jumpV(), top = p.y - HEAD_OFF - HEAD_R, s = 1 / 120;
+  let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
+  for (let t = 0; t < 0.6; t += s) {
+    vy += BALL_GRAV * s;
+    if (b.fire <= 0) { vx *= 1 - AIR_DRAG * s; vy *= 1 - AIR_DRAG * s; }
+    x += vx * s; y += vy * s;
+    if (y > GROUND - BALL_R) { y = GROUND - BALL_R; vy = -vy * BALL_BOUNCE; }
+    if ((x - p.x) * dir > 0) continue;
+    const need = top - y;                               // how much higher my head has to be
+    if (need <= 0 || need > jv * jv / (2 * GRAV)) return false;
+    return t <= (jv - Math.sqrt(jv * jv - 2 * GRAV * need)) / GRAV + 0.02;
+  }
+  return false;
+}
+
 function aiThink(p, dt) {
-  const b = G.ball, dir = p.side ? -1 : 1, diff = p.diff;
+  const b = G.ball, dir = p.side ? -1 : 1, diff = p.diff, nem = diff === NEMESIS;
   p.aiTimer -= dt;
   if (p.aiTimer > 0) { p.input = { ...p.aiPlan, k: 0 }; return; }
-  p.aiTimer = [0.14, 0.07, 0.025, 0.012][diff];
+  p.aiTimer = [0.14, 0.07, 0.025, 0.012, 0.008][diff];
   const ownGoal = p.side ? FW - GOAL_W : GOAL_W;          // x of my goal mouth
   const ballUp = (b.x - ownGoal) * dir;                    // how far up the field the ball is
   let attack = p.role === 'chase', target = p.x, bx = b.x;
@@ -562,7 +803,7 @@ function aiThink(p, dt) {
   }
   if (attack) {
     // Simulate the ball forward and pick the first point we can reach in time at a playable height.
-    const horizon = [0.35, 0.8, 1.3, 1.6][diff], s = 1 / 60, spd = MOVE * p.speedMul;
+    const horizon = [0.35, 0.8, 1.3, 1.6, 1.8][diff], s = 1 / 60, spd = MOVE * p.speedMul;
     let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
     for (let t = 0; t <= horizon; t += s) {
       vy += BALL_GRAV * s; vx *= 1 - AIR_DRAG * s; x += vx * s; y += vy * s;
@@ -578,18 +819,29 @@ function aiThink(p, dt) {
     const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < 150 && (o.x - b.x) * dir > -20);
     p.dribble = G.n > 1 && toGoal > 650 && !pressed && b.y > GROUND - 60;
     if (p.dribble && (b.x - p.x) * dir > 0 && (b.x - p.x) * dir < 45) target = b.x + dir * 60;   // run through it
+    // Nemesis: you're about to shoot (going by your habits) and will get there first: block it
+    const blk = nem && readShot(p);
+    if (blk) { target = blk.x; p.dribble = false; }
   } else p.dribble = false;
   const ahead = (b.x - p.x) * dir;
   const canKick = !p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80;
-  let kick = canKick && Math.random() < [0.35, 0.7, 0.95, 1][diff];
+  let kick = canKick && Math.random() < [0.35, 0.7, 0.95, 1, 1][diff];
   if (kick && diff >= 2 && attack) {
     // Hard / Expert pick their shots: shoot when it would go in, when an opponent is closing in,
     // when the ball is near their own goal (clear it), or from close range. Otherwise they carry
     // the ball forward first, and a full fire shot is saved for a shot that's on target.
     const toGoal = ((p.side ? GOAL_W : FW - GOAL_W) - b.x) * dir;
-    const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < (diff === 3 ? 120 : 160) && (o.x - b.x) * dir > -30);
-    const pick = diff === 3 || p.meter >= 100;      // Hard only gets picky with a fire shot
-    if (pick && !(ballUp < 380 || pressed || (toGoal < 260 && p.meter < 100) || shotOnTarget(p))) {
+    const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < (diff >= 3 ? 120 : 160) && (o.x - b.x) * dir > -30);
+    const pick = diff >= 3 || p.meter >= 100;       // Hard only gets picky with a fire shot
+    const onTarget = pick && shotOnTarget(p);
+    let shoot = ballUp < 380 || pressed || (toGoal < 260 && p.meter < 100) || onTarget;
+    if (nem && ballUp >= 380 && !onTarget) {
+      // Nemesis also goes by its record against you from this spot
+      const st = botShotStats(p);
+      if (st.n >= 3 && st.rate > 0.42) shoot = true;                     // this has beaten you before
+      else if (st.n >= 4 && st.rate < 0.1 && !pressed) shoot = false;   // you've stopped every one of these
+    }
+    if (pick && !shoot) {
       kick = false;
       if (b.y > GROUND - 60) target = b.x + dir * 60;                  // run through it to dribble
     }
@@ -604,9 +856,11 @@ function aiThink(p, dt) {
       b.y < p.y - HEAD_OFF - 45 && b.y > p.y - HEAD_OFF - 260 && b.vy > -200) plan.j = p.prevJ ? 0 : 1;
   // ball behind me and low: hop over it instead of shoving it into my own net
   if (attack && (bx - p.x) * dir < -6 && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && diff > 0) plan.j = 1;
+  // Nemesis: a shot is coming over my head: time a jump so my head gets in the way
+  if (nem && blockJump(p)) plan.j = 1;
   // sprint to the ball when it's far (better bots sprint more readily)
-  if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > [101, 70, 40, 25][diff]) plan.s = 1;
-  if (Math.random() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
+  if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > [101, 70, 40, 25, 20][diff]) plan.s = 1;
+  if (Math.random() < [0.18, 0.06, 0, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
   p.aiPlan = plan;
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
 }
@@ -662,6 +916,7 @@ function gatherInputs(dt) {
     else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
     else aiThink(p, dt);
   }
+  brainStep(dt);
 }
 
 // ================= NETWORK =================
@@ -1805,7 +2060,7 @@ function showOver() {
   $('overScore').textContent = `${a} ${g.score[0]} – ${g.score[1]} ${b}`;
   $('bAgain').hidden = net.role === 'guest';
   $('bToLobby').hidden = net.role !== 'host';
-  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…' : '';
+  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…' : mode === 'cpu' ? brainOverText() : '';
   $('bOverBack').textContent = mode === 'online' ? 'Leave room' : 'Main menu';
   $('over').hidden = false;
 }
@@ -1841,6 +2096,7 @@ function updateGear() {
 function toMenu() {
   if (net.role === 'host') hostBroadcast({ t: 'bye' });
   else if (net.role === 'guest') send({ t: 'bye' });
+  if (mode === 'cpu') saveBrain();
   closeNet(); mode = 'menu'; G = null; particles = []; trail = []; toasts = [];
   $('menuSub').textContent = SUBTITLE;
   show('menu');
@@ -1852,7 +2108,7 @@ const OPTS = {
   teamSize: { label: 'Team size', values: [1, 2, 3, 4, 5], text: v => `${v}v${v}` },
   field: { label: 'Field', values: ['auto', 'S', 'M', 'L', 'XL'], text: v => v === 'auto' ? 'Auto' : FIELDS[v].label },
   time: { label: 'Match length', values: TIMES, text: v => `${v / 60 | 0}:${String(v % 60).padStart(2, '0')}` },
-  diff: { label: 'Bots', values: [0, 1, 2, 3], text: v => DIFF_NAMES[v] },
+  diff: { label: 'Bots', values: [0, 1, 2, 3, 4], text: v => DIFF_NAMES[v] },
   sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
   dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
   jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
@@ -1896,8 +2152,68 @@ function renderSetup() {
   else if (n === 1) who = 'P1 (A/D/W/Space) vs P2 (arrow keys).';
   else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
   else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
+  renderBrain(!local && s.diff === NEMESIS);
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
+// ---------- Nemesis: what it has learned about you ----------
+const pct = x => Math.round(x * 100) + '%';
+function fmtTime(sec) {
+  sec = Math.round(sec);
+  if (sec < 60) return sec + 's';
+  if (sec < 3600) return `${sec / 60 | 0}m ${String(sec % 60).padStart(2, '0')}s`;
+  return `${sec / 3600 | 0}h ${String((sec / 60 | 0) % 60).padStart(2, '0')}m`;
+}
+function brainHabits() {
+  const out = [], [vn, vj] = brain.vsShot, [pn, pr] = brain.press;
+  if (vn >= 15) out.push(`You jump at ${pct(vj / vn)} of the CPU's shots.`);
+  // from the coarse table (ball position x height): high balls near you, and balls that got past you
+  const q = brain.coarse, sum = (rs, ys, i) => rs.reduce((a, r) => a + ys.reduce((c, y) => c + q[(r * 4 + y) * F + i], 0), 0);
+  const hn = sum([2, 3, 4], [2, 3], 0), bn = sum([0, 1], [0, 1, 2, 3], 0);
+  if (hn >= 60) out.push(`With a high ball near you, you jump within a fifth of a second ${pct(sum([2, 3, 4], [2, 3], 3) / hn)} of the time.`);
+  if (bn >= 60) out.push(`When the ball gets past you, you turn and chase it ${pct(sum([0, 1], [0, 1, 2, 3], 2) / bn)} of the time.`);
+  if (pn >= 30) out.push(pr / pn > 0.5 ? `You charge the player on the ball (${pct(pr / pn)} of the time).` : `You usually hold back when the CPU has the ball (you charge ${pct(pr / pn)} of the time).`);
+  const ys = brain.yourShots, tries = [0, 1, 2, 3, 4].map(i => ys[i * 2]), all = tries.reduce((a, b) => a + b, 0);
+  if (all >= 8) {
+    const top = tries.indexOf(Math.max(...tries)), goals = [0, 1, 2, 3, 4].reduce((a, i) => a + ys[i * 2 + 1], 0);
+    out.push(`Most of your kicks are from ${SHOT_RANGE[top]} range (${pct(tries[top] / all)}). ${goals} of ${Math.round(all)} went in.`);
+  }
+  const bs = brain.botShots, bt = bs.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0);
+  if (bt >= 5) out.push(`Nemesis has scored with ${bs.filter((_, i) => i % 2).reduce((a, b) => a + b, 0)} of its ${bt} shots against you.`);
+  return out;
+}
+function renderBrain(on) {
+  const el = $('brainBox');
+  el.hidden = !on;
+  if (!on) return;
+  const [w, l, d] = brain.wins;
+  let html;
+  if (brain.secs < 20) {
+    html = `<b>🧠 Nemesis</b> is Expert with faster reactions, plus a model of how you play. It hasn't seen you play yet. ` +
+      `Every match you play vs the CPU (on any level) teaches it your habits, and it uses them to block your shots, ` +
+      `aim where you'll be, and pick the shots that beat you.`;
+  } else {
+    html = `<b>🧠 Nemesis has studied ${fmtTime(brain.secs)} of your play</b> over ${brain.matches} match${brain.matches === 1 ? '' : 'es'}.`;
+    if (brain.accN >= 200) html += ` It calls your next move ${pct(brain.acc)} of the time.`;
+    const hb = brainHabits();
+    if (hb.length) html += '<ul>' + hb.map(t => `<li>${t}</li>`).join('') + '</ul>';
+    if (w + l + d) html += `Your record vs Nemesis: ${w} won, ${l} lost${d ? `, ${d} drawn` : ''}.`;
+  }
+  el.innerHTML = html + (brain.secs > 0 ? '<br><button class="ghost" id="bForget">Forget my play</button>' : '');
+  const fb = $('bForget');
+  if (!fb) return;
+  fb.onclick = () => {
+    if (fb.dataset.sure) { forgetBrain(); renderBrain(true); return; }
+    fb.dataset.sure = 1; fb.textContent = 'Sure? Click again to erase everything it learned';
+  };
+}
+function brainOverText() {
+  const gain = brain.secs - (G.brainSecs0 || 0);
+  if (gain < 10) return '';
+  let t = `Nemesis studied ${fmtTime(gain)} more of your play (${fmtTime(brain.secs)} in all).`;
+  if (G.settings.diff === NEMESIS && brain.accN >= 200) t += ` It now calls your next move ${pct(brain.acc)} of the time.`;
+  return t;
+}
+
 function startMatch() {
   ac(); mode = setupMode;
   newGame(settings, buildLocalSlots(settings, mode));
