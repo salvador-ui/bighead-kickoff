@@ -1838,7 +1838,7 @@ function renderRec(on) {
     : recInfo.n ? `<b>${recInfo.n} match${recInfo.n === 1 ? '' : 'es'}</b> saved (${Math.round(recInfo.secs / 60)} min of play).` : 'No matches saved yet.';
   el.innerHTML = `<b>🎥 Record my plays</b> <span class="seg" style="display:inline-flex;width:120px;vertical-align:middle;margin-left:6px">` +
     `<button id="bRecOn" class="${recOn ? 'on' : ''}">On</button><button id="bRecOff" class="${recOn ? '' : 'on'}">Off</button></span><br>` +
-    `Your 1v1 matches vs the CPU are recorded in this browser for training a CPU on how you play${settings.teamSize > 1 ? ' (team games aren't recorded)' : ''}. ${saved}` +
+    `Your 1v1 matches vs the CPU are recorded in this browser for training a CPU on how you play${settings.teamSize > 1 ? ' (not team games)' : ''}. ${saved}` +
     (recInfo.n > 0 ? '<div class="row"><button class="green" id="bRecDl">Download recordings</button><button class="ghost" id="bRecDel">Delete all</button></div>' : '');
   $('bRecOn').onclick = () => { recOn = true; try { localStorage.setItem('bhk-rec-on', '1'); } catch (e) {} renderSetup(); };
   $('bRecOff').onclick = () => { recOn = false; try { localStorage.setItem('bhk-rec-on', '0'); } catch (e) {} renderSetup(); };
