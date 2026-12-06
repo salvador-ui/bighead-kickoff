@@ -8,7 +8,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 
 ## Modes
 
-- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard or Expert.
+- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert or Salvador (see below).
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
 
@@ -19,7 +19,7 @@ Before each match you choose:
 | Team size | 1v1, 2v2, 3v3, 4v4, 5v5 |
 | Field | Auto, Classic (960 px), Wide (1.5×), Big (2×), Huge (2.7×). Auto picks a bigger field for bigger teams. |
 | Match length | 1, 1½, 2, 3 or 5 minutes |
-| Bots | Easy, Normal, Hard, Expert |
+| Bots | Easy, Normal, Hard, Expert, Salvador |
 | Sprint | On / Off |
 | Double jump | On / Off |
 | Jump height | Low, Normal, High, Moon |
@@ -29,6 +29,39 @@ Sprint, double jump and jump height can also be changed in the middle of a match
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
 In team games, bots take roles instead of all chasing the ball. Each team sends one player to the ball, keeps one bot in goal and spreads the others between goal and ball. A bot carries the ball forward and shoots once it's in range or an opponent closes in.
+
+## Salvador: a CPU trained on a real player
+
+**Salvador** is a CPU level trained on salvador's own recorded matches (18 matches, 36 minutes of play). A small neural network looks at the match 120 times a second and picks the keys to press: left, right or neither, jump, kick and sprint. It learned this from what salvador pressed in each situation in his matches against Expert.
+
+On its own, that copy of salvador loses to Expert. So the Salvador CPU combines it with Expert's reflexes. Its own network decides where it runs. Within 140 px of the ball, it moves with Expert's reading of the ball. Expert's kicks and jumps are added to its own, and it runs at Expert's speed. In simulated matches, 89–93% of its run decisions are still the network's own. These settings were picked by playing simulated matches against the copy of salvador and against Expert, and keeping the strongest. Over 20 simulated 2-minute matches each, it beat Expert all 20 times (8.3–2.5 a match on average) and the copy of salvador 18 times (8.2–4.3). In his 18 recorded matches, salvador beat Expert 10 times.
+
+In team games, only the bot going for the ball uses the network; its teammates play like Expert bots. The training tools are in [tools/salvador](tools/salvador/README.md), and the model can be retrained with more matches.
+
+## Replays
+
+Every match you play is saved as a replay: vs CPU, local, and online, whether you host or join. Open **📼 Replays** on the main menu, or press **▶ Watch replay** on the full-time screen after a vs-CPU or local match. The newest 20 are kept in your browser.
+
+In the replay viewer:
+
+- **Play, pause, seek** with the bar, or `Space`, `J` / `L` (±5 s), `,` / `.` (one frame) and `[` / `]` (speed).
+- **Speed:** ¼×, ½×, 1×, 2× or 4×.
+- **Ball path** shows where the ball has been (white) and where it actually goes next (yellow).
+- **Trails** show each player's movement over the last 2 seconds.
+- **Keys** shows the keys each player is holding. Replays recorded online as a guest work the keys out from how each player moved, because the host doesn't send them.
+- **Camera:** Auto (like in the match), follow the ball, spectate any player (or click them), or **Freecam**: drag to pan, mouse wheel to zoom, `WASD` / arrows to move, `Q` / `E` to zoom. `C` cycles cameras.
+- **🎬 Export video** records the replay from where you are to the end as a 1920×1080 video with sound (MP4 in Chrome and Edge, WebM elsewhere). It records in real time, so keep the tab open and in front until it finishes.
+- **⬇** saves a replay as a file you can share. **📂 Open a replay file** plays one.
+
+## Ball path
+
+**Ball path** (setup screen, or ⚙ during a match) draws where the ball is going, redrawn after every hit, bounce and post. It shows bounce marks, and a **GOAL** marker when it's heading in. **Path + my kick** also shows where your kick would send it whenever the ball is in reach of your foot, in orange when it would be a fire shot. It's a setting on each computer, so online, every player chooses their own.
+
+## Recording your plays
+
+The vs-CPU setup screen has a **Record my plays** switch (on by default). While it's on, every 1v1 match you play against the CPU is recorded in your browser: the keys you pressed (120 times a second) and the positions and speeds of the ball, you and the CPU (60 times a second). Team games aren't recorded, and neither is a match with under 20 seconds of play.
+
+**Download recordings** saves them all as one `bighead-plays-YYYY-MM-DD.json` file, and **Delete all** erases them. Recordings stay in your browser until you download them. Nothing is uploaded. The recordings are used to train a CPU that plays like a specific player.
 
 ## Controls
 

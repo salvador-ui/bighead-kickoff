@@ -1,0 +1,4 @@
+
+# Salvador training: personal play data and trained outputs
+tools/salvador/data/
+tools/salvador/*.json

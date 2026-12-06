@@ -1,0 +1,48 @@
+// Plays simulated 1v1 matches with the game's own code.
+// A player is a network (JSON from train_bc.py, optionally with cfg overrides) or a CPU level.
+'use strict';
+const fs = require('fs');
+const { loadGame } = require('./game_vm');
+const A = loadGame();
+// The settings salvador played with.
+const SETTINGS = { teamSize: 1, field: 'S', time: 120, sprint: 1, dbl: 1, jump: 1 };
+
+function loadNet(file, cfg) { const j = JSON.parse(fs.readFileSync(file, 'utf8')); if (cfg) j.cfg = { ...j.cfg, ...cfg }; return A.salLoad(j); }
+// who: { net } or { level: 0..3 }
+function play(blue, red, secs = SETTINGS.time, settings = SETTINGS) {
+  const s = A.sanitizeSettings({ ...settings, diff: A.SALVADOR }); s.time = secs;
+  A.mode = 'cpu';
+  A.newGame(s, A.emptySlots(s));
+  const G = A.G;
+  [blue, red].forEach((w, i) => {
+    const p = G.p[i];
+    if (w.net) { p.diff = A.SALVADOR; p.salNet = w.net; p.speedMul = w.speed || 1; }
+    else { p.diff = w.level; p.speedMul = [0.72, 0.9, 1.0, 1.04][w.level]; }
+  });
+  let steps = 0;
+  while (G.phase !== 'over' && steps < secs * 120 * 3) {
+    if (G.phase === 'ready') G.phaseT = Math.min(G.phaseT, 0.5);
+    if (G.phase === 'goal') G.phaseT = Math.min(G.phaseT, 0.5);
+    A.gatherInputs(A.STEP); A.update(A.STEP); G.events = []; steps++;
+  }
+  const r = [...G.score];
+  const p0 = G.p[0];
+  r.style = p0.salN ? p0.salOwn / p0.salN : 1;
+  A.G = null; A.mode = 'menu';
+  return r;
+}
+function series(n, blue, red, secs) {
+  const g = [0, 0], w = [0, 0, 0]; let st = 0;
+  for (let i = 0; i < n; i++) { const r = play(blue, red, secs); g[0] += r[0]; g[1] += r[1]; st += r.style; w[r[0] > r[1] ? 0 : r[0] < r[1] ? 1 : 2]++; }
+  return { goals: g, perMatch: g.map(v => +(v / n).toFixed(1)), wld: w.join('-'), style: +(st / n).toFixed(2) };
+}
+module.exports = { A, loadNet, play, series, SETTINGS };
+if (require.main === module) {
+  const [, , file, n = 10, ...rest] = process.argv;
+  const cfg = rest.length ? JSON.parse(rest.join(' ')) : undefined;
+  const { speed, vs, ...c } = cfg || {};
+  const net = loadNet(file, c);
+  const opp = vs ? { net: loadNet(vs) } : { level: 3 };
+  const t = Date.now();
+  console.log(`network (blue)${speed ? ' x' + speed : ''} vs ${vs ? 'copy' : 'Expert'} (red):`, JSON.stringify(series(+n, { net, speed }, opp)), `${Date.now() - t} ms`);
+}

@@ -42,6 +42,27 @@
   .team li{padding:3px 0;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
   .tag{font-size:11px;opacity:.6;flex:none}
   .tag.you{color:#ffd23f;opacity:1}
+  .rec{font-size:12.5px;line-height:1.55;text-align:left;background:#0004;border:1px solid #a8434a;border-radius:10px;padding:9px 12px;margin:8px 0}
+  .rec .seg button{padding:3px 2px;font-size:12px}
+  .rec .row button{font-size:13px;padding:7px 8px;margin:8px 0 0}
+  #replayBar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:min(960px,97vw);background:rgba(15,20,38,.94);border:1px solid #34416b;border-radius:14px;padding:7px 10px;box-sizing:border-box;z-index:6;font-size:13px}
+  #replayBar[hidden]{display:none}
+  .rvRow{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap}
+  .rvBtn{width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f}
+  .rvBtn.green{background:#1fb86b;box-shadow:0 3px 0 #13804a}
+  #rvPlay{min-width:42px}
+  #rvSeek{flex:1;margin:0;padding:0;accent-color:#ffd23f;min-width:120px;border:0;background:none}
+  .rvTime{font-variant-numeric:tabular-nums;opacity:.85;min-width:86px;text-align:right}
+  .rvLab{opacity:.7}
+  .rvSeg{flex:none} .rvSeg button{padding:5px 8px;flex:none;width:auto}
+  #replayBar .seg{flex:none}
+  #rvView{font:inherit;font-size:13px;background:#11172b;color:#fff;border:2px solid #3d4a75;border-radius:8px;padding:4px 6px;max-width:220px}
+  .rvHint{font-size:11px;opacity:.55;margin-top:2px}
+  .rpList{text-align:left;max-height:52vh;overflow:auto;margin:6px 0 10px;font-size:14px}
+  .rpItem{display:flex;align-items:center;gap:10px;background:#0003;border-radius:10px;padding:8px 10px;margin:6px 0}
+  .rpInfo{flex:1;min-width:0} .rpSub{font-size:12px;opacity:.65}
+  .rpBtns{display:flex;gap:6px} .rpBtns button{width:auto;margin:0;padding:7px 10px;font-size:13px}
+  .fileBtn{display:block;font-weight:700;font-size:15px;border-radius:12px;padding:10px 16px;margin:5px 0;cursor:pointer;background:#3a4466;box-shadow:0 4px 0 #262d47}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
@@ -57,6 +78,7 @@
     <input id="name" maxlength="12" placeholder="Player">
     <button class="green" id="bCpu">Play vs CPU</button>
     <button class="ghost" id="bLocal">Local multiplayer (same keyboard)</button>
+    <button class="ghost" id="bReplays">📼 Replays</button>
     <div class="row">
       <button id="bHost">Host online</button>
       <button id="bJoin" class="alt">Join online</button>
@@ -79,7 +101,9 @@
   <div class="panel">
     <h2 id="setupTitle">Match setup</h2>
     <div id="setupOpts"></div>
+    <div id="setupPrefs"></div>
     <div class="hint" id="setupHint"></div>
+    <div class="rec" id="recBox" hidden></div>
     <button class="green" id="bStart">Start match</button>
     <button class="ghost" data-back>Back</button>
   </div>
@@ -121,11 +145,24 @@
     <h1 id="overTitle">YOU WIN!</h1>
     <div class="sub" id="overScore"></div>
     <button class="green" id="bAgain">Play again</button>
+    <button class="ghost" id="bWatch">▶ Watch replay</button>
     <button id="bToLobby">Back to lobby</button>
     <div class="status" id="overStatus"></div>
     <button class="ghost" id="bOverBack" data-back>Main menu</button>
   </div>
 </div>
+
+<!-- REPLAYS -->
+<div class="overlay" id="replays" hidden>
+  <div class="panel" style="width:min(640px,94vw)">
+    <h2>Replays</h2>
+    <div class="sub">Every match you play is saved here (the newest 20). Watch it at any speed, follow any player, fly a free camera, or export a video.</div>
+    <div id="rpList" class="rpList"></div>
+    <label class="fileBtn">📂 Open a replay file<input type="file" id="rpFile" accept=".json,application/json" hidden></label>
+    <button class="ghost" data-back>Back</button>
+  </div>
+</div>
+<div id="replayBar" hidden></div>
 
 <!-- IN-MATCH SETTINGS -->
 <button id="gear" title="Match settings (P)" hidden>⚙</button>
@@ -134,13 +171,15 @@
     <h2>Match settings</h2>
     <div class="sub" id="liveHint"></div>
     <div id="liveOpts"></div>
+    <div class="label">On this computer only</div>
+    <div id="livePrefs"></div>
     <button class="green" id="bLiveClose">Back to the match</button>
   </div>
 </div>
 
 <script>
 "use strict";
-const VERSION = '3.0.0';
+const VERSION = '3.3.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -172,7 +211,8 @@ const FIELDS = { S: { w: 960, label: 'Classic' }, M: { w: 1440, label: 'Wide' },
 const AUTO_FIELD = [null, 'S', 'M', 'L', 'XL', 'XL'];   // "Auto" field, by team size
 const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
-const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master'];
+const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Salvador'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Salvador'];
+const SALVADOR = 4;             // the CPU trained on salvador's own matches (see SALVADOR below)
 const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0 });
 // Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
 // refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
@@ -259,11 +299,12 @@ function makePlayer(i, n, slot, diff) {
 // Point a player at a (possibly new) controller, e.g. when a guest joins or a bot takes over.
 function setSlot(p, slot, diff) {
   p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || ''; p.diff = diff;
-  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04][diff] : 1;
+  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04, (SAL_NET && SAL_NET.speed) || 1][diff] : 1;
   p.input = { ...ZERO_IN }; p.aiPlan = { ...ZERO_IN }; p.aiTimer = 0;
 }
 
 function newGame(s, slots, matchId = 0) {
+  if (rp) rpFinish();             // "Play again" straight after full time: keep the last match's replay
   const n = s.teamSize;
   FW = fieldWidth(s); world = getWorld(FW);
   G = { settings: { ...s }, n, matchId,
@@ -272,6 +313,7 @@ function newGame(s, slots, matchId = 0) {
     golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
   particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
   kickoff();
+  recStart(); rpStart(); lastReplay = null;
 }
 
 function kickoffX(p) {
@@ -317,7 +359,7 @@ function collideCircle(b, cx, cy, cr, pvx, pvy, bounce) {
   return { nx, ny, vn };
 }
 
-function collideRect(b, rx, ry, rw, rh, pushDir) {
+function collideRect(b, rx, ry, rw, rh, pushDir, silent) {
   const cx = clamp(b.x, rx, rx + rw), cy = clamp(b.y, ry, ry + rh);
   let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
   if (d >= b.r) return;
@@ -325,7 +367,7 @@ function collideRect(b, rx, ry, rw, rh, pushDir) {
   if (d > 0.001) { nx = dx / d; ny = dy / d; }
   b.x = cx + nx * b.r; b.y = cy + ny * b.r;
   const vn = b.vx * nx + b.vy * ny;
-  if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (vn < -200) ev('post', b.x, b.y); }
+  if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (vn < -200 && !silent) ev('post', b.x, b.y); }
   if (ny < -0.7 && Math.abs(b.vx) < 40) b.vx += pushDir * 30;   // don't let the ball park on the crossbar
 }
 
@@ -455,7 +497,7 @@ function stepBall(dt) {
 
 function scoreGoal(side) {
   const g = G;
-  g.score[side]++;
+  g.score[side]++; recGoal(side);
   g.phase = 'goal'; g.phaseT = 2.4;
   setBanner('GOAL!', 2.2);
   ev('goal', side ? GOAL_W / 2 : FW - GOAL_W / 2, GOAL_TOP + 80);
@@ -467,6 +509,7 @@ function endMatch() {
   g.winner = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1;
   setBanner('FULL TIME', 99);
   ev('end');
+  recFinish();
 }
 
 function update(dt) {
@@ -611,6 +654,91 @@ function aiThink(p, dt) {
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
 }
 
+// ================= SALVADOR =================
+// A CPU trained on salvador's own matches. 60 times a second a small neural network looks at the
+// situation and picks the keys to press: left / right / neither, jump, kick and sprint. It was
+// first trained to press what salvador pressed in the same spot (from his recorded matches), then
+// sharpened in simulated matches against that copy of him. The training tools are in
+// tools/salvador. In team games only the bot going for the ball uses the network; its teammates
+// play like Expert bots.
+const SAL_NF = 37;                // inputs to the network
+// The situation, seen from the player's side (always attacking to the right) so one network plays
+// either team. `prev` is what this player pressed last time.
+function salFeatures(me, op, b, prev) {
+  const d = me.side ? -1 : 1, X = x => me.side ? FW - x : x, cl = v => v < -3 ? -3 : v > 3 ? 3 : v;
+  const mx = X(me.x), ox = X(op.x), bx = X(b.x);
+  const pr = predictBall(b, 0.72).pts, at = k => pr[Math.min(k, pr.length - 1)] || [b.x, b.y];
+  const f = [
+    mx / FW, (GROUND - me.y) / 200, me.vx * d / 400, me.vy / 600, me.onGround ? 1 : 0, me.kickT / KICK_T, me.meter / 100, me.stam / 100, me.stun > 0 ? 1 : 0, me.airJumps,
+    ox / FW, (GROUND - op.y) / 200, op.vx * d / 400, op.vy / 600, op.onGround ? 1 : 0, op.kickT / KICK_T, op.meter / 100, op.stun > 0 ? 1 : 0,
+    bx / FW, (GROUND - b.y) / 300, b.vx * d / 600, b.vy / 600, b.fire > 0 ? 1 : 0,
+    cl((bx - mx) / 300), cl((me.y - HEAD_OFF - b.y) / 200), cl((ox - mx) / 300), cl((bx - ox) / 300)];
+  for (const k of [12, 24, 42]) { const [x, y] = at(k); f.push(cl((X(x) - mx) / 300), (GROUND - y) / 300); }   // ball in 0.2 / 0.4 / 0.7 s
+  f.push(prev.mv, prev.j, prev.s, prev.k);
+  return f;
+}
+// The network: weights are filled in by tools/salvador/export.js.
+const SAL_NET = {"cfg":{"dt":0.008333333333333333,"temp":1,"jb":0,"kb":0,"sb":0,"greedy":false,"reflex":"near","nearPx":140},"speed":1.04,"trained":{"samples":129197,"matches":18,"name":"salvas"},"mu":[0.269516,0.222116,0.00757109,-0.0122006,0.545485,0.035024,0.661358,0.93734,0,0.256376,0.536144,0.151087,-0.0872717,-0.013547,0.614178,0.00961094,0.733729,0.0282669,0.481255,0.971352,0.00301917,0.0403698,0.0220284,0.677566,0.834912,0.853211,-0.175645,0.680544,0.921205,0.689973,0.823096,0.719376,0.668357,0.00561159,0.131373,0.0499625,0.0352717],"sd":[0.158124,0.2929,0.477428,0.417175,0.497928,0.147642,0.350789,0.186439,0.000001,0.436633,0.182434,0.226049,0.689875,0.359594,0.48679,0.0802744,0.311517,0.165735,0.264727,0.273335,0.757918,0.422537,0.146777,0.782011,0.536296,0.578199,0.481344,0.837905,0.320194,0.900253,0.390854,0.963488,0.414532,0.679399,0.337809,0.217868,0.184467],"layers":[{"n":37,"m":64,"act":"tanh","w":"EovWvDKmurzTJeE+No+Pvq4M5z06uky8kFyCPPz3Wj4AAAAAONpAvZOHjb1EcTG+IKKPPdd5AbtGs2O9OBx4PS3vwT3y8Y69IQnbvTFnj72Ey5k9TsRSvQX+qr0wGA48HicovjI3FL6tMey89MOcvTH2+7vKLVa9a//oPa40AL5QaXK9h7UXP42pXj48l/493ykUvihdBr8iei6+5xLwPVvcd74UK9W9IA12PKttt7uqUQy+AAAAgDDPw7xxVre+kq+QPUFe8L0jslg+hbu4vayjmL0NUd48rattPeu7gb7Re4E+7AJqPI7UBD7Q4re9iYiZPURxij6+vUa9+YAcPZP907xFhFQ9K48yvnID3TyRqIi+ano2vvR1oj55wFs9CseuvogVjbxwX0C9LBEKvu6+m70kLmO+P6hTPetdbb15wXU9K3LAPgAAAAD4s5e+9lDqOw8SgjzIsE092U0ePSywqjwx9wY9quCjPWQMrLsKGSS9hOyQvRjvHT5oST69J5jHvaJqk7uhrMG8SU4CPUWmX72Pw3498h/2vZ+TCz5a4/O84kJOPpcyAL7Nnmi+F5f7PVjRCr5iC6k94gYKPnFCQL38OIY+Px7ovQHH+73sBYW+bmHnPdcoGL4AAAAAPLckPuRvG76H6li+DeAHPqLSWT73TZS+qvedPczyCb3npS69T9oEvqh/sz1dkWq9gUyFvUwBw71+Zna+p80wPWb5Xr5M9ym+HxlBvuYIT71vEzu+pBcaPsR9jL6qHOc9yhZyPkWgO76QRpQ7ekS7vewKdr57zuC+ik0NPje14b7dzuC90KgXvbU0FjyinJM9AAAAgD7s77wbQ4S+VtHaPJkYpT1OV24+0c1nulhIbjvPDc29saQMvEnArTyMSQa+7BB9vfkNFrtycqu9iGkVPeFjfT1kIes9BfsuvgEaUD0msz6+1jiSOweZOj3I6X0+/RViPN3qGz5NXsO+VDwOP6r6Hr4Xkfq94yqSvmAyVL72Lae+k8LNvEteqb3BR429vcAmvgAAAACIfIE+zAeBvpHsAD677Es+detUPYD23L3uVok9CC7zPY9nXT4dmK+8WcHAvNJyxz3E7xy+aKGGPRMgmb0X3ws+bazDvbIMxT3C1JO976v4OvVcQb1wYRG7kTetPQysvDzqbJa+wk7WPUynFL5KrGQ85KEYPpjxTD2Dmam+V8iivi/tCb5Fsga+Xeo/vuWm5j0AAACAoUwJPRnXqD3Vy/29J064Pmsnhz5Xr5u+c2kZuzLIv71Dh2q9IOcGPlS98LqGzcE8+v4bvlUt0T031yG9CAETvtsnK7wZvF89CUUQPXQ9m73rLXw9PJ2zPczAA73DGSw+CGvkvpNhsb3cnWQ92KUkvgpYsj33Jja9Pf4YveKtyb4RgNq+h76Nvc+q1T0LHyI9AAAAAJeaUb0L/VW+aNUuvp0YiD6BL36+NCjRPixSB75f9Ae+vksHvV1clb3er8O8g73wPoXyiz7PMo69GxhFvrVctz1aPK2+kxy7Pd1Zhb09n1y9jAe2vb+F1L1GCPY9DSDJvKo2K7175dM+P+Wmvc51ij0eOuC9kLEXPvbG2z7tDiM+zzckvqgAVr0F20u+P6ALPQAAAAARodW8iVBHPjJegDyM6gc+5jIBPpz3l74ukx89yZAlPQ9QbjtVQAO8sZjlPbQp6L02+JO9Rw4MPfKNET6r9+s8tQfzPb+MIb5UpwO72iqGPH1PlL1D/tm8lT2cvCwsWj0BDww/f7bPPQSE0Dukmso9ugczvUuMpT4AVB0+6NTxvXLuaD68Cnm9XG4uvv/tSr4AAACAUGndvuDcybylwYg9aoYlvpDW9z0u3b29nTr6PKg7DTznKE++UPZkvcvi/j0QYqO9I+xZPpbPw72UBu09t61Gvu68KzwjJMA9ADuiPc4oRD1SB729q87YvCV9Hr7WtoI9k0uGPoGk3b6M5ww+MaoVvTTMiT04vQO+GKCcPKd+4D47bLK9IdoPvlvNyr3XGUI9AAAAAEEJmD3jViS+RoWBviK+iD39Oos9pvNePlhhL7tQoek9v1eNPWpjmL1Ab8I96NKAO4mu+T0Z0LI95vGyvZuauz3wS16+WQDpPIz2qjx64ii8T9zEPYRP2r2F0j69rgabvqLIVz4CS8++EHx+Pi7Jpb2DYae9DAWWPnKPlL6FUqy+S+DFvPee571+voo91lJWPAAAAACtTZo+Z2cEvmhr/j0ShjE9f/gCPGhJKL6wd5S9zYrQvTlaaL01In29UYNlPsCmTb7/x9w9jkC6ve+YCD4e+QK9DWUePnUYFT28qgI9VtoUveHYcD14Q6u9NPztvcBygL7pQeG+wls8vpwwAj7QWkA+GjCKPiZonD3O5mO+FhKCPaMW2z2npCs+18jUPYdAkDwAAACAOZ5ivZDtQb5grxu9wDO8PKeRwjuHVgk9wNVgPXiJlT72jK09ZXB8vjylBD585VI+ddlkPrQ9Jz70zBy/rJS0PPt/v75B8du+KDX2vnhgU73U06i+Jgobvu+vDD78kO89rYUKvj7CuT191AO9jkAHvsd0CL4q7iI8zS6bPf1hAD/ppDC9ltewPPoVjj1ECwq8AAAAgOHJI75GOyO+keBQPhYu0L1tgc09M4u9vNtFEr37vD6++m8hvRM2G7487yG+ydqnPumf4r2SzT69/WrLvW+KBTv054O9hZUFvc39Rj0Yi9W9XsFEPBbB5b3YzBg+lf+cvhvtnb0LrkQ9gTzEPo1vmj30E5Y7k3mBPjSwID6yeFI++eG7vgTswbzA9Mo+ZczfvgAAAACRzwM+FUW5PBsbfr5tFYO+yworvaLbaj6S+Hq9wK+bvSuxbz1QDo08NOE3Pobtg73n4BA+lrOvO4T5jj3uoEe+6dpiPjDUU762WLc9VhpQPXXXSLx6fQq9buRVPpbJd760jbU9RCY5vdUgqr4Q7gA+yWoCPjHkOz9JAMg8JKseP4o0R74YO+i7aoLHPIoeQT0AAAAATKEAv5LfMLw8Lgm+1vzfPTODBzzC5bq9kdDWPdTHCz1d1yE+n4JgPK6xzT3l8Jc8XtoRvX/2Xr6v/8C9EyKEvgNjgzsjANy9GymjPejPQzxUKqy8VVyWPTUYo72vLBa9EebwvWyu1rxAQzq/pCIsPRP2Kr6UAza/Qq0FvJ4r4L4627S8l90yvk7ANjpSLKO9AAAAgNA9wT496hI+zKtbPYnPlbwPuMo9e7BnvuaR6L2xyAY+4P6YPWJnBz6wN+e9lraBveWa5zw+/YK9aXn+PU/mmT6Ha0s+ycDKu7+dgDw2Hf08iSApPQUS670wmg++hlwCvrEo/T3XpGa9xDsSP+oj1z2KqnS+m4juveHkrjxPf2m+neIsPnoHmL0fm5S9uGX2PQAAAIB3PWo+dIQPvpHkn7ouRfY9ybmLvf5nKD5JROe+gtwUvo/Y171cFNG9bSkwvmEYOD5IdkU+6ZFAvmhkwD2FbqC9pOUbPXa18D2E+pQ9KNNivlrjHz7AhKi+fRsDPs9nzr7q7wo6D6O1vdW0Yb5Ug+69ViKPPjm97zymEoA+nFyCPgiTnL63/hk/jVlYvacS070AAACASRmGPXpO6DplKLo9e64Rvt6cZD6GikE9a9ulPXlIh73lnMU9hXcePnrHU72wrT++gWcTvv6m2D0d5rW9+eFqvlabLr0p0oE+Dp+dPGgSJL7e+ok9lwG6vTPliz3Tym6+LISEPWC/kDyACtg90wwUv34tEr6plQm+6Bh3vcV1eL7tEQG97Yp4vyWfhT4pSfa8AAAAABW9CT+ZICc9kTCPvCixj72rZqK8+o0LPpf3Az0tpcG95nPtPRcOCj5oGZU88qmyPQenDz5aIHY+p32XvRMvg7wHxoY905q/PCDSED7u/c09WdGZvTwYBDzdoYm+jviRPa1yhD00jFa+ARjZvUUkn74aXJ48cVUBPHB9AL/btoC9CIuiPcSM0j3KVr09lZKqPQAAAAD9RLW9DHWtvdI0lz1gwtY9kr37Pa/nGj0bVye929USPvCxh71NzSY8n+WlPVhMpL1fYJg9Xsw0vABFor2AH0G9Oq0jPeBKSzxeKN89FA6GvcII+L2+0rA9odMOPq31zr14Wzq/JqPFvR3xA71eku+9EbK3vU6E+Tw4Hgu/Fz4uvjbeNj0BjbC8IuIXPrsoJL4AAACA77Zpvvxi8T3N6Us9r0EpPnzikL481Mq946ZTOzJ7TbzH/6Q95FbRPHBvxr0SKQ++9XgePWvFoD3MRY68ncsSves/er7/u6S830KnPbkYUbz7AVI9YowLvmPkBz0XTpc+ztAavwWaAT0REcI77PNGPb7MVbz1nUy9W+59vpMsYbw75Qy+BNrVvAmtKD5UL1Y+AAAAgAX4Ej6SwM89t4OVPW/fFT32rD8+i/80vlhcwbxix6w8BCHYPJIHpLvpASY+XU3NvM9H5Lw9fDy9qZm9vUelOD1vbU89jQFFvm75Tj2epr29VKMYPQ0nMr5XNzU+yuq+vfrfwr4yuXw9H+Tvvlh/A73aP0A+7xJ9vSnxTD6eTzk92dBmPetXWb19CDe+vT+aPgAAAADAHTY/pqMqPdYjGr5g6rc+qhskPWx4EL1IoaM9fKMRvokDj76gXik+ygnpvLXMlL2Ef0++aMWnvlOVqbxVO868CZyBvZDxtrs9k5U7/NyPPVcmy7ttwP08R6x6Pgcw/j2mNDY+DNByPTLA/D0bdPI90NS2vjE0KT53IY297C8rPpLZXL7EFMG94fuBvTsNg70AAAAAjhhRvlGOh70k7Bm+2I0ivixrqzwpMyi83XMuPYOsaT4h6q++CyrPvX9pjb5ZSSK+G7ToPJIaBb3o0mM+/uInvoJcgT21Dzq8PfqEPH0bNb4XK9y9VssyvpTJ/zy0Wgq+C/2AvRfi0z5JNUM9vTenutG8kD6FbeO8Uag2PpDEST6D5T6+hpsyPmvVFL6e4q+8AAAAAOXVWT6BRY6+V7lEPUYs5T0eElE+0EIXvnIt7L0UJao9ZWjtPUaJBr0nJb49SyBXPsSeMDwsCAy9rwDkvSraMz0Hvfq+6O4jPowOAb2GL469BSOrPbBbOD1bKcU9e8PdPS1lsLzPWck9mwRzvX408z1rtHw9d4FaPUtL3T36rGC+jzkJvkp1SL2k1nG+wToQvgAAAIBwhQ0+cGKXvu7llT120Rg+UZrevDurIT4bBfW8LBB9Pjw1WT2NiUq+DO6Tvmp7eD5v1YC92QMhPpTTnL1LOH2+9QmKvhW7rL19smE+1meOPCOxPD6y7Io93eYoPtKjUj5tnLK83QUBv6ZtOb2DCrc8dCygvatlmr0iJ4A+z4WAPQv5QD5xtLa+QNanPCruQz4AAACAbKWKvZWXc7s8+08+uADkPp7mlL5wnZy+k/nTvN5drb7Lkdg8POwsvmhU8z3Ziyy9ipuVPmLbYDxDfeq9/0QjPj+5njx+uYS+oFcXvObxCT7sGJk834J2PdEnmr19nJO94RLYPqYZsr2mlLk9euOhPmcOjj6yi5y+oTd/PZzi2r46WYQ+cbeZPR0tCL4mNvy+AAAAgAJCZz6JEC0+dCPyvaeasD1uZqq+cO1Jvfv+Er1mws+9b5ZqPV6X1D3Adfm9r3m3PYE9WD1Cdy09YF5ivWL5FD3URws9BWsuvhGlnr1Wll09NHyOPS+jGb1xvxs9BXUUvtDSjD1+bSg+Tzu1PmbPHr7lUI2+wVW7PUPhaT4YK3y9rOmpvMdGxD4HPJe7VKJovgAAAAA6a6G8BwjXvRiZ8T5E8wY+3hhtPmjQD77FGOS7eBMIvrT5QDvPsFa+Cqy6PfpdBL55pfO8Bk7DPcW9ab3GtqO6n3fhPeR8UL7u9aq9Nu0rPVyqbTxkiJ88jy1HPiX31r2jvbE+YgOJvoerPr0o4AW+gBRuP+qmyj1B00a+KHGHO1AUTb4jFuc9ng5kPpM3Hz0AAAAAdYusPJmJmz6YkfE9xoAFvlanYT15E/w73o/uPBsDgLuZa8K7hBJAPjzmkT3ZYWE+Fx0WPD/dZr2oMiG+jh79PS5Phr5QhU8+ZK1vvZaZxb2ikpY98UI4PR1vKb67ogE+eGSNvj27Rz7eeDc+M81PvYjciDwk64I+l6icPQ5RQb6/70Q93WUmvgKk9L2lTUQ+AAAAgOc6Oz7wxCC+uzaHvtYDFr7XPcu9qoGWPH3aDj1tfZc87i6hvNn9pT1zDAq+TbckPc1KaLxZQTu+QYwjvl+R5rwiUkq+3/42Oz9+ubzyvKE8y7euvU2NRz3jv8m9CoL3PfJvqT6ylgS/KqYpPakRT70FjL88YrUpvJI/BT8ul6a9EoZbvrVMgj2rlXI9PluzvQAAAACoZb66wtZ0Pk8WMDyWswC+GrQnvt/NX775ob+97ThTPeCmrT0Hp7U9GVblvP33hb60fXa81DQ1PLKLMj2+IRU95hx9PQmZeb3jvWO8Zhc4PTVoobz/jv6948FWPPLeqj2SECY/xdqivh9Bar5jcla8wlciPcgzJ75wzXY+MXeVOxWU7b3vvB++ikh1PmnhHz0AAAAAXobMPuiPb7ppu2M9KHixvtSmczwecj0+y81kPRLf2b2XByI+PcLUvbvJyTygToQ+w1WnPHyxqjz/3Tu867dmPtIU9j3Gp0G+EtazveK8Nz2TAjM+mcwPPcBaVz5HneQ96N/jPcqe6z06x70+uPGzvVInsb1KNo8+H/TbvS/VjbyFRZC9tDQ8vdqmRL1LHge+AAAAgMUSFD0Niru8HLngPe4Sjj2Z+C0+isKTvX0SOb2uxK09UShlPRf3g7xzK/U9qDt2vf7RwD2s1FG9CO9lPbL2Ar5KyU0+vjDZvdIU0r0knII9nfiJPDPznj1XXDQ9qGi3PdYmkL4h9Kg+/2FaPtUYSj6dTHS+BdJZPlJGn7wumno+2e3zPOMjwr5QJ1S9WZ9XPgAAAACLKqg944F2PVFzgj4NJ007R3HOvGJYSb5AkoS9wbOIPjrthzwCbQ4+rfyXvkqznjz/jtm8F5myO/KTPD6viYW+cidiPl31mz1lhGU9LTBcvlaRzjzzLuW8HLoePjJ30r2eC6e8Y5yHPF6+7b5QkSa+vb3pvnOJML7XJQi+kdDhvttgx75DCHQ+7mI5vlj03L0AAACAqkXKvViDab7WHQ87FlxJvT1eLj7xkta93BQDPob9sb3gLfY8O4t4vSYZLT1UcrK9Z1D0vHJrY76smMA+aUgCPmq2gz3zX84+vPOLPphE2z3Gy5s+I68yPbS/Cz5BOl69Q7FoPXcqmD2PYGK+WGY1vuQWEj6D6zw+7uU6vlt5xTz0dzW9Y5ZAPrDlAz1Pgly9AAAAgC7htb5m/Da+Ll4SPi1GDz1gxGS+e6qBPrZaTz32A3c+lzZRPc9W0D0VhzC+EmZiPqxFnb259j++ZtgFvvxd4L3e3p+9r1HlvL8Yl7xSsr+7cdWRPt+fYb0GjeY9uY5dvRcOsz7tmAS/NrlnPg1Bnb0EjmI9nEEmPg7TyD4f7K69JWABPp3Oyr2bKf49Z8QdvQAAAAB7rBy+AWdqvRL21r1S+78898v0PYPivLxO3W69BbIxPURAW701XQI+ZIMgPsZTED7fwUE+KskJvVfJBT7fGc+92nlYvkI+kj7vOkO7J3AoPmQB270zejc9SI5zvjOmVb6tQqE+ZoaZPUOWNz3/esu8wjiYPqVODT0wfQK+YN2HvspQfb7750E918AcPoSSlL0AAAAA5FeLvWdz0j2xaAW/Mkl9PY7otz7egYE+SkHkPTMd6j12022+1GIIvjt3kD6hoZM+2RBEPrWWrL2a/rO+lD6aPhJa3b38CDG+jIzhvWU1bz5gOtC9K2aXPdiFS72nDrW8ZImIvlKIgzy18IC+JQz3vL3jVr5DEyw+hK91vVjWDr6/tHO+S8uLPm4CqD3kdWg9AAAAAMjgKb43n549CjGfvo+egj3lGuM9DBYsPRLKILx1SCs+0dkmvQr/K7s7CeU+0RLEvbcD9j73xKM+IAWbPkVLqD7SIy8+cU8FvpEMLD4tE2I+uyANPmQOhz3nwCQ+mD7mvY2rhT2/hmG+WJ5CPvuY3z4WQkQ9fyAHvkNPvz7WzzU92wdVPj/spj3Oj528UVI+vQAAAIBccii+DAo7vrY0jb2GehG+ZP0nPnnGnb7fTYA9tP+WPiIo2r3QD5i91PXAPOdYDz56j7m9N3wLPhpMk725/0M+hYN+vreATT4QVfS9rQgKPtZygb15a7o9oOVpPX/LEj622ns+8vh4PsdpZz5y3509JdqUPhFPdT2vWLM+UtO9vRXrGb5ksoA+NUKaPpTAPr4AAAAAuzNavdZOhz6xmec9IUThPBZoM75WSfq6HzSdvZiyj70Ts3S92PM6PjYbgj5kdIS7ktNBPQZrdD1ZtMS8HFEavWedIL6DzRA+UKXZvDxMIj1qwxK+ajOEPMlF7L32iUe9hC+kPtCfmT4noKG+MpYxPD/Q+b3UL4q+e7OHPZCtPb5mzuY+MPzKPj0qz7yjIdo9AAAAgDy+8z0WQJ8+ed0NPo0dBrwv630+lUbTvFTMQ7vGMAK+CXgOPmnrJD40L4a9PtT1vNtMoj1jNS89cUkgPu5rLj42t7Q+hVBmvaCzcz4DV2S94KC9PUDfNT1ycz8+FA4IvntcUT7b9dM9wfW/vG+ifD693Wg9eI2vO0T6ob6V3I89/3QhPf52dD2ADVG+9qPQvQAAAADhdla+AdsJvtTY9D1Am6q+GJmsPddcKL3UQ6m9t6LNvY07TL1ZMFc9atiquV+zyj3vNkU+NUe0Pe7LCT6gNnM8Dt0Avh1WcDxxPne96hRWPHY2gzube2A+StFBPHupFD5cu76+o9g3vi/fKD5lRck8S8SGvh+76L3rkf09+YlAv9bVNL60ACe+hKL3PSC4ib0AAACABaESvrX0Ub7i8lg8ak+JPYeUnT0mgp48Yp0du1Cwnb2RnZs9CYq2vefhCD7nscA9Q/EOvolTJD6+4do9edebvEzppLtBZVI9spFgunQkwD1EFC09vojEvY+Fo7wgXJK+1RD7u1nDHD11Hta+WZBKvoobBrxIlB2+jIyNPlHz6j0wEVQ+pO0bPlOnCj+0udc9AAAAgAxyKj4r7LO9zvYRvZdTiD04vww+jgOLvlNgNj10pgS98AJSPBlrG7iyZLG97XiZvAc4zL1tFgw+RUFCvkHj7LxGmD29ebeRvb0GFL6S68W9aqGbPSV7srzhUDc+qUCFPvPB9z0kVTC+S11hvsmYoL7D1ai9c50aPe9j8D2CaTC+FygivlmwAD6nucO9LrbsPQAAAAAziok9KqZguxoEsL1bzpq+hVF2O31XXb1rdEg8JCLWPfeX070Lcow9S0+5vYt8GDyhkne+T8eevWUQ6z1IN3Q9AOVgPm9Vvr1g0a295XuyPYO3+7z5R2Y9wYzbPHVupj5wC+c9SPIYP7FuMj6Xn1O+6xYZvo65dT7zerE71iZzu70Ifb3olHQ/yZ8cPdx0AD4AAAAA11IaPegh8DzWK4Y+oTX7vdLtJb1fIQY+LayxPLc5LL4ZLp49sM45PGxpxb0+txC+B0d4vTb+Nz7yGZg9754RvU9KNj4VbUU901YcvkaOkL1Y/y697OJuPQSVTj0TQns9VxQJPtGsYDweAgs+47F4PhJuJD4VrY2+dclNPovNfr1BsZY9134DPtDHyT0FQwa+AAAAAJkBrT0WjrE+Hs0evnJDor7paiI+0GnAPgNqgz4OwFw+xZqWPsPRWb01yh++2ik+vmPgEL51ghw+6eIpvQZOEL3b9zA+TZ4evhTYBz0cGoa8Ty+QPWF7prxnifo8r8j+vX/vTT7iIcy9tWGZPOn0JT25xmu+rhp5vZ/cmr3uHzw+d+kCPlY8EL4DTwI+5p6OPQAAAIDIGYE+Rv2bvcrQMbys0mA+ajxrvayVzzsjdbg8NbEIPXVdD76mWBG+af+iPqh5UD6aRdG9Kirqvdh/DL3rbXY+cLkuPT2UUL6vmhg+VqfDPgLxcT7/xoI+n0XyPuBZ6T0h5ZC9ccIpPVItRL6xncO+C+2QvXJ+sz2vnSc9Jd92vhvDhD2cWbY90rvwvT0Nmb4AAAAAN4w1PhB1Xb6VI0K8m+/RvEwGrL7/xwm9gM3iPLhsE76Etyw+8j2avfaAuLw62xk+NF5MPoH1cr2HA8g7h7/OvPpZNr4mmWw+hJCqvfYotj2Ny7e7AVwiva3b2D1NVoa+oU2xPes8ab3qDKs+aQ2EPsSGCTxihQ++eW4kvcBc0T2z0BC+ZKNzPRjs6j05Zty9AAAAgOMtGT42Buc85XNiPRvFnz4zpKE9CKptvFP5w7zy6Ss9aC5ivMTzMj7KJnK+sNvtvWwXCjya64c816r0PuD3AL5WLZc+NFAoPmeMBT4ihmO+ceRmPUZp9r2PGjM9odsiPvoisD3PucI9zUoKPn8YJL1Xxas+iqY1PXqhlD1r0xm+QLmtvfdIiD20tRa+cqQjPwAAAICLvoU9wAeSPTFdlD6xlSy+H1s+uUtdJrsftaO9cxrDvWJbWb3HqDU+8Ws5PAYZO757RZ29ER42vftucz0xhcS8rGiuvST68DwOhyE83c0XPVg3U709moo9GTG+vrgHn71IrKU9d58tvnMj+b4pEaI9r8jlPdkmGD5Cr8w9AuccPsixXL7E3lu9bqM1PGrwoT0AAACAk0CXvfdSKb59T/e92fqMPep8BL5nzLU+d1wFPvm3Sj4ygzA+bRovPslguj45+GY8bIpGPk3KZb1whKc942pDPa8rAjykkkI+5iyluzLfMT1YAEc9kABhPf4XvDyRb5y++0FdPo4p4j510as8TLQpPTipTb2IX7Y8jn1uvmrG+rydMIa+mYxJPaLBRL7n/na9AAAAgLDL3DxRH5a8b8wWvDA5db64qIE9moSxO9wlLr58nP49O2X2vTwH8L362Cs+0bqKvj/fhz7KP0u92gwkvYWoBz7SOqI9evi8vci/TL00hIS9o+J9veBddb2zOU+9USFAvvJqer4ce8a9SPg1PUzZSr1xeQe+5IUDvnmKo76KOG2+bq8NPrqTeD3Jzeo8BjMcvgAAAADEjYk8USiWvceG4705P/e91nj9vfo96TxzYmI+kXLWvcycw7u6MDC9T1VUvQieYDz+5UW+FIPqvS70UL0qS7I8bdQXvc7Pjj3G9SM9aeofPfr6NTtfnvu88To2vZ3xRb7VIQm/veMNvgs4mL2t8TY+E3kCPmo7kj1h8wi8QVD+PWYtt70AJJg9rd6/PI9pQz0AAACA5QOQvXuDgz5MvNQ93Ewqvm2tbL2n5L88h57YvMzZ7zt1Nxy+CGYzPTFzFD2UUGS++UQYOwDVrDzDFuw8C/O+PFtsxT3tm2C9+tQXPe6n7b1BLgg9BPgKvm4nAr4bI289H3lMPRENK7/xh7w8H9xivWokfj4O5626LXwKPp+stL6Db968g7YgvEq76T3bZUw+AAAAAGfIx76ak8c9Vy0NvXQK+T57G60915uvvfDr7b0J6Wu8TTe8vSSokz0TQLO97VRrPvTG2b3AyoK9cq6Yvesu170zdAy+Ji0IPh3yST39X7y9ZsKcvdHWWb5/ZWs95i87vpq3RT61V7A+fK8RPmtDID4IWXY9u3UEPkZXIr1CaVW+whoOvgYlMr6tBVo9VOUMvgAAAABtSAo+ml1rvR6r7b0A4w2+oFbtu0RUFbun6aI97ctcvtMKBL3l3iC+2JdTPtQ5Gb4l2zS+2zk0Pjni4b45hTI9z6sBv6PDcr6JWQy/n5HpOu6owL6v1Ae+eo/1vtBDtj16kd497V4sPxj7tz1HkfA9y+euPbgn6rzuEfC9X9GuviD9i7wKXgg+dyAHPbsFi7wAAACAefWdPtN7JT4Ydjw9RFFwvnDdlD0g1KM9w0LpOwwHn733Wcu6VWHjPbTMVr351Bo9bB09vWYNxLw42Ec8/SV8vajgxz0Tnw6+XNXCPLQ4fr3j+YU9z6mRvXEMNj0e0La9Hu+SvsIEWL623J4+EmUhvtXTwb4C4PC8+UqzvIrIKD6XjYA+qU/GvUShZbz4NJm+AAAAgP8albw6bz090HtsPSo4Rz6Few4+LpybPjIMCL50c4c6w9jovesHBzuMPBs+bn8tPbcsAT8qXKG+bomQPbfOnD7J2Y0+4nnsPQQtnD4ToMy5qQSRPgVE7zxUbNw+4qd4vjdPuz32PZI9NBq7viIJMz1Ty6e9BSVCvB5cTD6AkB69Egf0PRDBzTxbE9A+6jgqvgAAAACsYFe9Pl03voPvtjwMtJk+aBm7ven2eD5h7Ia8dGCAvptgyTrc/o29IvvwvfEqFb7UbgE+fmnxPWHaUzzMJwm9kKlGPvN1rr2EpyM9uOJcvowMYj2m5dW9JYcbvvjAhz3grn4+nc+LvoUAJj6AjSc9veYRPrqQDb38qLc+mBjavbiXHj5nmeY91StyvqpBhj0AAAAA47WIvbhVc714QCC8pQKtvU8rvb2o1hq+tQKzvS6PTz6OZ0A9c1JpPV2VGb6d0Nq8D3aWve6YsD2yXg49oY+yvWkkTL5ivKo+Ucjpvcv1qTzAzJS9deI1vNSkgb6m3Fu9s6/9Ph9Jir06JqI9Q9YivA==","b":"0BOjvoHLND7lHaO+ZYssv1/y075YtBm/CerUvmKbUL7zPI29WCGwPswGQz4z8dk+3xlVPrDSEb6Phqc+RpAeP/fLvL5Snu8+gJyLviUKrj4QCMq+vZ3XPkL/zT48RYK9+d6RPq7oWb/cohc+PxY6vutmar6dyew8hZ2jPuu//74fcgu/RkXevmdYlb4VdME+ESFZPk2xEz9oT/k+Bg+hvZGvab4PPke+5p9rvrbbar7TZ4S+4f+xPXk/SD4pbMG9Vl7yvvELMbw1EZa+uGBcvmpmLD9hbvM+ETXlvqx/NL+j9K6+pZnkPt75JD6AMe0+CV80volXMD+MAw+/+3QAPw=="},{"n":64,"m":64,"act":"tanh","w":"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","b":"MR67vrcWMD6M5zi/BAiFvo9BkDyUE8E+8K/7PkfSHz70INA8wwb3vq+Z6T6ku1y+DmHTvmCc5j6iQEk+DPQMPcBvIb9C27q8E7BHPrCk7j7e3Nw+sCcNP4beZT58xjC+qF5xvpUocz5h2RM/P4SzPQsAoL7LcYa+3sUNvWNV8L4tAc48CHisPQnfzT59oBs++1wSvgQ8+r7LkQs/r6DGPbblEb04OaY+98zBvrzh/z4EPgI/Mw5/PhhsTT5M2xK9nXb0vjjKkr0QcuS+5Qx7vSpdpj49c78+jD1KPvnuTL7AlgC+kgMaPxLpmDzgHsA+vLrPvX0oAb5CVbu+PogKPw=="},{"n":64,"m":6,"act":"linear","w":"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","b":"iqShv+zkb7//35m/cQkKwMLcpcDi7znA"}]};
+let SAL = null;
+function salLoad(net = SAL_NET) {
+  if (!net) return null;
+  const f32 = s => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Float32Array(u.buffer); };
+  return { cfg: net.cfg, mu: net.mu, sd: net.sd, layers: net.layers.map(l => ({ n: l.n, m: l.m, act: l.act, w: f32(l.w), b: f32(l.b) })) };
+}
+function salForward(net, x) {
+  let v = x.map((xi, i) => (xi - net.mu[i]) / net.sd[i]);
+  for (const L of net.layers) {
+    const o = new Array(L.m);
+    for (let j = 0; j < L.m; j++) {
+      let s = L.b[j];
+      for (let i = 0, r = j * L.n; i < L.n; i++) s += L.w[r + i] * v[i];
+      o[j] = L.act === 'tanh' ? Math.tanh(s) : s;
+    }
+    v = o;
+  }
+  return v;   // [left, none, right] logits, then jump, kick, sprint logits
+}
+const sigm = x => 1 / (1 + Math.exp(-x));
+// Turn the network's output into keys. cfg: temp (randomness of the run choice), bias per key,
+// and whether to pick the likeliest move or sample like a person would.
+function salAct(net, y, rnd = Math.random) {
+  const c = net.cfg, t = c.temp || 1;
+  const e = [y[0], y[1], y[2]].map(v => v / t), mx = Math.max(...e), ex = e.map(v => Math.exp(v - mx)), z = ex[0] + ex[1] + ex[2];
+  let mv;
+  if (c.greedy) mv = ex[0] >= ex[1] && ex[0] >= ex[2] ? -1 : ex[2] >= ex[1] ? 1 : 0;
+  else { const r = rnd() * z; mv = r < ex[0] ? -1 : r < ex[0] + ex[1] ? 0 : 1; }
+  const pick = (v, bias) => c.greedy ? (v + bias > 0 ? 1 : 0) : (rnd() < sigm(v + bias) ? 1 : 0);
+  return { mv, j: pick(y[3], c.jb || 0), k: pick(y[4], c.kb || 0), s: pick(y[5], c.sb || 0) };
+}
+function salThink(p, dt, net = p.salNet || SAL) {
+  if (!net && !(net = SAL = salLoad())) { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; return; }
+  if (G.n > 1 && p.role !== 'chase') { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; return; }
+  // reflexes: Expert's own reading of the ball, for kicks and jumps (and its movement near the ball)
+  let ex = null;
+  if (net.cfg.reflex) { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; ex = p.input; }
+  p.salT = (p.salT || 0) - dt;
+  if (p.salT > 1e-9) { p.input = ex ? salMix(p, { ...p.salPlan, k: 0 }, ex, net.cfg) : { ...p.salPlan, k: 0 }; return; }
+  p.salT += net.cfg.dt || 1 / 60;
+  const b = G.ball;
+  let op = null, od = Infinity;     // the opponent nearest the ball
+  for (const o of G.p) if (o.side !== p.side) { const dd = Math.abs(o.x - b.x); if (dd < od) { od = dd; op = o; } }
+  const prev = p.salPrev || { mv: 0, j: 0, s: 0, k: 0 };
+  const a = salAct(net, salForward(net, salFeatures(p, op, b, prev)));
+  const d = p.side ? -1 : 1;
+  const plan = { l: a.mv * d < 0 ? 1 : 0, r: a.mv * d > 0 ? 1 : 0, j: a.j, k: a.k, s: a.s };
+  p.salPlan = plan; p.salPrev = a;
+  const inp = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
+  p.input = ex ? salMix(p, inp, ex, net.cfg) : inp;
+}
+// Combine the network's keys with Expert's reflexes.
+function salMix(p, me, ex, c) {
+  const out = { ...me, j: me.j | ex.j, k: me.k | ex.k };
+  if (c.reflex === 'near' && Math.abs(G.ball.x - p.x) < (c.nearPx || 140)) { out.l = ex.l; out.r = ex.r; out.s = ex.s | me.s; }
+  // how often the network's own run choice is the one used (its "style share")
+  p.salN = (p.salN || 0) + 1; if (out.l === me.l && out.r === me.r) p.salOwn = (p.salOwn || 0) + 1;
+  return out;
+}
+
 // ================= INPUT =================
 const SET1 = { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'] };
 const SET2 = { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'] };
@@ -624,6 +752,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   keys[e.code] = true;
   sendGuestInput(false);    // online guest: send now instead of waiting up to 16 ms for the next tick
+  if (mode === 'replay') { if (!typing) rvKey(e); return; }
   if (e.code === 'Escape') {
     if (!$('live').hidden) closeLive();
     else if (mode !== 'menu' || $('menu').hidden) toMenu();
@@ -660,6 +789,7 @@ function gatherInputs(dt) {
     const c = p.ctrl;
     if (c.type === 'key') p.input = c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
     else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
+    else if (p.diff === SALVADOR) salThink(p, dt);
     else aiThink(p, dt);
   }
 }
@@ -1230,13 +1360,16 @@ function applySnap(d) {
 // ================= AUDIO =================
 let AC = null;
 const ac = () => AC || (AC = new (window.AudioContext || window.webkitAudioContext)());
+// Every sound goes through one gain node, so a video export can record the game's sound too.
+let MASTER = null;
+const out = () => { const a = ac(); if (!MASTER) { MASTER = a.createGain(); MASTER.connect(a.destination); } return MASTER; };
 function tone(f, dur, type = 'sine', vol = 0.15, f2 = 0, delay = 0) {
   try {
     const a = ac(), t = a.currentTime + delay, o = a.createOscillator(), gn = a.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(gn).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(gn).connect(out()); o.start(t); o.stop(t + dur + 0.02);
   } catch (e) {}
 }
 function noise(dur, vol, freq, q = 1, attack = 0.005) {
@@ -1247,7 +1380,7 @@ function noise(dur, vol, freq, q = 1, attack = 0.005) {
     src.buffer = buf; flt.type = 'bandpass'; flt.frequency.value = freq; flt.Q.value = q;
     gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + attack);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(flt).connect(gn).connect(a.destination); src.start(t);
+    src.connect(flt).connect(gn).connect(out()); src.start(t);
   } catch (e) {}
 }
 let lastBounce = 0;
@@ -1270,6 +1403,7 @@ const SFX = {
 function playEvent([type, x, y]) {
   if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(SFX, type)) return;
   x = +x || 0; y = +y || 0;
+  rpEvent([type, x, y]);
   SFX[type]();
   if (type === 'kick' || type === 'head') burst(x, y, 6, ['#fff', '#ddd'], 160);
   if (type === 'fire') burst(x, y, 22, ['#ffd23f', '#ff7b00', '#ff3b00'], 320);
@@ -1651,7 +1785,8 @@ function drawOffscreenBall() {
   const b = G.ball, vw = W / cam.z;
   if (b.x >= cam.x && b.x <= cam.x + vw) return;
   const left = b.x < cam.x, x = left ? 20 : W - 20;
-  const y = clamp(b.y * cam.z + H * (1 - cam.z), 90, H - 60);
+  const top = cam.top != null ? cam.top : H - H / cam.z;
+  const y = clamp((b.y - top) * cam.z, 90, H - 60);
   ctx.fillStyle = 'rgba(10,14,28,.65)'; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath();
   if (left) { ctx.moveTo(x - 9, y); ctx.lineTo(x + 3, y - 8); ctx.lineTo(x + 3, y + 8); }
@@ -1685,16 +1820,24 @@ function drawBanner() {
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
+// Render scale: 1 normally (960x540); a video export draws at 2 (1920x1080).
+let RS = 1;
+function setRenderScale(s) { RS = s; cv.width = W * s; cv.height = H * s; }
 function render() {
   const wd = G ? world : getWorld(W), fw = wd.fw;
   const z = G ? cam.z : 1, cx = G ? cam.x : 0;
+  // world y at the top of the screen: normally the field's bottom stays pinned to the screen's
+  // bottom; replay cameras (follow, freecam) can move it
+  const top = G && cam.top != null ? cam.top : H - H / z;
   const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
   // world space: screen = (world - camera) * zoom, with the bottom of the field pinned to the bottom of the screen
-  ctx.setTransform(z, 0, 0, z, -cx * z + sx, H * (1 - z) + sy);
-  const vw = W / z, vh = H / z, vy = H - vh;
+  ctx.setTransform(z * RS, 0, 0, z * RS, (-cx * z + sx) * RS, (-top * z + sy) * RS);
+  const vw = W / z, vh = H / z, vy = top;
+  if (cx < 0 || vy < -SKY || cx + vw > fw) { ctx.fillStyle = '#0d1120'; ctx.fillRect(cx, vy, vw, vh); }
   ctx.drawImage(wd.bg, cx, vy + SKY, vw, vh, cx, vy, vw, vh);
   drawCrowd(wd.crowd, cx, vw);
   drawGoalBack(0, fw); drawGoalBack(1, fw);
+  if (G) { if (mode === 'replay') rvDrawWorld(); else drawBallPath(); }
   if (G) {
     // Name tags of players standing close together (teammates can overlap) are stacked, not overprinted.
     const byX = [...G.p].sort((a, c) => a.x - c.x);
@@ -1719,13 +1862,678 @@ function render() {
     ctx.globalAlpha = 1;
   }
   // screen space
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(RS, 0, 0, RS, 0, 0);
   if (G) {
     drawOffscreenBall();
     drawHUD();
     drawMinimap();
     drawToasts();
     drawBanner();
+    if (mode === 'replay') rvDrawScreen();
+  }
+}
+
+// ================= RECORDER =================
+// Records your 1v1 matches vs the CPU so a CPU can be trained on how you play. Every physics
+// step stores the keys you held; every other step (60 a second) stores the match state: ball,
+// you, the CPU, the phase and the clock. Matches are kept in this browser (IndexedDB) until you
+// download them from the vs-CPU setup screen. Nothing is sent anywhere.
+const REC_V = 1, REC_MIN = 20;          // format version; shortest match worth keeping (seconds of play)
+// State fields stored per frame, all rounded to whole numbers (Int16).
+const REC_FIELDS = ['ballX', 'ballY', 'ballVX', 'ballVY', 'ballFire',
+  'youX', 'youY', 'youVX', 'youVY', 'youFlags', 'youMeter', 'youStam', 'youKickMs',
+  'cpuX', 'cpuY', 'cpuVX', 'cpuVY', 'cpuFlags', 'cpuMeter', 'cpuStam', 'cpuKickMs',
+  'phase', 'clockDs'];
+const REC_PHASES = ['ready', 'play', 'goal', 'over'];
+let rec = null;                          // the match being recorded
+let recOn = true;
+try { recOn = localStorage.getItem('bhk-rec-on') !== '0'; } catch (e) {}
+const recInfo = { n: 0, secs: 0 };      // what's saved so far
+
+function recDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no IndexedDB'));
+    const q = indexedDB.open('bhk-recordings', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('matches', { autoIncrement: true });
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function recAll() {
+  const db = await recDb();
+  return new Promise((res, rej) => {
+    const q = db.transaction('matches').objectStore('matches').getAll();
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+async function recTx(fn) {
+  const db = await recDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('matches', 'readwrite');
+    fn(tx.objectStore('matches'));
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function recRefresh() {
+  try { const all = await recAll(); recInfo.n = all.length; recInfo.secs = all.reduce((a, m) => a + m.playSecs, 0); }
+  catch (e) { recInfo.n = -1; }
+  if (!$('setup').hidden) renderSetup();
+}
+
+function recStart() {
+  rec = null;
+  if (!recOn || mode !== 'cpu' || !G || G.n !== 1) return;
+  const me = G.p.find(p => p.ctrl.type === 'key');
+  if (!me) return;
+  rec = { me: me.i, cpu: 1 - me.i, steps: 0, playSteps: 0, keys: [], state: [], goals: [], started: new Date().toISOString() };
+}
+const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0);
+const recPl = p => [p.x, p.y, p.vx, p.vy, recFlags(p), p.meter, p.stam, p.kickT * 1000];
+// After every physics step.
+function recStep() {
+  if (!rec || !G) return;
+  const g = G, me = g.p[rec.me], cpu = g.p[rec.cpu], k = me.input;
+  rec.keys.push(k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4);
+  if (rec.steps % 2 === 0) {
+    const b = g.ball;
+    for (const v of [b.x, b.y, b.vx, b.vy, b.fire > 0 ? 1 : 0, ...recPl(me), ...recPl(cpu), REC_PHASES.indexOf(g.phase), g.time * 10])
+      rec.state.push(Math.round(v));
+  }
+  if (g.phase === 'play') rec.playSteps++;
+  rec.steps++;
+}
+function recGoal(side) { if (rec) rec.goals.push([rec.steps, side === G.p[rec.me].side ? 'you' : 'cpu']); }
+// Save the match (also a match you leave early, if it had enough play in it).
+function recFinish() {
+  const r = rec; rec = null;
+  if (!r || r.playSteps * STEP < REC_MIN) return;
+  const g = G, me = g.p[r.me];
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); };
+  const m = { v: REC_V, game: VERSION, started: r.started, name: me.name, side: me.side, cpuLevel: DIFF_NAMES[g.settings.diff],
+    settings: { ...g.settings }, fieldW: FW, step: STEP, stateEvery: 2, fields: REC_FIELDS, phases: REC_PHASES,
+    keys: b64(new Uint8Array(r.keys)), state: b64(new Uint8Array(new Int16Array(r.state).buffer)),
+    steps: r.steps, playSecs: Math.round(r.playSteps * STEP), goals: r.goals, score: { you: g.score[me.side], cpu: g.score[1 - me.side] },
+    finished: g.phase === 'over' };
+  recInfo.n++; recInfo.secs += m.playSecs; g.recSaved = true;
+  recTx(st => st.add(m)).catch(() => {}).then(recRefresh);
+}
+async function recDownload() {
+  const all = await recAll();
+  const file = { format: 'bighead-kickoff-recordings', v: REC_V,
+    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16 },
+    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16 }, matches: all };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  a.download = `bighead-plays-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function renderRec(on) {
+  const el = $('recBox');
+  el.hidden = !on;
+  if (!on) return;
+  const saved = recInfo.n < 0 ? 'This browser can\'t store recordings.'
+    : recInfo.n ? `<b>${recInfo.n} match${recInfo.n === 1 ? '' : 'es'}</b> saved (${Math.round(recInfo.secs / 60)} min of play).` : 'No matches saved yet.';
+  el.innerHTML = `<b>🎥 Record my plays</b> <span class="seg" style="display:inline-flex;width:120px;vertical-align:middle;margin-left:6px">` +
+    `<button id="bRecOn" class="${recOn ? 'on' : ''}">On</button><button id="bRecOff" class="${recOn ? '' : 'on'}">Off</button></span><br>` +
+    `Your 1v1 matches vs the CPU are recorded in this browser for training a CPU on how you play${settings.teamSize > 1 ? ' (not team games)' : ''}. ${saved}` +
+    (recInfo.n > 0 ? '<div class="row"><button class="green" id="bRecDl">Download recordings</button><button class="ghost" id="bRecDel">Delete all</button></div>' : '');
+  $('bRecOn').onclick = () => { recOn = true; try { localStorage.setItem('bhk-rec-on', '1'); } catch (e) {} renderSetup(); };
+  $('bRecOff').onclick = () => { recOn = false; try { localStorage.setItem('bhk-rec-on', '0'); } catch (e) {} renderSetup(); };
+  if (recInfo.n > 0) {
+    $('bRecDl').onclick = () => recDownload().catch(e => alert('Download failed: ' + e.message));
+    const del = $('bRecDel');
+    del.onclick = () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sure? Click again'; return; }
+      recTx(st => st.clear()).catch(() => {}).then(recRefresh);
+    };
+  }
+}
+
+// ================= REPLAYS =================
+// Every match this computer plays or hosts is recorded for replays: 30 times a second the ball,
+// every player (position, speed, kick, stun, sprint, power, stamina, emote and the keys they held)
+// and the scoreboard, plus the match's sounds and effects. Online guests record what they see; the
+// host doesn't send other players' keys, so a guest's replay works them out from how each player
+// moved. The newest RP_KEEP replays are kept in this browser (IndexedDB).
+const RP_V = 1, RP_HZ = 30, RP_KEEP = 20, RP_MIN = 10;
+const RP_GF = 7;    // per frame: score blue, score red, clock x10, phase, golden goal, banner, banner time x100
+const RP_BF = 6;    // ball: x, y, vx, vy, fire x100, spin x1000
+const RP_PF = 11;   // per player: x, y, vx, vy, kick ms, flags, power, stamina, emote+1, emote time x10, keys
+const RP_PHASES = ['ready', 'play', 'goal', 'over'];
+const RP_BANNERS = ['', 'READY', 'GO!', 'GOAL!', 'GOLDEN GOAL', 'FULL TIME'];
+const RP_KEYS = [['l', 1, '◀'], ['r', 2, '▶'], ['j', 4, '▲'], ['k', 8, 'K'], ['s', 16, '⇧']];
+let rp = null;                        // the match being recorded
+let lastReplay = null;                // the last saved replay (for "Watch replay" on the full-time screen)
+
+function rpDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('This browser can\'t store replays.'));
+    const q = indexedDB.open('bhk-replays', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('replays', { keyPath: 'id', autoIncrement: true });
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function rpStore(fn, write) {
+  const db = await rpDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('replays', write ? 'readwrite' : 'readonly'), st = tx.objectStore('replays');
+    let out; const q = fn(st);
+    if (q) q.onsuccess = () => { out = q.result; };
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error);
+  });
+}
+const rpList = () => rpStore(st => st.getAll());
+const rpGet = id => rpStore(st => st.get(id));
+const rpDelete = id => rpStore(st => st.delete(id), true);
+async function rpPut(m) {
+  const id = await rpStore(st => st.add(m), true);
+  m.id = id;
+  // keep the newest RP_KEEP
+  const keys = await rpStore(st => st.getAllKeys());
+  for (const k of keys.slice(0, Math.max(0, keys.length - RP_KEEP))) await rpDelete(k);
+  return m;
+}
+
+function rpStart() {
+  rp = null;
+  if (!G) return;
+  const guest = net.role === 'guest';
+  const local = G.p.filter(p => guest ? p.i === net.mySlot : p.ctrl.type === 'key').map(p => p.i);
+  rp = { guest, local, data: [], ev: [], frames: 0, acc: G.p.map(() => 0), since: 0, playFrames: 0,
+    started: new Date().toISOString(), mode, matchId: G.matchId };
+}
+// Keys a player held. On a computer that runs the match they're known; a guest works them out.
+function rpKeysOf(p) {
+  if (!rp.guest) { const k = p.input || ZERO_IN; return k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4; }
+  const dir = p.side ? -1 : 1;
+  let k = 0;
+  if (p.vx < -20) k |= 1; else if (p.vx > 20) k |= 2;
+  if (p.vy < -JUMP * 0.5 && (p.rpVy === undefined || p.vy < p.rpVy - 150)) k |= 4;   // a jump just started
+  if (p.kickT > KICK_T - 0.06) k |= 8;
+  if (p.sprinting) k |= 16;
+  p.rpVy = p.vy;
+  return k;
+}
+// After each physics step on a computer that runs the match (guests: from the draw loop).
+function rpStep(dt) {
+  if (!rp || !G) return;
+  for (const p of G.p) rp.acc[p.i] |= rpKeysOf(p);
+  rp.since += dt;
+  if (rp.since < 1 / RP_HZ - 1e-6) return;
+  rp.since -= 1 / RP_HZ;
+  if (rp.since > 1 / RP_HZ) rp.since = 0;     // a long stall: don't try to catch up
+  const g = G, b = g.ball, d = rp.data;
+  const bi = Math.max(0, RP_BANNERS.indexOf(g.banner));
+  d.push(g.score[0], g.score[1], g.time * 10, RP_PHASES.indexOf(g.phase), g.golden ? 1 : 0, bi, Math.max(0, g.bannerT) * 100,
+    b.x, b.y, b.vx, b.vy, Math.max(0, b.fire) * 100, (b.spin % (Math.PI * 2)) * 1000);
+  for (const p of g.p) {
+    d.push(p.x, p.y, p.vx, p.vy, p.kickT * 1000, (p.onGround ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.sprinting ? 4 : 0),
+      p.meter, p.stam, (p.emoteT > 0 ? p.emote + 1 : 0), Math.max(0, p.emoteT) * 10, rp.acc[p.i]);
+    rp.acc[p.i] = 0;
+  }
+  rp.frames++;
+  if (g.phase === 'play') rp.playFrames++;
+  if (g.phase === 'over' && !rp.overAt) rp.overAt = rp.frames;
+  if (rp.overAt && rp.frames - rp.overAt > RP_HZ * 2) rpFinish();   // two seconds of the full-time scene
+}
+function rpEvent(e) { if (rp && rp.frames) rp.ev.push([rp.frames - 1, e[0], Math.round(e[1] || 0), Math.round(e[2] || 0)]); }
+const b64enc = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); };
+const b64dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function rpFinish() {
+  const r = rp; rp = null;
+  if (!r || !G || r.playFrames < RP_HZ * RP_MIN) return;
+  const g = G, n = g.n;
+  const title = mode === 'cpu' ? `${n}v${n} vs CPU (${DIFF_NAMES[g.settings.diff]})` : mode === 'local' ? `${n}v${n} local` : `${n}v${n} online${r.guest ? '' : ' (host)'}`;
+  const m = { v: RP_V, game: VERSION, date: r.started, title, mode: r.mode, n, fieldW: FW, settings: { ...g.settings }, hz: RP_HZ,
+    players: g.p.map(p => ({ name: p.name, side: p.side, slot: p.slot, local: r.local.includes(p.i), bot: p.ctrl.type === 'ai' })),
+    frames: r.frames, data: b64enc(new Uint8Array(new Int16Array(r.data.map(v => clamp(Math.round(v), -32768, 32767))).buffer)),
+    ev: r.ev, score: [...g.score], keysKnown: !r.guest };
+  lastReplay = m;
+  rpPut(m).catch(() => {});
+}
+
+// ---------- viewer ----------
+const RV_SPEEDS = [0.25, 0.5, 1, 2, 4];
+const rv = { m: null, d: null, stride: 0, t: 0, dur: 0, playing: true, speed: 1, view: 'auto', zoom: 1,
+  free: { x: 0, top: 0, z: 1 }, show: { path: true, trails: true, keys: true }, lastF: -1, exporting: null, drag: null };
+function rvOpen(m) {
+  try {
+    rv.d = new Int16Array(b64dec(m.data).buffer);
+  } catch (e) { alert('This replay file is damaged.'); return; }
+  rv.m = m; rv.stride = RP_GF + RP_BF + RP_PF * m.players.length;
+  if (rv.d.length < rv.stride * 2) { alert('This replay is empty.'); return; }
+  rv.frames = Math.floor(rv.d.length / rv.stride); rv.dur = (rv.frames - 1) / m.hz;
+  closeNet(); hideAll();
+  mode = 'replay';
+  FW = m.fieldW; world = getWorld(FW);
+  const n = m.n;
+  G = { settings: { ...DEFAULTS, ...m.settings }, n, matchId: 0, events: [], winner: -1, chaser: [-1, -1],
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    p: m.players.map((q, i) => {
+      const team = q.side, k = q.slot;
+      return { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true, kickT: 0, meter: 0, stam: 100, stun: 0,
+        sprinting: false, emote: -1, emoteT: 0, keys: 0, name: q.name, ctrl: { type: q.local ? 'key' : 'ai' },
+        look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length] };
+    }),
+    score: [0, 0], time: 0, phase: 'ready', golden: false, banner: '', bannerT: 0 };
+  rv.t = 0; rv.playing = true; rv.lastF = -1; rv.view = 'auto'; rv.zoom = 1; cam.top = null; cam.snap = true;
+  particles = []; trail = []; toasts = []; shake = 0; cheer = 0;
+  rvApply();
+  $('replayBar').hidden = false;
+  rvBuildBar();
+  fit();
+}
+function rvClose(toList) {
+  rvStopExport(true);
+  $('replayBar').hidden = true;
+  cam.top = null; rv.m = null; rv.d = null;
+  if (toList) { mode = 'menu'; G = null; particles = []; trail = []; fit(); openReplays(); } else toMenu();
+}
+// Value of field `o` in frame `f`.
+const rvAt = (f, o) => rv.d[f * rv.stride + o];
+// Set G from the replay at time rv.t, blending between the two nearest frames.
+function rvApply() {
+  const fx = clamp(rv.t * rv.m.hz, 0, rv.frames - 1), f0 = Math.floor(fx), f1 = Math.min(f0 + 1, rv.frames - 1), a = fx - f0;
+  const lerp = (o, jump) => { const v0 = rvAt(f0, o), v1 = rvAt(f1, o); return Math.abs(v1 - v0) > jump ? v0 : v0 + (v1 - v0) * a; };
+  const g = G;
+  g.score = [rvAt(f0, 0), rvAt(f0, 1)]; g.time = lerp(2, 50) / 10; g.phase = RP_PHASES[rvAt(f0, 3)] || 'play';
+  g.golden = !!rvAt(f0, 4); g.banner = RP_BANNERS[rvAt(f0, 5)] || ''; g.bannerT = lerp(6, 100) / 100;
+  const b = g.ball, bo = RP_GF;
+  b.x = lerp(bo, 300); b.y = lerp(bo + 1, 300); b.vx = rvAt(f0, bo + 2); b.vy = rvAt(f0, bo + 3);
+  b.fire = rvAt(f0, bo + 4) / 100; b.spin = rvAt(f0, bo + 5) / 1000;
+  g.p.forEach((p, i) => {
+    const o = RP_GF + RP_BF + i * RP_PF, fl = rvAt(f0, o + 5);
+    p.x = lerp(o, 200); p.y = lerp(o + 1, 200); p.vx = rvAt(f0, o + 2); p.vy = rvAt(f0, o + 3);
+    p.kickT = lerp(o + 4, 300) / 1000; p.onGround = !!(fl & 1); p.stun = fl & 2 ? 1 : 0; p.sprinting = !!(fl & 4);
+    p.meter = rvAt(f0, o + 6); p.stam = rvAt(f0, o + 7); p.emote = rvAt(f0, o + 8) - 1; p.emoteT = lerp(o + 9, 20) / 10;
+    p.keys = rvAt(f0, o + 10);
+  });
+  return f0;
+}
+// Called every animation frame while a replay is open.
+function rvTick(dt) {
+  if (!rv.m) return;
+  if (rv.playing) {
+    rv.t += dt * rv.speed;
+    if (rv.t >= rv.dur) { rv.t = rv.dur; rv.playing = false; if (rv.exporting) rvStopExport(); }
+  }
+  const f = rvApply();
+  // sounds and effects for the frames just played (not when skipping around, not at high speed)
+  if (rv.playing && f > rv.lastF && f - rv.lastF < 8) {
+    for (const e of rv.m.ev) if (e[0] > rv.lastF && e[0] <= f) {
+      if (rv.speed <= 2) playEvent([e[1], e[2], e[3]]);
+      else if (e[1] === 'goal') { cheer = 3; }
+    }
+  }
+  rv.lastF = f;
+  rvCamera(dt);
+  rvSyncBar();
+}
+function rvCamera(dt) {
+  const v = rv.view;
+  if (v === 'auto') { cam.top = null; updateCamera(dt); return; }
+  if (v === 'free') { Object.assign(cam, { x: rv.free.x, top: rv.free.top, z: rv.free.z }); return; }
+  // follow the ball or a player, at the chosen zoom
+  const tgt = v === 'ball' ? G.ball : G.p[+v] || G.ball;
+  const z = rv.zoom, vw = W / z, vh = H / z;
+  const ty = v === 'ball' ? tgt.y : tgt.y - HEAD_OFF / 2;
+  const xT = vw >= FW ? (FW - vw) / 2 : clamp(tgt.x - vw / 2, 0, FW - vw);
+  const topT = vh >= H ? H - vh : clamp(ty - vh / 2, -SKY, H - vh);
+  const k = cam.snap ? 1 : Math.min(1, dt * 6);
+  cam.z += (z - cam.z) * k; cam.x += (xT - cam.x) * k;
+  const top0 = cam.top == null ? H - H / cam.z : cam.top;
+  cam.top = top0 + (topT - top0) * k; cam.snap = false;
+}
+function rvSeek(t) {
+  rv.t = clamp(t, 0, rv.dur); rv.lastF = Math.floor(rv.t * rv.m.hz);
+  particles = []; trail = []; shake = 0;
+  if (rv.t >= rv.dur) rv.playing = false;
+}
+// Screen pixel (canvas units) -> world point.
+function rvToWorld(sx, sy) {
+  const z = cam.z, top = cam.top == null ? H - H / z : cam.top;
+  return { x: cam.x + sx / z, y: top + sy / z };
+}
+function rvFreeFromCam() {
+  rv.free = { x: cam.x, top: cam.top == null ? H - H / cam.z : cam.top, z: cam.z };
+}
+function rvFreeClamp() {
+  const f = rv.free, vw = W / f.z, vh = H / f.z;
+  f.x = vw >= FW ? (FW - vw) / 2 : clamp(f.x, 0, FW - vw);
+  f.top = vh >= H + SKY ? H - vh : clamp(f.top, -SKY, H - vh);
+}
+function rvSetView(v) {
+  if (v === 'free') rvFreeFromCam();
+  rv.view = v; rvBuildBar();
+}
+function rvZoom(factor, sx = W / 2, sy = H / 2) {
+  if (rv.view === 'auto') rvSetView('free');
+  if (rv.view === 'free') {
+    const before = rvToWorld(sx, sy), f = rv.free;
+    f.z = clamp(f.z * factor, Math.max(0.3, W / FW * 0.8), 3);
+    f.x = before.x - sx / f.z; f.top = before.y - sy / f.z;
+    rvFreeClamp();
+  } else rv.zoom = clamp(rv.zoom * factor, Math.max(0.3, W / FW * 0.8), 3);
+}
+// Freecam keys are read every frame: WASD / arrows pan, Q / E zoom.
+function rvKeysHeld(dt) {
+  if (!rv.m) return;
+  const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const dz = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  if (!dx && !dy && !dz) return;
+  if (rv.view !== 'free') rvSetView('free');
+  const f = rv.free, sp = 700 / f.z * dt;
+  f.x += dx * sp; f.top += dy * sp;
+  if (dz) rvZoom(Math.pow(1.8, dz * dt));
+  rvFreeClamp();
+}
+function rvKey(e) {
+  const c = e.code;
+  if (c === 'Escape') { if (rv.exporting) rvStopExport(true); else rvClose(true); }
+  else if (c === 'Space') rvTogglePlay();
+  else if (c === 'KeyJ') rvSeek(rv.t - 5);
+  else if (c === 'KeyL') rvSeek(rv.t + 5);
+  else if (c === 'Comma') { rv.playing = false; rvSeek(rv.t - 1 / rv.m.hz); }
+  else if (c === 'Period') { rv.playing = false; rvSeek(rv.t + 1 / rv.m.hz); }
+  else if (c === 'BracketLeft' || c === 'BracketRight') {
+    const i = RV_SPEEDS.indexOf(rv.speed) + (c === 'BracketLeft' ? -1 : 1);
+    if (i >= 0 && i < RV_SPEEDS.length) { rv.speed = RV_SPEEDS[i]; rvBuildBar(); }
+  }
+  else if (c === 'KeyC') { const vs = rvViews().map(x => x[0]); rvSetView(vs[(vs.indexOf(rv.view) + 1) % vs.length]); }
+  else if (c === 'Digit0' || c === 'KeyR') { rv.zoom = 1; if (rv.view === 'free') rvSetView('auto'); }
+}
+function rvTogglePlay() {
+  if (rv.exporting) return;
+  if (!rv.playing && rv.t >= rv.dur) rvSeek(0);
+  rv.playing = !rv.playing; rvSyncBar(true);
+}
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function rvViews() {
+  const out = [['auto', 'Auto camera'], ['ball', 'Follow the ball']];
+  rv.m.players.forEach((q, i) => out.push([String(i), `Spectate ${q.name}${q.local ? ' (you)' : ''}`]));
+  out.push(['free', 'Freecam']);
+  return out;
+}
+function rvBuildBar() {
+  const el = $('replayBar'), m = rv.m;
+  if (!m) return;
+  const seg = (items, cur, attr) => items.map(([v, t]) => `<button data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('');
+  el.innerHTML =
+    `<div class="rvRow"><button id="rvPlay" class="rvBtn" title="Play / pause (Space)"></button>` +
+    `<button class="rvBtn" id="rvBack" title="Back 5 s (J)">-5s</button><button class="rvBtn" id="rvFwd" title="Forward 5 s (L)">+5s</button>` +
+    `<input type="range" id="rvSeek" min="0" max="${m.frames - 1}" step="1"><span id="rvTime" class="rvTime"></span></div>` +
+    `<div class="rvRow"><span class="rvLab">Speed</span><span class="seg rvSeg">${seg(RV_SPEEDS.map(s => [s, s === 0.25 ? '¼×' : s === 0.5 ? '½×' : s + '×']), rv.speed, 'speed')}</span>` +
+    `<select id="rvView" title="Camera (C)">${rvViews().map(([v, t]) => `<option value="${v}"${v === rv.view ? ' selected' : ''}></option>`).join('')}</select>` +
+    `<span class="seg rvSeg" id="rvToggles"></span>` +
+    `<button class="rvBtn green" id="rvExport">🎬 Export video</button><button class="rvBtn" id="rvExit" title="Esc">✕</button></div>` +
+    `<div class="rvHint" id="rvHint"></div>`;
+  // option labels are player names: set as text, not HTML
+  [...el.querySelectorAll('#rvView option')].forEach((o, i) => { o.textContent = rvViews()[i][1]; });
+  // overlay toggles (rebuilt so "on" shows correctly)
+  const tg = $('rvToggles');
+  for (const [k, t] of [['path', 'Ball path'], ['trails', 'Trails'], ['keys', 'Keys']]) {
+    const b = document.createElement('button'); b.textContent = t; b.className = rv.show[k] ? 'on' : '';
+    b.onclick = () => { rv.show[k] = !rv.show[k]; rvBuildBar(); }; tg.appendChild(b);
+  }
+  el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { rv.speed = +b.dataset.speed; rvBuildBar(); });
+  $('rvPlay').onclick = rvTogglePlay;
+  $('rvBack').onclick = () => rvSeek(rv.t - 5);
+  $('rvFwd').onclick = () => rvSeek(rv.t + 5);
+  $('rvSeek').oninput = e => { if (!rv.exporting) rvSeek(+e.target.value / m.hz); };
+  $('rvView').onchange = e => { rvSetView(e.target.value); e.target.blur(); };
+  $('rvExport').onclick = () => rv.exporting ? rvStopExport() : rvStartExport();
+  $('rvExit').onclick = () => rvClose(true);
+  el.querySelectorAll('button,select').forEach(b => b.addEventListener('mouseup', () => b.blur()));   // keep Space for play/pause
+  rvSyncBar(true);
+}
+function rvSyncBar(force) {
+  const m = rv.m;
+  if (!m || $('replayBar').hidden) return;
+  const f = Math.round(rv.t * m.hz);
+  if (force || rv.lastBar !== f) {
+    rv.lastBar = f;
+    $('rvSeek').value = f;
+    $('rvTime').textContent = `${fmtClock(rv.t)} / ${fmtClock(rv.dur)}`;
+    $('rvPlay').textContent = rv.playing ? '⏸' : '▶';
+    const ex = rv.exporting;
+    $('rvExport').textContent = ex ? `■ Stop (${Math.round(100 * (rv.t - ex.t0) / Math.max(0.01, rv.dur - ex.t0))}%)` : '🎬 Export video';
+    $('rvHint').textContent = ex ? 'Recording video in real time: keep this tab open and in front until it finishes.'
+      : (m.keysKnown ? '' : 'Keys are worked out from movement (online guest replay). ') +
+        'Space play/pause · J / L ±5 s · , . frame step · [ ] speed · C camera · click a player to spectate · drag / wheel / WASD / Q E: freecam';
+  }
+}
+
+// ---------- replay overlays: ball path, player trails, keys ----------
+function rvDrawWorld() {
+  if (!rv.m) return;
+  const hz = rv.m.hz, f = Math.floor(rv.t * hz), bo = RP_GF;
+  if (rv.show.trails) {
+    // each player's path over the last 2 s
+    const back = Math.round(hz * 2);
+    G.p.forEach((p, i) => {
+      const o = RP_GF + RP_BF + i * RP_PF;
+      ctx.strokeStyle = TEAM[p.side].main; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let k = Math.max(0, f - back) + 1; k <= f; k++) {
+        const x0 = rvAt(k - 1, o), y0 = rvAt(k - 1, o + 1) - 40, x1 = rvAt(k, o), y1 = rvAt(k, o + 1) - 40;
+        if (Math.abs(x1 - x0) > 200) continue;
+        ctx.globalAlpha = 0.6 * (1 - (f - k) / back);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+  if (rv.show.path) {
+    // the ball: where it has been (1 s) and where it really goes next (1.5 s)
+    const from = Math.max(0, f - hz), to = Math.min(rv.frames - 1, f + Math.round(hz * 1.5));
+    for (let k = from; k <= to; k++) {
+      const x = rvAt(k, bo), y = rvAt(k, bo + 1);
+      if (k > from && Math.abs(x - rvAt(k - 1, bo)) > 300) continue;
+      const past = k <= f, age = past ? (f - k) / hz : (k - f) / (hz * 1.5);
+      ctx.globalAlpha = past ? 0.45 * (1 - age) : 0.85 * (1 - age);
+      ctx.fillStyle = past ? '#ffffff' : '#ffd23f';
+      ctx.beginPath(); ctx.arc(x, y, past ? 3 : 4, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawKeyCaps(x, y, bits, s = 1) {
+  RP_KEYS.forEach(([, bit, label], i) => {
+    const on = bits & bit, kx = x + i * 21 * s;
+    ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,.16)'; rrect(kx, y, 18 * s, 18 * s, 4 * s); ctx.fill();
+    ctx.fillStyle = on ? '#2a1a00' : 'rgba(255,255,255,.55)';
+    ctx.font = `800 ${11 * s}px Segoe UI`; ctx.textAlign = 'center'; ctx.fillText(label, kx + 9 * s, y + 13 * s);
+  });
+}
+function rvDrawScreen() {
+  if (!rv.m) return;
+  // replay badge
+  ctx.font = '800 13px Segoe UI'; ctx.textAlign = 'left';
+  const label = `▶ REPLAY${rv.speed !== 1 ? ' ' + rv.speed + '×' : ''}${rv.view === 'free' ? ' · FREECAM' : /^\d+$/.test(rv.view) ? ' · ' + G.p[+rv.view].name.toUpperCase() : ''}`;
+  const w = ctx.measureText(label).width + 20;
+  ctx.fillStyle = 'rgba(200,30,40,.85)'; rrect(12, 12, w, 24, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, 22, 29);
+  if (!rv.show.keys) return;
+  // keys held by each player
+  const rows = G.p.length, top = 46;
+  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(8, top - 8, 214, rows * 22 + 10, 10); ctx.fill();
+  G.p.forEach((p, i) => {
+    const y = top + i * 22;
+    ctx.fillStyle = TEAM[p.side].main; ctx.beginPath(); ctx.arc(20, y + 9, 5, 0, 7); ctx.fill();
+    ctx.font = '700 11px Segoe UI'; ctx.textAlign = 'left'; ctx.fillStyle = p.ctrl.type === 'key' ? '#ffd23f' : '#fff';
+    ctx.fillText(p.name.length > 9 ? p.name.slice(0, 8) + '…' : p.name, 30, y + 13);
+    drawKeyCaps(112, y, p.keys, 0.95);
+  });
+}
+
+// ---------- video export (canvas + game sounds, real time) ----------
+function rvPickMime() {
+  if (!window.MediaRecorder) return null;
+  for (const t of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (MediaRecorder.isTypeSupported(t)) return t;
+  return null;
+}
+function rvStartExport() {
+  const mime = rvPickMime();
+  if (!mime || !cv.captureStream) { alert('This browser can\'t record video. Try Chrome or Edge.'); return; }
+  if (rv.t >= rv.dur - 0.5) rvSeek(0);
+  setRenderScale(2);                       // record at 1920x1080
+  const stream = cv.captureStream(60);
+  let audioDest = null;
+  try { const a = ac(); audioDest = a.createMediaStreamDestination(); out().connect(audioDest); stream.addTrack(audioDest.stream.getAudioTracks()[0]); } catch (e) { audioDest = null; }
+  const chunks = [], mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8e6 });
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const ex = { mr, chunks, mime, audioDest, t0: rv.t, cancel: false };
+  mr.onstop = () => {
+    try { if (audioDest) out().disconnect(audioDest); } catch (e) {}
+    if (ex.cancel || !chunks.length) return;
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type: mime.split(';')[0] }));
+    a.download = `bighead-replay-${(rv.m ? rv.m.date : new Date().toISOString()).slice(0, 19).replace(/[T:]/g, '-')}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  rv.exporting = ex; rv.playing = true; rv.lastF = Math.floor(rv.t * rv.m.hz);
+  mr.start(500);
+  rvSyncBar(true);
+}
+function rvStopExport(cancel) {
+  const ex = rv.exporting;
+  if (!ex) return;
+  rv.exporting = null; ex.cancel = !!cancel;
+  try { ex.mr.stop(); } catch (e) {}
+  setRenderScale(1);
+  if (rv.m) rvSyncBar(true);
+}
+
+// ---------- replay list ----------
+async function openReplays() {
+  show('replays');
+  const el = $('rpList');
+  el.textContent = 'Loading…';
+  let all;
+  try { all = await rpList(); } catch (e) { el.textContent = e.message || 'Replays aren\'t available in this browser.'; return; }
+  el.innerHTML = '';
+  if (!all.length) { el.textContent = 'No replays yet. Every match you play is saved here (the newest ' + RP_KEEP + ').'; return; }
+  for (const m of all.reverse()) {
+    const row = document.createElement('div'); row.className = 'rpItem';
+    const info = document.createElement('div'); info.className = 'rpInfo';
+    const names = [0, 1].map(s => m.n === 1 ? m.players.find(q => q.side === s).name : TEAM[s].name);
+    const tt = document.createElement('b'); tt.textContent = `${names[0]} ${m.score[0]}–${m.score[1]} ${names[1]}`;
+    const sub = document.createElement('div'); sub.className = 'rpSub';
+    sub.textContent = `${m.title} · ${fmtClock((m.frames - 1) / m.hz)} · ${new Date(m.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+    info.append(tt, sub);
+    const btns = document.createElement('div'); btns.className = 'rpBtns';
+    const mk = (t, cls, fn) => { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.onclick = fn; btns.appendChild(b); return b; };
+    mk('▶ Watch', 'green', () => rvOpen(m));
+    mk('⬇', 'ghost', () => rpDownload(m)).title = 'Download the replay file';
+    const del = mk('🗑', 'ghost', async () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sure?'; return; }
+      await rpDelete(m.id).catch(() => {}); openReplays();
+    });
+    del.title = 'Delete';
+    row.append(info, btns); el.appendChild(row);
+  }
+}
+function rpDownload(m) {
+  const { id, ...data } = m;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'bighead-kickoff-replay', ...data })], { type: 'application/json' }));
+  a.download = `bighead-replay-${m.date.slice(0, 19).replace(/[T:]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function rpValid(m) {
+  return m && m.v === RP_V && typeof m.data === 'string' && Array.isArray(m.players) && m.players.length >= 2 && m.players.length <= 10 &&
+    m.players.every(q => q && typeof q.name === 'string' && (q.side === 0 || q.side === 1) && Number.isInteger(q.slot) && q.slot >= 0 && q.slot < 5) &&
+    Number.isInteger(m.n) && m.n * 2 === m.players.length && [960, 1440, 1920, 2560].includes(m.fieldW) && m.hz === RP_HZ &&
+    Array.isArray(m.ev) && Array.isArray(m.score) && Number.isInteger(m.frames);
+}
+async function rpImport(file) {
+  try {
+    const m = JSON.parse(await file.text());
+    if (m.format !== 'bighead-kickoff-replay' || !rpValid(m)) throw new Error('not a replay');
+    delete m.format;
+    m.players.forEach(q => { q.name = cleanName(q.name, 'Player'); });
+    m.title = cleanName(m.title, 'Replay').slice(0, 40); m.ev = m.ev.filter(e => Array.isArray(e) && typeof e[1] === 'string');
+    m.settings = sanitizeSettings(m.settings);
+    rvOpen(m);
+  } catch (e) { alert('That file isn\'t a Bighead Kickoff replay.'); }
+}
+
+// ================= BALL PATH (a setting on each computer) =================
+// Draws where the ball is going: the same physics as the game, run ahead without players, up to
+// a bounce-off-everything 1.6 s. "Path + my kick" also shows where your kick would send it when
+// the ball is in reach of your foot.
+const prefs = { path: 0 };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('bhk-prefs') || '{}')); } catch (e) {}
+prefs.path = [0, 1, 2].includes(prefs.path) ? prefs.path : 0;
+function setPref(k, v) { prefs[k] = v; try { localStorage.setItem('bhk-prefs', JSON.stringify(prefs)); } catch (e) {} }
+function predictBall(b0, secs) {
+  const b = { x: b0.x, y: b0.y, vx: b0.vx, vy: b0.vy, r: b0.r, fire: b0.fire };
+  const pts = [], dt = STEP;
+  let goal = -1, bounces = [];
+  for (let i = 0, n = Math.round(secs / dt); i < n; i++) {
+    b.vy += BALL_GRAV * dt;
+    if (b.fire <= 0) { const d = 1 - AIR_DRAG * dt; b.vx *= d; b.vy *= d; }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.fire > 0) b.fire -= dt;
+    if (b.y + b.r > GROUND) {
+      b.y = GROUND - b.r;
+      if (b.vy > 0) { if (b.vy > 140) bounces.push([b.x, GROUND]); b.vy = -b.vy * BALL_BOUNCE; }
+      if (Math.abs(b.vy) < 35) b.vy = 0;
+      b.vx *= 1 - GROUND_FRICTION * dt;
+      if (b.fire > 0 && Math.abs(b.vy) < 1) b.fire = 0;
+    }
+    if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.7; }
+    if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.7; }
+    if (b.x + b.r > FW) { b.x = FW - b.r; b.vx = -Math.abs(b.vx) * 0.7; }
+    collideRect(b, 0, GOAL_TOP, GOAL_W, BAR, 1, true);
+    collideRect(b, FW - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1, true);
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > BALL_MAX) { b.vx *= BALL_MAX / sp; b.vy *= BALL_MAX / sp; }
+    if (i % 2 === 0) pts.push([b.x, b.y]);
+    if (b.y > GOAL_TOP + BAR + 2 && (b.x < GOAL_W - b.r * 0.5 || b.x > FW - GOAL_W + b.r * 0.5)) { goal = b.x < FW / 2 ? 0 : 1; pts.push([b.x, b.y]); break; }
+    if (sp < 15 && b.y >= GROUND - b.r - 0.5) break;   // it has stopped
+  }
+  return { pts, goal, bounces };
+}
+function drawPath(res, color, dotted) {
+  const { pts, goal, bounces } = res, n = pts.length;
+  ctx.fillStyle = color;
+  for (let i = 2; i < n; i += dotted ? 3 : 2) {
+    ctx.globalAlpha = 0.85 * (1 - i / (n + 4));
+    ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], dotted ? 3.2 : 2.6, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 0.75; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  for (const [x, y] of bounces) { ctx.beginPath(); ctx.ellipse(x, y + 2, 9, 3, 0, 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (goal >= 0 && n) {
+    const [x, y] = pts[n - 1], pulse = 0.6 + 0.4 * Math.sin(timeNow * 10);
+    ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.stroke();
+    ctx.font = '900 13px Segoe UI'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText('GOAL', x, y - 22);
+    ctx.fillStyle = color; ctx.fillText('GOAL', x, y - 22); ctx.globalAlpha = 1;
+  }
+}
+function drawBallPath() {
+  if (!prefs.path || !G || G.phase === 'over' || G.phase === 'ready') return;
+  const b = G.ball;
+  drawPath(predictBall(b, 1.6), '#ffffff', false);
+  if (prefs.path < 2) return;
+  // where my kick would send it, if the ball is in reach of my foot
+  for (const p of myPlayers()) {
+    const dir = p.side ? -1 : 1, ahead = (b.x - p.x) * dir;
+    if (p.kickT > 0 || p.stun > 0 || ahead < -8 || ahead > 80 || b.y < p.y - 95) continue;
+    const fire = p.meter >= 100, kb = { ...b };
+    kb.vx = dir * (fire ? 1000 : 610) + p.vx * 0.3;
+    kb.vy = (fire ? -150 : b.y < p.y - 46 ? -400 : -300) + Math.min(0, p.vy * 0.3);
+    kb.fire = fire ? 1.6 : 0;
+    drawPath(predictBall(kb, 1.6), fire ? '#ff8c1a' : '#ffd23f', true);
   }
 }
 
@@ -1743,7 +2551,7 @@ function simTick() {
   const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
   if (!simulating || livePaused()) { acc = 0; return; }
   acc += dt;
-  while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
+  while (acc >= STEP) { gatherInputs(STEP); update(STEP); recStep(); rpStep(STEP); acc -= STEP; }
   if (net.role === 'host') {
     // 60 snapshots/s for one or two direct guests; 30/s with more guests or anyone on the relay
     // (be gentle with the free public broker). Events stay in the log for 30 ticks (~0.5 s).
@@ -1771,17 +2579,18 @@ function simTick() {
 
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow += dt;
+  const raw = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, raw); last = now; timeNow += dt;
   if (net.role === 'guest' && G) guestSmooth();
+  if (net.role === 'guest' && G && net.phase === 'match') rpStep(dt);   // guests record what they see
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
   if (cheer > 0) cheer -= dt;
   for (const t of toasts) t.t -= dt;
   toasts = toasts.filter(t => t.t > 0);
-  updateParticles(dt);
-  updateCamera(dt);
+  updateParticles(mode === 'replay' ? (rv.playing ? dt * rv.speed : 0) : dt);
+  if (mode === 'replay') { rvKeysHeld(dt); rvTick(raw); } else updateCamera(dt);   // replays keep real time on slow frames
   render();
   // game-over overlay
-  const isOver = G && G.phase === 'over' && mode !== 'menu';
+  const isOver = G && G.phase === 'over' && mode !== 'menu' && mode !== 'replay';
   if (isOver && !overShown) showOver();
   if (!isOver && overShown) { $('over').hidden = true; overShown = false; }
   updateGear();
@@ -1804,14 +2613,16 @@ function showOver() {
   const a = g.n === 1 ? g.p[0].name : 'BLUE', b = g.n === 1 ? g.p[1].name : 'RED';
   $('overScore').textContent = `${a} ${g.score[0]} – ${g.score[1]} ${b}`;
   $('bAgain').hidden = net.role === 'guest';
+  $('bWatch').hidden = !(mode === 'cpu' || mode === 'local') || !(rp || lastReplay);
   $('bToLobby').hidden = net.role !== 'host';
-  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…' : '';
+  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…'
+    : g.recSaved ? `Match recorded (${recInfo.n} saved). Download them from the vs CPU setup screen.` : '';
   $('bOverBack').textContent = mode === 'online' ? 'Leave room' : 'Main menu';
   $('over').hidden = false;
 }
 
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
 
 // ---------- in-match settings (⚙ button or P) ----------
@@ -1824,6 +2635,7 @@ function closeLive() { $('live').hidden = true; }
 function renderLive() {
   if ($('live').hidden || !G) return;
   renderOpts($('liveOpts'), G.settings, LIVE_KEYS, liveEditable(), setLiveOption);
+  renderOpts($('livePrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderLive(); });
   $('liveHint').textContent = net.role === 'guest' ? 'Only the host can change these.'
     : mode === 'online' ? 'Changes apply to everyone straight away. The match keeps running.' : 'The match is paused.';
 }
@@ -1835,10 +2647,13 @@ function setLiveOption(k, v) {
   renderLive();
 }
 function updateGear() {
-  const show = !!G && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live'].every(id => $(id).hidden);
+  const show = !!G && mode !== 'replay' && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays'].every(id => $(id).hidden);
   if ($('gear').hidden === show) $('gear').hidden = !show;
 }
 function toMenu() {
+  recFinish();
+  if (rp) rpFinish();
+  if (mode === 'replay') { rvStopExport(true); $('replayBar').hidden = true; cam.top = null; rv.m = null; rv.d = null; mode = 'menu'; fit(); }
   if (net.role === 'host') hostBroadcast({ t: 'bye' });
   else if (net.role === 'guest') send({ t: 'bye' });
   closeNet(); mode = 'menu'; G = null; particles = []; trail = []; toasts = [];
@@ -1852,10 +2667,11 @@ const OPTS = {
   teamSize: { label: 'Team size', values: [1, 2, 3, 4, 5], text: v => `${v}v${v}` },
   field: { label: 'Field', values: ['auto', 'S', 'M', 'L', 'XL'], text: v => v === 'auto' ? 'Auto' : FIELDS[v].label },
   time: { label: 'Match length', values: TIMES, text: v => `${v / 60 | 0}:${String(v % 60).padStart(2, '0')}` },
-  diff: { label: 'Bots', values: [0, 1, 2, 3], text: v => DIFF_NAMES[v] },
+  diff: { label: 'Bots', values: [0, 1, 2, 3, 4], text: v => DIFF_NAMES[v] },
   sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
   dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
   jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
+  path: { label: 'Ball path', values: [0, 1, 2], text: v => ['Off', 'Path', 'Path + my kick'][v] },
   p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
     current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
 };
@@ -1891,11 +2707,14 @@ function renderSetup() {
   list.push('sprint', 'dbl', 'jump');
   if (local) list.push('p2Team');
   renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
+  renderOpts($('setupPrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderSetup(); });
   let who;
   if (!local) who = n === 1 ? 'You vs one CPU player.' : `You and ${n - 1} bot${n > 2 ? 's' : ''} vs ${n} bots.`;
   else if (n === 1) who = 'P1 (A/D/W/Space) vs P2 (arrow keys).';
   else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
   else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
+  renderRec(!local);
+  if (!local && s.diff === SALVADOR) who += ` Salvador is a CPU trained on salvador's own matches${SAL_NET && SAL_NET.trained ? ` (${SAL_NET.trained.matches} matches)` : ''}: it moves like he does, with sharper reflexes near the ball.`;
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
 function startMatch() {
@@ -1934,11 +2753,36 @@ function renderLobby() {
 }
 
 $('ver').textContent = 'v' + VERSION;
+recRefresh();
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });
 $('bCpu').onclick = () => openSetup('cpu');
 $('bLocal').onclick = () => openSetup('local');
 $('bStart').onclick = startMatch;
+$('bReplays').onclick = () => { ac(); openReplays(); };
+$('rpFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImport(f); };
+$('bWatch').onclick = () => { if (rp) rpFinish(); if (lastReplay) rvOpen(lastReplay); };
+// Replay mouse: drag to pan (freecam), wheel to zoom, click a player to spectate them.
+const canvasPt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+cv.addEventListener('mousedown', e => { if (mode !== 'replay') return; const p = canvasPt(e); rv.drag = { x: p.x, y: p.y, moved: false }; });
+addEventListener('mousemove', e => {
+  const d = rv.drag;
+  if (!d || mode !== 'replay') return;
+  const p = canvasPt(e), dx = p.x - d.x, dy = p.y - d.y;
+  if (!d.moved && Math.hypot(dx, dy) < 5) return;
+  if (!d.moved) { d.moved = true; if (rv.view !== 'free') rvSetView('free'); }
+  rv.free.x -= dx / rv.free.z; rv.free.top -= dy / rv.free.z; rvFreeClamp();
+  d.x = p.x; d.y = p.y;
+});
+addEventListener('mouseup', e => {
+  const d = rv.drag; rv.drag = null;
+  if (!d || d.moved || mode !== 'replay' || !G) return;
+  const w = rvToWorld(d.x, d.y);
+  let best = null, bd = 70;
+  for (const p of G.p) { const dd = Math.min(Math.hypot(w.x - p.x, w.y - (p.y - HEAD_OFF)), Math.hypot(w.x - p.x, w.y - (p.y - 35))); if (dd < bd) { bd = dd; best = p; } }
+  if (best) rvSetView(String(best.i));
+});
+cv.addEventListener('wheel', e => { if (mode !== 'replay') return; e.preventDefault(); const p = canvasPt(e); rvZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
 $('bHost').onclick = () => { ac(); hostRoom(); };
 $('bJoin').onclick = () => { ac(); show('joinBox'); $('joinStatus').textContent = ''; setTimeout(() => $('joinCode').focus(), 50); };
 $('bJoinGo').onclick = joinGame;
@@ -1955,8 +2799,10 @@ $('gear').onclick = () => { ac(); $('gear').blur(); openLive(); };   // blur: Sp
 $('bLiveClose').onclick = closeLive;
 
 function fit() {
-  const s = Math.min(innerWidth / W, innerHeight / H) * 0.98;
+  const reserve = mode === 'replay' ? $('replayBar').offsetHeight + 16 : 0;   // room for the replay controls
+  const s = Math.min(innerWidth / W, (innerHeight - reserve) / H) * 0.98;
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  $('wrap').style.paddingBottom = reserve + 'px';
 }
 addEventListener('resize', fit); fit();
 requestAnimationFrame(loop);
