@@ -8,7 +8,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 
 ## Modes
 
-- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard or Expert.
+- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert or Salvador (see below).
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
 
@@ -19,7 +19,7 @@ Before each match you choose:
 | Team size | 1v1, 2v2, 3v3, 4v4, 5v5 |
 | Field | Auto, Classic (960 px), Wide (1.5×), Big (2×), Huge (2.7×). Auto picks a bigger field for bigger teams. |
 | Match length | 1, 1½, 2, 3 or 5 minutes |
-| Bots | Easy, Normal, Hard, Expert |
+| Bots | Easy, Normal, Hard, Expert, Salvador |
 | Sprint | On / Off |
 | Double jump | On / Off |
 | Jump height | Low, Normal, High, Moon |
@@ -29,6 +29,14 @@ Sprint, double jump and jump height can also be changed in the middle of a match
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
 In team games, bots take roles instead of all chasing the ball. Each team sends one player to the ball, keeps one bot in goal and spreads the others between goal and ball. A bot carries the ball forward and shoots once it's in range or an opponent closes in.
+
+## Salvador: a CPU trained on a real player
+
+**Salvador** is a CPU level trained on salvador's own recorded matches. A small neural network looks at the match 60 times a second and picks the keys to press: left, right or neither, jump, kick and sprint. It learned this from what salvador pressed in each situation in his matches against Expert.
+
+On its own, that copy of salvador loses to Expert. So the Salvador CPU combines it with Expert's reflexes. Its own network decides where it runs. Within 140 px of the ball, it moves with Expert's reading of the ball. Expert's kicks and jumps are added to its own, and it runs at Expert's speed. In simulated matches, 87–92% of its run decisions are still the network's own. These settings were picked by playing simulated matches against the copy of salvador and against Expert, and keeping the strongest. Over 20 simulated 2-minute matches each, it beat Expert 18 times (7.6–2.1 a match on average) and the copy of salvador 17 times (9.8–5.8). In his 8 recorded matches, salvador and Expert won 4 each.
+
+In team games, only the bot going for the ball uses the network; its teammates play like Expert bots. The training tools are in [tools/salvador](tools/salvador/README.md), and the model can be retrained with more matches.
 
 ## Replays
 
