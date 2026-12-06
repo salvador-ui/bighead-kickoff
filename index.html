@@ -42,6 +42,32 @@
   .team li{padding:3px 0;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
   .tag{font-size:11px;opacity:.6;flex:none}
   .tag.you{color:#ffd23f;opacity:1}
+  .rec{font-size:12.5px;line-height:1.55;text-align:left;background:#0004;border:1px solid #a8434a;border-radius:10px;padding:9px 12px;margin:8px 0}
+  .rec .seg button{padding:3px 2px;font-size:12px}
+  .rec .row button{font-size:13px;padding:7px 8px;margin:8px 0 0}
+  #replayBar,#tasBar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:min(960px,97vw);background:rgba(15,20,38,.94);border:1px solid #34416b;border-radius:14px;padding:7px 10px;box-sizing:border-box;z-index:6;font-size:13px}
+  #replayBar[hidden],#tasBar[hidden]{display:none}
+  #tasBar{border-color:#7a4bd6}
+  #tsSeek{flex:1;margin:0;padding:0;accent-color:#b48cff;min-width:120px;border:0;background:none}
+  #tasBar .seg{flex:none}
+  #tasBar .seg button:disabled{opacity:.35}
+  #tsPlay{min-width:42px}
+  .rvRow{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap}
+  .rvBtn{width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f}
+  .rvBtn.green{background:#1fb86b;box-shadow:0 3px 0 #13804a}
+  #rvPlay{min-width:42px}
+  #rvSeek{flex:1;margin:0;padding:0;accent-color:#ffd23f;min-width:120px;border:0;background:none}
+  .rvTime{font-variant-numeric:tabular-nums;opacity:.85;min-width:86px;text-align:right}
+  .rvLab{opacity:.7}
+  .rvSeg{flex:none} .rvSeg button{padding:5px 8px;flex:none;width:auto}
+  #replayBar .seg{flex:none}
+  #rvView{font:inherit;font-size:13px;background:#11172b;color:#fff;border:2px solid #3d4a75;border-radius:8px;padding:4px 6px;max-width:220px}
+  .rvHint{font-size:11px;opacity:.55;margin-top:2px}
+  .rpList{text-align:left;max-height:52vh;overflow:auto;margin:6px 0 10px;font-size:14px}
+  .rpItem{display:flex;align-items:center;gap:10px;background:#0003;border-radius:10px;padding:8px 10px;margin:6px 0}
+  .rpInfo{flex:1;min-width:0} .rpSub{font-size:12px;opacity:.65}
+  .rpBtns{display:flex;gap:6px} .rpBtns button{width:auto;margin:0;padding:7px 10px;font-size:13px}
+  .fileBtn{display:block;font-weight:700;font-size:15px;border-radius:12px;padding:10px 16px;margin:5px 0;cursor:pointer;background:#3a4466;box-shadow:0 4px 0 #262d47}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
@@ -57,6 +83,7 @@
     <input id="name" maxlength="12" placeholder="Player">
     <button class="green" id="bCpu">Play vs CPU</button>
     <button class="ghost" id="bLocal">Local multiplayer (same keyboard)</button>
+    <button class="ghost" id="bReplays">📼 Replays</button>
     <div class="row">
       <button id="bHost">Host online</button>
       <button id="bJoin" class="alt">Join online</button>
@@ -79,8 +106,12 @@
   <div class="panel">
     <h2 id="setupTitle">Match setup</h2>
     <div id="setupOpts"></div>
+    <div id="setupPrefs"></div>
     <div class="hint" id="setupHint"></div>
+    <div class="rec" id="recBox" hidden></div>
     <button class="green" id="bStart">Start match</button>
+    <button class="ghost" id="bTas" title="Play vs the CPU frame by frame, with the ball's real trajectory, rewind and savestates">🔬 TAS mode (frame by frame)</button>
+    <label class="fileBtn" id="bTasOpen" title="Open a TAS run saved as a file">📂 Open a TAS run file<input type="file" id="tasFile" accept=".json,application/json" hidden></label>
     <button class="ghost" data-back>Back</button>
   </div>
 </div>
@@ -121,11 +152,25 @@
     <h1 id="overTitle">YOU WIN!</h1>
     <div class="sub" id="overScore"></div>
     <button class="green" id="bAgain">Play again</button>
+    <button class="ghost" id="bWatch">▶ Watch replay</button>
     <button id="bToLobby">Back to lobby</button>
     <div class="status" id="overStatus"></div>
     <button class="ghost" id="bOverBack" data-back>Main menu</button>
   </div>
 </div>
+
+<!-- REPLAYS -->
+<div class="overlay" id="replays" hidden>
+  <div class="panel" style="width:min(640px,94vw)">
+    <h2>Replays</h2>
+    <div class="sub">Every match you play is saved here (the newest 20). Watch it at any speed, follow any player, fly a free camera, or export a video.</div>
+    <div id="rpList" class="rpList"></div>
+    <label class="fileBtn">📂 Open a replay file<input type="file" id="rpFile" accept=".json,application/json" hidden></label>
+    <button class="ghost" data-back>Back</button>
+  </div>
+</div>
+<div id="replayBar" hidden></div>
+<div id="tasBar" hidden></div>
 
 <!-- IN-MATCH SETTINGS -->
 <button id="gear" title="Match settings (P)" hidden>⚙</button>
@@ -134,13 +179,15 @@
     <h2>Match settings</h2>
     <div class="sub" id="liveHint"></div>
     <div id="liveOpts"></div>
+    <div class="label">On this computer only</div>
+    <div id="livePrefs"></div>
     <button class="green" id="bLiveClose">Back to the match</button>
   </div>
 </div>
 
 <script>
 "use strict";
-const VERSION = '3.0.0';
+const VERSION = '4.2.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -172,7 +219,8 @@ const FIELDS = { S: { w: 960, label: 'Classic' }, M: { w: 1440, label: 'Wide' },
 const AUTO_FIELD = [null, 'S', 'M', 'L', 'XL', 'XL'];   // "Auto" field, by team size
 const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
-const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master'];
+const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Salvador'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Salvador'];
+const SALVADOR = 4;             // the CPU trained on salvador's own matches (see SALVADOR below)
 const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0 });
 // Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
 // refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
@@ -259,11 +307,12 @@ function makePlayer(i, n, slot, diff) {
 // Point a player at a (possibly new) controller, e.g. when a guest joins or a bot takes over.
 function setSlot(p, slot, diff) {
   p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || ''; p.diff = diff;
-  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04][diff] : 1;
+  p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04, (SAL_NET && SAL_NET.speed) || 1][diff] : 1;
   p.input = { ...ZERO_IN }; p.aiPlan = { ...ZERO_IN }; p.aiTimer = 0;
 }
 
 function newGame(s, slots, matchId = 0) {
+  if (rp) rpFinish();             // "Play again" straight after full time: keep the last match's replay
   const n = s.teamSize;
   FW = fieldWidth(s); world = getWorld(FW);
   G = { settings: { ...s }, n, matchId,
@@ -272,6 +321,7 @@ function newGame(s, slots, matchId = 0) {
     golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
   particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
   kickoff();
+  recStart(); rpStart(); lastReplay = null;
 }
 
 function kickoffX(p) {
@@ -285,9 +335,20 @@ function kickoff() {
     p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
     p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
   }
-  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (Math.random() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
+  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
   g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
+}
+
+// Randomness in the match itself (kickoff, CPU choices). TAS mode seeds it per match (G.rng), so a
+// saved state always plays out the same way; everywhere else it's Math.random.
+function rand() {
+  const g = G;
+  if (!g || g.rng === undefined) return Math.random();
+  let t = g.rng = (g.rng + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 function setBanner(text, t) { G.banner = text; G.bannerT = t; }
@@ -317,7 +378,7 @@ function collideCircle(b, cx, cy, cr, pvx, pvy, bounce) {
   return { nx, ny, vn };
 }
 
-function collideRect(b, rx, ry, rw, rh, pushDir) {
+function collideRect(b, rx, ry, rw, rh, pushDir, silent) {
   const cx = clamp(b.x, rx, rx + rw), cy = clamp(b.y, ry, ry + rh);
   let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
   if (d >= b.r) return;
@@ -325,7 +386,7 @@ function collideRect(b, rx, ry, rw, rh, pushDir) {
   if (d > 0.001) { nx = dx / d; ny = dy / d; }
   b.x = cx + nx * b.r; b.y = cy + ny * b.r;
   const vn = b.vx * nx + b.vy * ny;
-  if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (vn < -200) ev('post', b.x, b.y); }
+  if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (vn < -200 && !silent) ev('post', b.x, b.y); }
   if (ny < -0.7 && Math.abs(b.vx) < 40) b.vx += pushDir * 30;   // don't let the ball park on the crossbar
 }
 
@@ -455,7 +516,7 @@ function stepBall(dt) {
 
 function scoreGoal(side) {
   const g = G;
-  g.score[side]++;
+  g.score[side]++; recGoal(side);
   g.phase = 'goal'; g.phaseT = 2.4;
   setBanner('GOAL!', 2.2);
   ev('goal', side ? GOAL_W / 2 : FW - GOAL_W / 2, GOAL_TOP + 80);
@@ -467,6 +528,7 @@ function endMatch() {
   g.winner = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1;
   setBanner('FULL TIME', 99);
   ev('end');
+  recFinish();
 }
 
 function update(dt) {
@@ -581,7 +643,7 @@ function aiThink(p, dt) {
   } else p.dribble = false;
   const ahead = (b.x - p.x) * dir;
   const canKick = !p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80;
-  let kick = canKick && Math.random() < [0.35, 0.7, 0.95, 1][diff];
+  let kick = canKick && rand() < [0.35, 0.7, 0.95, 1][diff];
   if (kick && diff >= 2 && attack) {
     // Hard / Expert pick their shots: shoot when it would go in, when an opponent is closing in,
     // when the ball is near their own goal (clear it), or from close range. Otherwise they carry
@@ -606,9 +668,179 @@ function aiThink(p, dt) {
   if (attack && (bx - p.x) * dir < -6 && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && diff > 0) plan.j = 1;
   // sprint to the ball when it's far (better bots sprint more readily)
   if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > [101, 70, 40, 25][diff]) plan.s = 1;
-  if (Math.random() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
+  if (rand() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
   p.aiPlan = plan;
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
+}
+
+// ================= SALVADOR =================
+// A CPU trained on salvador's own matches. 60 times a second a small neural network looks at the
+// situation and picks the keys to press: left / right / neither, jump, kick and sprint. It was
+// first trained to press what salvador pressed in the same spot (from his recorded matches), then
+// sharpened in simulated matches against that copy of him. The training tools are in
+// tools/salvador. In team games only the bot going for the ball uses the network; its teammates
+// play like Expert bots.
+const SAL_NF = 37;                // inputs to the network
+// The situation, seen from the player's side (always attacking to the right) so one network plays
+// either team. `prev` is what this player pressed last time.
+function salFeatures(me, op, b, prev) {
+  const d = me.side ? -1 : 1, X = x => me.side ? FW - x : x, cl = v => v < -3 ? -3 : v > 3 ? 3 : v;
+  const mx = X(me.x), ox = X(op.x), bx = X(b.x);
+  const pr = predictBall(b, 0.72).pts, at = k => pr[Math.min(k, pr.length - 1)] || [b.x, b.y];
+  const f = [
+    mx / FW, (GROUND - me.y) / 200, me.vx * d / 400, me.vy / 600, me.onGround ? 1 : 0, me.kickT / KICK_T, me.meter / 100, me.stam / 100, me.stun > 0 ? 1 : 0, me.airJumps,
+    ox / FW, (GROUND - op.y) / 200, op.vx * d / 400, op.vy / 600, op.onGround ? 1 : 0, op.kickT / KICK_T, op.meter / 100, op.stun > 0 ? 1 : 0,
+    bx / FW, (GROUND - b.y) / 300, b.vx * d / 600, b.vy / 600, b.fire > 0 ? 1 : 0,
+    cl((bx - mx) / 300), cl((me.y - HEAD_OFF - b.y) / 200), cl((ox - mx) / 300), cl((bx - ox) / 300)];
+  for (const k of [12, 24, 42]) { const [x, y] = at(k); f.push(cl((X(x) - mx) / 300), (GROUND - y) / 300); }   // ball in 0.2 / 0.4 / 0.7 s
+  f.push(prev.mv, prev.j, prev.s, prev.k);
+  return f;
+}
+// The network: weights are filled in by tools/salvador/export.js.
+const SAL_NET = {"cfg":{"dt":0.016666666666666666,"temp":1,"jb":0,"kb":0,"sb":0,"greedy":false,"reflex":"near","nearPx":140,"guard":1,"defend":1,"reserve":40,"gHz":120},"speed":1.04,"trained":{"samples":57684,"matches":8,"name":"salvas"},"mu":[0.238624,0.208728,-0.00386095,-0.0138744,0.56279,0.0433027,0.645661,0.977014,0,0.230671,0.525046,0.153372,-0.0959854,-0.0145698,0.602108,0.00802411,0.72387,0.0281707,0.467584,0.95514,0.000523975,0.0440643,0.0225366,0.732673,0.823982,0.916551,-0.183878,0.73598,0.903615,0.748846,0.805077,0.786478,0.654361,-0.00821718,0.127678,0.0171278,0.0420394],"sd":[0.136315,0.284176,0.44395,0.406278,0.496043,0.163205,0.349465,0.105267,0.000001,0.421263,0.179647,0.223443,0.691859,0.363039,0.489464,0.073506,0.315403,0.165461,0.25989,0.264991,0.769053,0.409672,0.148422,0.775548,0.522239,0.560155,0.485491,0.826253,0.31187,0.883476,0.38278,0.936434,0.405725,0.646399,0.333732,0.129749,0.20068],"layers":[{"n":37,"m":64,"act":"tanh","w":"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","b":"5QEjvnJGDD2WUam9f8c0v4JVfL6bd7y+0BaBvgehV76pt6C+BwmDPlQ9tz0T4FQ+wH8UPU3x2L1AMPE+rQPNPovLzL55VIo+CVmEvrSiZj7oeoK+t9FYPXptyj7Nt5q+1c73PboJEb5dOAk+p3/1PWuULb4VDvQ9EfJePj1SkL7XG5e++gXYvjYdg746Ogc9gPy2PmQlvj45/9A+s4wRvJn15b4KpTW+rGeFvoGQzz3RyaS+elFPO7z3Oj5K9GK9D3fCvlwhJzwnRvs9YymHvpbsGT9LwzK+pP2pvkmymr4TFz6+zUCvPgCmIb28WLo+pfynvg5EGj+34Iq+96nRPg=="},{"n":64,"m":64,"act":"tanh","w":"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","b":"0yvSvemrmrxZ0A++xVolvrpJGz7gws8+CaKpPk5D3z0e8qg9jkCVvse15z5LrCS+5foPvhSQmT55Spo++fT1PCE4nL3LR3y9+UgrPhQNiz4Bsu8+JAKiPvKiKT60XeO9uuWGvA2GUz4BTq0+Ml34PQXcUr78Ffu9RkvFPTb2j74K5HK95OncPl/WD7xKxhA+WKIuvhiwjL6QY+8+3clkvnpuM75h93g+wqGuvofYsT6avAM/WWNOPuUNoD6h2T0+K3hpviTXnj1Lv2u+uDbBvBbVYD4P4ym+DDdfPtmcAT43uEC+QIoMPss7Qr7KhYY+oVrFvTrgB75S44e++7zNPg=="},{"n":64,"m":6,"act":"linear","w":"SLPZu8xHJ7593Fa+xtGJPnFiED0j0A69ocznPqF8kb6b1I++vFO7Po272jwmPA++zfopvjodfb4OVHY9TMcnvRDoez7EaUo7jPAzvnAiM70D4gM/aDLAvgCznr7vfKY+/li2vlVfmj7JRNS+njxXvml7R7jEg9w+2Y0UvruAtr1nviG+d3PJvUPkZj6OOm298GeBPo1t0DzrPQc+ruNAPprpej46Sb6+2htavszmZz4LvR8+vjzDvtXEYD6iLL6+YAFyO+Qucj6XsKC9Vf0ePolK4b4d4xu/Zh4JPk20IL5RuUw+Gn2QvRQdrL2xNda+kNjOPp0iET2Y3Yy+n3LBPkOAw74xT4G8VvtLPilDwT3/Blg9Jj4qPHdQvz04CcU+FA2oPvLVAr9N+p29br3NvfAy6r66MIy9o6BYveQJvTvNXq++1OEnPXAKUj7o9UI/7A1VvYJb8D47FIM+XpoAvsK1Uz1SnzO+aEn9Pv/m+T7NkOG9CBHDvSbNrb00dou8agmNviiiib1zFxS/UwuePp6lJ76SMBS/U4UGvnRIdz7mlaW+wpeuPS1kWD4pke09oXotvjvjHz3jmT2+FybpPsuG1L5PcI89s66rPkDSkb45rco+Jf/fPkghqzwlAEU+qYDpvuqrpr6x4Ya+dgRavtuKUD2Sj+a92GubPXCn9rxzg9w+swhqPnLICT5Wm62+KnP/ve4W2D6HnPe9Qj+GvghPLL5cneQ+Wo4YPgSICj62DgI/Rfc2Psj9zz0VyPS9M/7wPTTjaj6Bo5g+UfWQvnTm8L2mVwO+EsoyPn9fw751TJY9GIQ1vYflLr56hKu+yW2IvN2Al7xD5ks+hDkGPnc/pj75WtA+h4yhPee5U75R/Qe+7u/APpKZET2yAre+T9uEvgWOyT40r2i+tYjIvqCD/DxloIY+4v6cvA66Sj7HlLO9lgEpvqfOl752nYM+OoANvuV4Gj4gfr2+KHy9vRrHaT3qsF0+cNSsPsqo5j4Sp0O+boz8vAk0uT75ucG9DACvPoXvFz/+C5k+eA5OPm0qOD/W/BS+aCG1PU/iK7st3Lm9Hie5PRxPwb7A4KM+Ajqsvs0cyb6iTQi/UcmxPfxVbj3HHoE+vAGFPrFBM76coIq9iVecPu8gpT35LjK+EbSOPlVQSj6qRvG9Xu2ovfhY1z6Uy0A+YTj+Pg/R0j6pYJQ+6VWiPs6bI75nVbm+e8CWPsjFX73QLeO+ocXzPuK33T657ja9ClrJPou63r1SE5y+FYqUvmlWJj8ox4O9E8yIPt7R+76AYf09FoL3vqunbL5w9Qw+BJFnPljVNT8HwWE9AiUSvluujj7oHCo7FaaoPs7Wvj5DWqA+9ewYPtPhzLxu39w+tEEBvnMOdL5G9FO+SA+uvtiHNr8Csga+V00ev979Mztiucc8URiFPsflAL7p06c9StRlvp0CNT+hrio9erQfvsizmD25t0O+9LC7vt61sjxj1pW+qh1XPv7pSr7te967tbn6vXCuZL7SRTC8I8RTPpw5Oz4smSS+kslhPvKlAz7eZGW+W/Wpvi8Bwj4rvpk+Ycy5vu//hj64X+I8SY7dviOAzz6Z3Ki+1GRbPmicEb8wkLK+O1+GPvEppT7dz0E+XhURPt+eGD+cyRe9ukqEPqHk9L6z1sg87oZGPT1ajL4Okvu9qZEDP3S85by+hcy+qxorPbFNkb4Oh2K9cGvfvYFTozwL9Qo/ZCCpvjI5Gr+5w86+ZBvovkVNjT5ff6u8cGWivuNVxj51v2s+gHrIvoN0Zb4VPNG+FvVgPuPlGT7TZQS/f0vUvUJWwb7Lphm9wedOPRC6+j1UXYE+R2HuvnSNqr3yUp6+/VuDPsY/Tr3VFbO+woLXPoZ1oD6J+Nm+IDTrvQ/J0r6F73Q+0hA4PqN62L7nLZY9GABGPv+jGb/g7ps+NdwGvgnrx74zzCs+O4Kovtsdlr3796g9B3KkPah2CD+0+JU+E824PRvrn75Q/0897FvEPfEjqz5hCxC+prZ3PnLQEr4XzSQ+N2abPtnYxD56XqW+","b":"bequv8LPRr8ptra/XuoEwOzLnMBHPozA"}]};
+let SAL = null;
+function salLoad(net = SAL_NET) {
+  if (!net) return null;
+  const f32 = s => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Float32Array(u.buffer); };
+  return { cfg: net.cfg, mu: net.mu, sd: net.sd, layers: net.layers.map(l => ({ n: l.n, m: l.m, act: l.act, w: f32(l.w), b: f32(l.b) })) };
+}
+function salForward(net, x) {
+  let v = x.map((xi, i) => (xi - net.mu[i]) / net.sd[i]);
+  for (const L of net.layers) {
+    const o = new Array(L.m);
+    for (let j = 0; j < L.m; j++) {
+      let s = L.b[j];
+      for (let i = 0, r = j * L.n; i < L.n; i++) s += L.w[r + i] * v[i];
+      o[j] = L.act === 'tanh' ? Math.tanh(s) : s;
+    }
+    v = o;
+  }
+  return v;   // [left, none, right] logits, then jump, kick, sprint logits
+}
+const sigm = x => 1 / (1 + Math.exp(-x));
+// Turn the network's output into keys. cfg: temp (randomness of the run choice), bias per key,
+// and whether to pick the likeliest move or sample like a person would.
+function salAct(net, y, rnd = rand) {
+  const c = net.cfg, t = c.temp || 1;
+  const e = [y[0], y[1], y[2]].map(v => v / t), mx = Math.max(...e), ex = e.map(v => Math.exp(v - mx)), z = ex[0] + ex[1] + ex[2];
+  let mv;
+  if (c.greedy) mv = ex[0] >= ex[1] && ex[0] >= ex[2] ? -1 : ex[2] >= ex[1] ? 1 : 0;
+  else { const r = rnd() * z; mv = r < ex[0] ? -1 : r < ex[0] + ex[1] ? 0 : 1; }
+  const pick = (v, bias) => c.greedy ? (v + bias > 0 ? 1 : 0) : (rnd() < sigm(v + bias) ? 1 : 0);
+  return { mv, j: pick(y[3], c.jb || 0), k: pick(y[4], c.kb || 0), s: pick(y[5], c.sb || 0) };
+}
+function salThink(p, dt, net = p.salNet || SAL) {
+  if (!net && !(net = SAL = salLoad())) { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; return; }
+  if (G.n > 1 && p.role !== 'chase') { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; return; }
+  // reflexes: Expert's own reading of the ball, for kicks and jumps (and its movement near the ball)
+  let ex = null;
+  if (net.cfg.reflex) { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; ex = p.input; }
+  p.salT = (p.salT || 0) - dt;
+  if (p.salT > 1e-9) {
+    p.input = ex ? salMix(p, { ...p.salPlan, k: 0 }, ex, net.cfg) : { ...p.salPlan, k: 0 };
+    if (net.cfg.guard || net.cfg.defend) p.input = salGuard(p, p.input, net.cfg, dt);
+    return;
+  }
+  p.salT += net.cfg.dt || 1 / 60;
+  const b = G.ball;
+  let op = null, od = Infinity;     // the opponent nearest the ball
+  for (const o of G.p) if (o.side !== p.side) { const dd = Math.abs(o.x - b.x); if (dd < od) { od = dd; op = o; } }
+  const prev = p.salPrev || { mv: 0, j: 0, s: 0, k: 0 };
+  const a = salAct(net, salForward(net, salFeatures(p, op, b, prev)));
+  const d = p.side ? -1 : 1;
+  const plan = { l: a.mv * d < 0 ? 1 : 0, r: a.mv * d > 0 ? 1 : 0, j: a.j, k: a.k, s: a.s };
+  p.salPlan = plan; p.salPrev = a;
+  const inp = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
+  p.input = ex ? salMix(p, inp, ex, net.cfg) : inp;
+  if (net.cfg.guard || net.cfg.defend) p.input = salGuard(p, p.input, net.cfg, dt);
+}
+// Combine the network's keys with Expert's reflexes.
+function salMix(p, me, ex, c) {
+  const out = { ...me, j: me.j | ex.j, k: me.k | ex.k };
+  if (c.reflex === 'near' && Math.abs(G.ball.x - p.x) < (c.nearPx || 140)) { out.l = ex.l; out.r = ex.r; out.s = ex.s | me.s; }
+  // how often the network's own run choice is the one used (its "style share")
+  p.salN = (p.salN || 0) + 1; if (out.l === me.l && out.r === me.r) p.salOwn = (p.salOwn || 0) + 1;
+  return out;
+}
+
+// Defending (v4.1). Salvador keeps some sprint in reserve, runs back goal-side when the ball is
+// heading for his goal, and looks a moment ahead (his own moves against the real physics) so he
+// doesn't knock the ball into his own net.
+const SAL_GUARD_T = 0.8;            // how far ahead he looks, in seconds
+function salGuard(p, inp, c, dt) {
+  const b = G.ball, d = p.side ? -1 : 1, myGoal = p.side ? FW - GOAL_W : GOAL_W;
+  const up = x => (x - myGoal) * d;          // how far up the field from my goal line
+  const out = { ...inp };
+  // danger: the ball would roll or fly into my goal, or the opponent has it in my half and I'm
+  // not between it and my goal
+  const goalSide = up(p.x) < up(b.x) - 10;
+  let threat = predictBall(b, 1.6).goal === p.side;
+  if (!threat && !goalSide && up(b.x) < (c.dangerPx || 560))
+    threat = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < 140);
+  p.salThreat = threat;
+  if (threat && !goalSide && c.defend) {
+    // run back to a spot between the ball and my goal, sprinting
+    const tx = myGoal + d * clamp(up(b.x) - 70, 20, FW);
+    const dx = tx - p.x;
+    if (Math.abs(b.x - p.x) > (c.nearPx || 140)) { out.l = dx < -10 ? 1 : 0; out.r = dx > 10 ? 1 : 0; out.s = 1; }
+    else out.s = 1;
+  }
+  if (!threat && out.s && p.stam < (c.reserve || 0)) out.s = 0;     // save sprint for defending
+  if (!c.guard || Math.abs(b.x - p.x) > 260 && !threat) { p.salPick = null; return out; }
+  // look ahead (gHz times a second): try a few moves (and when to jump or kick) and drop the
+  // planned one if it lets a goal in that another move would stop
+  p.salGT = (p.salGT || 0) - dt;
+  if (p.salGT > 1e-9) {
+    const k = p.salPick;
+    return k ? { ...k, j: k.j && !p.prevJ ? 1 : 0, k: 0 } : out;
+  }
+  p.salGT += 1 / (c.gHz || 30); p.salPick = null;
+  const base = salTry(p, () => out);
+  if (base.concede < 0) return out;
+  let best = null, bestV = salValue(base);
+  const kickable = Math.abs(b.x - p.x) < 130 && p.kickT <= 0;
+  for (const mv of [-1, 0, 1]) for (const jt of [-1, 0, 0.15]) for (const k of kickable ? [0, 1] : [0]) {
+    const l = mv * d < 0 ? 1 : 0, r = mv * d > 0 ? 1 : 0, s = mv ? 1 : 0;
+    const res = salTry(p, t => ({ l, r, s, j: jt >= 0 && t >= jt && t < jt + 0.05 ? 1 : 0, k: k && t < 0.02 ? 1 : 0 }));
+    const v = salValue(res);
+    if (v > bestV + 1) { bestV = v; best = { l, r, s, j: jt === 0 ? 1 : 0, k: k ? 1 : 0 }; }
+  }
+  if (!best) return out;
+  p.salSaves = (p.salSaves || 0) + 1; p.salPick = best;
+  return { ...best, j: best.j && !p.prevJ ? 1 : best.j, k: best.k && !p.prevK ? 1 : 0 };
+}
+// How good the outcome of a look-ahead is for Salvador: a goal against (the sooner, the worse) or
+// a goal for, then how far the ball is from his goal.
+function salValue(r) {
+  return (r.concede >= 0 ? -100 + 40 * r.concede / SAL_GUARD_T : 0) + (r.score >= 0 ? 30 : 0) + r.ballUp / 100;
+}
+// Runs the real movement and ball physics forward from now, Salvador pressing `at(t)` and everyone
+// else holding their keys (no new kicks). Works on a copy: nothing in the match changes.
+function salTry(p, at) {
+  const g0 = G, sh = shake, d = p.side ? -1 : 1, myGoal = p.side ? FW - GOAL_W : GOAL_W;
+  const g = { ...g0, phase: 'sim', events: [], ball: { ...g0.ball }, p: [] };
+  let me = null;
+  for (const q of g0.p) {
+    const c = { ...q };
+    if (q === p) me = c; else c.input = q.side === p.side ? ZERO_IN : { ...q.input, k: 0 };
+    g.p.push(c);
+  }
+  const res = { concede: -1, score: -1, ballUp: 0 };
+  G = g;
+  try {
+    const n = Math.round(SAL_GUARD_T / STEP), b = g.ball;
+    for (let i = 0; i < n; i++) {
+      const t = i * STEP;
+      if (i % 2 === 0) me.input = at(t);
+      stepPlayers(STEP); stepBall(STEP); g.events.length = 0;
+      if (b.y > GOAL_TOP + BAR + 2 && (b.x < GOAL_W - b.r * 0.5 || b.x > FW - GOAL_W + b.r * 0.5)) {
+        if ((b.x < FW / 2 ? 0 : 1) === p.side) res.concede = t; else res.score = t;
+        break;
+      }
+    }
+    res.ballUp = (b.x - myGoal) * d;
+  } finally { G = g0; shake = sh; }
+  return res;
 }
 
 // ================= INPUT =================
@@ -621,9 +853,11 @@ const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.
 addEventListener('keydown', e => {
   const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
+  if (mode === 'tas' && G && !typing && $('live').hidden && tasKey(e)) { e.preventDefault(); return; }
   if (e.repeat) return;
   keys[e.code] = true;
   sendGuestInput(false);    // online guest: send now instead of waiting up to 16 ms for the next tick
+  if (mode === 'replay') { if (!typing) rvKey(e); return; }
   if (e.code === 'Escape') {
     if (!$('live').hidden) closeLive();
     else if (mode !== 'menu' || $('menu').hidden) toMenu();
@@ -658,8 +892,9 @@ function gatherInputs(dt) {
   if (G.p.some(p => p.ctrl.type === 'ai')) assignRoles();
   for (const p of G.p) {
     const c = p.ctrl;
-    if (c.type === 'key') p.input = c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
+    if (c.type === 'key') p.input = mode === 'tas' ? tasKeys() : c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
     else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
+    else if (p.diff === SALVADOR) salThink(p, dt);
     else aiThink(p, dt);
   }
 }
@@ -1230,13 +1465,16 @@ function applySnap(d) {
 // ================= AUDIO =================
 let AC = null;
 const ac = () => AC || (AC = new (window.AudioContext || window.webkitAudioContext)());
+// Every sound goes through one gain node, so a video export can record the game's sound too.
+let MASTER = null;
+const out = () => { const a = ac(); if (!MASTER) { MASTER = a.createGain(); MASTER.connect(a.destination); } return MASTER; };
 function tone(f, dur, type = 'sine', vol = 0.15, f2 = 0, delay = 0) {
   try {
     const a = ac(), t = a.currentTime + delay, o = a.createOscillator(), gn = a.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(gn).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(gn).connect(out()); o.start(t); o.stop(t + dur + 0.02);
   } catch (e) {}
 }
 function noise(dur, vol, freq, q = 1, attack = 0.005) {
@@ -1247,7 +1485,7 @@ function noise(dur, vol, freq, q = 1, attack = 0.005) {
     src.buffer = buf; flt.type = 'bandpass'; flt.frequency.value = freq; flt.Q.value = q;
     gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + attack);
     gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(flt).connect(gn).connect(a.destination); src.start(t);
+    src.connect(flt).connect(gn).connect(out()); src.start(t);
   } catch (e) {}
 }
 let lastBounce = 0;
@@ -1270,6 +1508,7 @@ const SFX = {
 function playEvent([type, x, y]) {
   if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(SFX, type)) return;
   x = +x || 0; y = +y || 0;
+  rpEvent([type, x, y]);
   SFX[type]();
   if (type === 'kick' || type === 'head') burst(x, y, 6, ['#fff', '#ddd'], 160);
   if (type === 'fire') burst(x, y, 22, ['#ffd23f', '#ff7b00', '#ff3b00'], 320);
@@ -1651,7 +1890,8 @@ function drawOffscreenBall() {
   const b = G.ball, vw = W / cam.z;
   if (b.x >= cam.x && b.x <= cam.x + vw) return;
   const left = b.x < cam.x, x = left ? 20 : W - 20;
-  const y = clamp(b.y * cam.z + H * (1 - cam.z), 90, H - 60);
+  const top = cam.top != null ? cam.top : H - H / cam.z;
+  const y = clamp((b.y - top) * cam.z, 90, H - 60);
   ctx.fillStyle = 'rgba(10,14,28,.65)'; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath();
   if (left) { ctx.moveTo(x - 9, y); ctx.lineTo(x + 3, y - 8); ctx.lineTo(x + 3, y + 8); }
@@ -1685,16 +1925,24 @@ function drawBanner() {
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
+// Render scale: 1 normally (960x540); a video export draws at 2 (1920x1080).
+let RS = 1;
+function setRenderScale(s) { RS = s; cv.width = W * s; cv.height = H * s; }
 function render() {
   const wd = G ? world : getWorld(W), fw = wd.fw;
   const z = G ? cam.z : 1, cx = G ? cam.x : 0;
+  // world y at the top of the screen: normally the field's bottom stays pinned to the screen's
+  // bottom; replay cameras (follow, freecam) can move it
+  const top = G && cam.top != null ? cam.top : H - H / z;
   const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
   // world space: screen = (world - camera) * zoom, with the bottom of the field pinned to the bottom of the screen
-  ctx.setTransform(z, 0, 0, z, -cx * z + sx, H * (1 - z) + sy);
-  const vw = W / z, vh = H / z, vy = H - vh;
+  ctx.setTransform(z * RS, 0, 0, z * RS, (-cx * z + sx) * RS, (-top * z + sy) * RS);
+  const vw = W / z, vh = H / z, vy = top;
+  if (cx < 0 || vy < -SKY || cx + vw > fw) { ctx.fillStyle = '#0d1120'; ctx.fillRect(cx, vy, vw, vh); }
   ctx.drawImage(wd.bg, cx, vy + SKY, vw, vh, cx, vy, vw, vh);
   drawCrowd(wd.crowd, cx, vw);
   drawGoalBack(0, fw); drawGoalBack(1, fw);
+  if (G) { if (mode === 'replay') rvDrawWorld(); else if (mode === 'tas') tasDrawWorld(); else drawBallPath(); }
   if (G) {
     // Name tags of players standing close together (teammates can overlap) are stacked, not overprinted.
     const byX = [...G.p].sort((a, c) => a.x - c.x);
@@ -1719,14 +1967,1075 @@ function render() {
     ctx.globalAlpha = 1;
   }
   // screen space
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(RS, 0, 0, RS, 0, 0);
   if (G) {
     drawOffscreenBall();
     drawHUD();
     drawMinimap();
     drawToasts();
     drawBanner();
+    if (mode === 'replay') rvDrawScreen();
+    if (mode === 'tas') tasDrawScreen();
   }
+}
+
+// ================= RECORDER =================
+// Records your 1v1 matches vs the CPU so a CPU can be trained on how you play. Every physics
+// step stores the keys you held; every other step (60 a second) stores the match state: ball,
+// you, the CPU, the phase and the clock. Matches are kept in this browser (IndexedDB) until you
+// download them from the vs-CPU setup screen. Nothing is sent anywhere.
+const REC_V = 1, REC_MIN = 20;          // format version; shortest match worth keeping (seconds of play)
+// State fields stored per frame, all rounded to whole numbers (Int16).
+const REC_FIELDS = ['ballX', 'ballY', 'ballVX', 'ballVY', 'ballFire',
+  'youX', 'youY', 'youVX', 'youVY', 'youFlags', 'youMeter', 'youStam', 'youKickMs',
+  'cpuX', 'cpuY', 'cpuVX', 'cpuVY', 'cpuFlags', 'cpuMeter', 'cpuStam', 'cpuKickMs',
+  'phase', 'clockDs'];
+const REC_PHASES = ['ready', 'play', 'goal', 'over'];
+let rec = null;                          // the match being recorded
+let recOn = true;
+try { recOn = localStorage.getItem('bhk-rec-on') !== '0'; } catch (e) {}
+const recInfo = { n: 0, secs: 0 };      // what's saved so far
+
+function recDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no IndexedDB'));
+    const q = indexedDB.open('bhk-recordings', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('matches', { autoIncrement: true });
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function recAll() {
+  const db = await recDb();
+  return new Promise((res, rej) => {
+    const q = db.transaction('matches').objectStore('matches').getAll();
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+async function recTx(fn) {
+  const db = await recDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('matches', 'readwrite');
+    fn(tx.objectStore('matches'));
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function recRefresh() {
+  try { const all = await recAll(); recInfo.n = all.length; recInfo.secs = all.reduce((a, m) => a + m.playSecs, 0); }
+  catch (e) { recInfo.n = -1; }
+  if (!$('setup').hidden) renderSetup();
+}
+
+function recStart() {
+  rec = null;
+  if (!recOn || mode !== 'cpu' || !G || G.n !== 1) return;
+  const me = G.p.find(p => p.ctrl.type === 'key');
+  if (!me) return;
+  rec = { me: me.i, cpu: 1 - me.i, steps: 0, playSteps: 0, keys: [], state: [], goals: [], started: new Date().toISOString() };
+}
+const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0);
+const recPl = p => [p.x, p.y, p.vx, p.vy, recFlags(p), p.meter, p.stam, p.kickT * 1000];
+// After every physics step.
+function recStep() {
+  if (!rec || !G) return;
+  const g = G, me = g.p[rec.me], cpu = g.p[rec.cpu], k = me.input;
+  rec.keys.push(k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4);
+  if (rec.steps % 2 === 0) {
+    const b = g.ball;
+    for (const v of [b.x, b.y, b.vx, b.vy, b.fire > 0 ? 1 : 0, ...recPl(me), ...recPl(cpu), REC_PHASES.indexOf(g.phase), g.time * 10])
+      rec.state.push(Math.round(v));
+  }
+  if (g.phase === 'play') rec.playSteps++;
+  rec.steps++;
+}
+function recGoal(side) { if (rec) rec.goals.push([rec.steps, side === G.p[rec.me].side ? 'you' : 'cpu']); }
+// Save the match (also a match you leave early, if it had enough play in it).
+function recFinish() {
+  const r = rec; rec = null;
+  if (!r || r.playSteps * STEP < REC_MIN) return;
+  const g = G, me = g.p[r.me];
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); };
+  const m = { v: REC_V, game: VERSION, started: r.started, name: me.name, side: me.side, cpuLevel: DIFF_NAMES[g.settings.diff],
+    settings: { ...g.settings }, fieldW: FW, step: STEP, stateEvery: 2, fields: REC_FIELDS, phases: REC_PHASES,
+    keys: b64(new Uint8Array(r.keys)), state: b64(new Uint8Array(new Int16Array(r.state).buffer)),
+    steps: r.steps, playSecs: Math.round(r.playSteps * STEP), goals: r.goals, score: { you: g.score[me.side], cpu: g.score[1 - me.side] },
+    finished: g.phase === 'over' };
+  recInfo.n++; recInfo.secs += m.playSecs; g.recSaved = true;
+  recTx(st => st.add(m)).catch(() => {}).then(recRefresh);
+}
+async function recDownload() {
+  const all = await recAll();
+  const file = { format: 'bighead-kickoff-recordings', v: REC_V,
+    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16 },
+    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16 }, matches: all };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  a.download = `bighead-plays-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function renderRec(on) {
+  const el = $('recBox');
+  el.hidden = !on;
+  if (!on) return;
+  const saved = recInfo.n < 0 ? 'This browser can\'t store recordings.'
+    : recInfo.n ? `<b>${recInfo.n} match${recInfo.n === 1 ? '' : 'es'}</b> saved (${Math.round(recInfo.secs / 60)} min of play).` : 'No matches saved yet.';
+  el.innerHTML = `<b>🎥 Record my plays</b> <span class="seg" style="display:inline-flex;width:120px;vertical-align:middle;margin-left:6px">` +
+    `<button id="bRecOn" class="${recOn ? 'on' : ''}">On</button><button id="bRecOff" class="${recOn ? '' : 'on'}">Off</button></span><br>` +
+    `Your 1v1 matches vs the CPU are recorded in this browser for training a CPU on how you play${settings.teamSize > 1 ? ' (not team games)' : ''}. ${saved}` +
+    (recInfo.n > 0 ? '<div class="row"><button class="green" id="bRecDl">Download recordings</button><button class="ghost" id="bRecDel">Delete all</button></div>' : '');
+  $('bRecOn').onclick = () => { recOn = true; try { localStorage.setItem('bhk-rec-on', '1'); } catch (e) {} renderSetup(); };
+  $('bRecOff').onclick = () => { recOn = false; try { localStorage.setItem('bhk-rec-on', '0'); } catch (e) {} renderSetup(); };
+  if (recInfo.n > 0) {
+    $('bRecDl').onclick = () => recDownload().catch(e => alert('Download failed: ' + e.message));
+    const del = $('bRecDel');
+    del.onclick = () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sure? Click again'; return; }
+      recTx(st => st.clear()).catch(() => {}).then(recRefresh);
+    };
+  }
+}
+
+// ================= REPLAYS =================
+// Every match this computer plays or hosts is recorded for replays: 30 times a second the ball,
+// every player (position, speed, kick, stun, sprint, power, stamina, emote and the keys they held)
+// and the scoreboard, plus the match's sounds and effects. Online guests record what they see; the
+// host doesn't send other players' keys, so a guest's replay works them out from how each player
+// moved. The newest RP_KEEP replays are kept in this browser (IndexedDB).
+const RP_V = 1, RP_HZ = 30, RP_KEEP = 20, RP_MIN = 10;
+const RP_GF = 7;    // per frame: score blue, score red, clock x10, phase, golden goal, banner, banner time x100
+const RP_BF = 6;    // ball: x, y, vx, vy, fire x100, spin x1000
+const RP_PF = 11;   // per player: x, y, vx, vy, kick ms, flags, power, stamina, emote+1, emote time x10, keys
+const RP_PHASES = ['ready', 'play', 'goal', 'over'];
+const RP_BANNERS = ['', 'READY', 'GO!', 'GOAL!', 'GOLDEN GOAL', 'FULL TIME'];
+const RP_KEYS = [['l', 1, '◀'], ['r', 2, '▶'], ['j', 4, '▲'], ['k', 8, 'K'], ['s', 16, '⇧']];
+let rp = null;                        // the match being recorded
+let lastReplay = null;                // the last saved replay (for "Watch replay" on the full-time screen)
+
+function rpDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('This browser can\'t store replays.'));
+    const q = indexedDB.open('bhk-replays', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('replays', { keyPath: 'id', autoIncrement: true });
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function rpStore(fn, write) {
+  const db = await rpDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('replays', write ? 'readwrite' : 'readonly'), st = tx.objectStore('replays');
+    let out; const q = fn(st);
+    if (q) q.onsuccess = () => { out = q.result; };
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error);
+  });
+}
+const rpList = () => rpStore(st => st.getAll());
+const rpGet = id => rpStore(st => st.get(id));
+const rpDelete = id => rpStore(st => st.delete(id), true);
+async function rpPut(m) {
+  const id = await rpStore(st => st.add(m), true);
+  m.id = id;
+  // keep the newest RP_KEEP
+  const keys = await rpStore(st => st.getAllKeys());
+  for (const k of keys.slice(0, Math.max(0, keys.length - RP_KEEP))) await rpDelete(k);
+  return m;
+}
+
+function rpStart() {
+  rp = null;
+  if (!G || mode === 'tas') return;   // a TAS run rewinds and branches: it isn't one match to replay
+  const guest = net.role === 'guest';
+  const local = G.p.filter(p => guest ? p.i === net.mySlot : p.ctrl.type === 'key').map(p => p.i);
+  rp = { guest, local, data: [], ev: [], frames: 0, acc: G.p.map(() => 0), since: 0, playFrames: 0,
+    started: new Date().toISOString(), mode, matchId: G.matchId };
+}
+// Keys a player held. On a computer that runs the match they're known; a guest works them out.
+function rpKeysOf(p) {
+  if (!rp.guest) { const k = p.input || ZERO_IN; return k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4; }
+  const dir = p.side ? -1 : 1;
+  let k = 0;
+  if (p.vx < -20) k |= 1; else if (p.vx > 20) k |= 2;
+  if (p.vy < -JUMP * 0.5 && (p.rpVy === undefined || p.vy < p.rpVy - 150)) k |= 4;   // a jump just started
+  if (p.kickT > KICK_T - 0.06) k |= 8;
+  if (p.sprinting) k |= 16;
+  p.rpVy = p.vy;
+  return k;
+}
+// After each physics step on a computer that runs the match (guests: from the draw loop).
+function rpStep(dt) {
+  if (!rp || !G) return;
+  for (const p of G.p) rp.acc[p.i] |= rpKeysOf(p);
+  rp.since += dt;
+  if (rp.since < 1 / RP_HZ - 1e-6) return;
+  rp.since -= 1 / RP_HZ;
+  if (rp.since > 1 / RP_HZ) rp.since = 0;     // a long stall: don't try to catch up
+  const g = G, b = g.ball, d = rp.data;
+  const bi = Math.max(0, RP_BANNERS.indexOf(g.banner));
+  d.push(g.score[0], g.score[1], g.time * 10, RP_PHASES.indexOf(g.phase), g.golden ? 1 : 0, bi, Math.max(0, g.bannerT) * 100,
+    b.x, b.y, b.vx, b.vy, Math.max(0, b.fire) * 100, (b.spin % (Math.PI * 2)) * 1000);
+  for (const p of g.p) {
+    d.push(p.x, p.y, p.vx, p.vy, p.kickT * 1000, (p.onGround ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.sprinting ? 4 : 0),
+      p.meter, p.stam, (p.emoteT > 0 ? p.emote + 1 : 0), Math.max(0, p.emoteT) * 10, rp.acc[p.i]);
+    rp.acc[p.i] = 0;
+  }
+  rp.frames++;
+  if (g.phase === 'play') rp.playFrames++;
+  if (g.phase === 'over' && !rp.overAt) rp.overAt = rp.frames;
+  if (rp.overAt && rp.frames - rp.overAt > RP_HZ * 2) rpFinish();   // two seconds of the full-time scene
+}
+function rpEvent(e) { if (rp && rp.frames) rp.ev.push([rp.frames - 1, e[0], Math.round(e[1] || 0), Math.round(e[2] || 0)]); }
+const b64enc = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); };
+const b64dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function rpFinish() {
+  const r = rp; rp = null;
+  if (!r || !G || r.playFrames < RP_HZ * RP_MIN) return;
+  const g = G, n = g.n;
+  const title = mode === 'cpu' ? `${n}v${n} vs CPU (${DIFF_NAMES[g.settings.diff]})` : mode === 'local' ? `${n}v${n} local` : `${n}v${n} online${r.guest ? '' : ' (host)'}`;
+  const m = { v: RP_V, game: VERSION, date: r.started, title, mode: r.mode, n, fieldW: FW, settings: { ...g.settings }, hz: RP_HZ,
+    players: g.p.map(p => ({ name: p.name, side: p.side, slot: p.slot, local: r.local.includes(p.i), bot: p.ctrl.type === 'ai' })),
+    frames: r.frames, data: b64enc(new Uint8Array(new Int16Array(r.data.map(v => clamp(Math.round(v), -32768, 32767))).buffer)),
+    ev: r.ev, score: [...g.score], keysKnown: !r.guest };
+  lastReplay = m;
+  rpPut(m).catch(() => {});
+}
+
+// ---------- viewer ----------
+const RV_SPEEDS = [0.25, 0.5, 1, 2, 4];
+const rv = { m: null, d: null, stride: 0, t: 0, dur: 0, playing: true, speed: 1, view: 'auto', zoom: 1,
+  free: { x: 0, top: 0, z: 1 }, show: { path: true, trails: true, keys: true }, lastF: -1, exporting: null, drag: null };
+function rvOpen(m) {
+  try {
+    rv.d = new Int16Array(b64dec(m.data).buffer);
+  } catch (e) { alert('This replay file is damaged.'); return; }
+  rv.m = m; rv.stride = RP_GF + RP_BF + RP_PF * m.players.length;
+  if (rv.d.length < rv.stride * 2) { alert('This replay is empty.'); return; }
+  rv.frames = Math.floor(rv.d.length / rv.stride); rv.dur = (rv.frames - 1) / m.hz;
+  closeNet(); hideAll();
+  mode = 'replay';
+  FW = m.fieldW; world = getWorld(FW);
+  const n = m.n;
+  G = { settings: { ...DEFAULTS, ...m.settings }, n, matchId: 0, events: [], winner: -1, chaser: [-1, -1],
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    p: m.players.map((q, i) => {
+      const team = q.side, k = q.slot;
+      return { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true, kickT: 0, meter: 0, stam: 100, stun: 0,
+        sprinting: false, emote: -1, emoteT: 0, keys: 0, name: q.name, ctrl: { type: q.local ? 'key' : 'ai' },
+        look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length] };
+    }),
+    score: [0, 0], time: 0, phase: 'ready', golden: false, banner: '', bannerT: 0 };
+  rv.t = 0; rv.playing = true; rv.lastF = -1; rv.view = 'auto'; rv.zoom = 1; cam.top = null; cam.snap = true;
+  particles = []; trail = []; toasts = []; shake = 0; cheer = 0;
+  rvApply();
+  $('replayBar').hidden = false;
+  rvBuildBar();
+  fit();
+}
+function rvClose(toList) {
+  rvStopExport(true);
+  $('replayBar').hidden = true;
+  cam.top = null; rv.m = null; rv.d = null;
+  if (toList) { mode = 'menu'; G = null; particles = []; trail = []; fit(); openReplays(); } else toMenu();
+}
+// Value of field `o` in frame `f`.
+const rvAt = (f, o) => rv.d[f * rv.stride + o];
+// Set G from the replay at time rv.t, blending between the two nearest frames.
+function rvApply() {
+  const fx = clamp(rv.t * rv.m.hz, 0, rv.frames - 1), f0 = Math.floor(fx), f1 = Math.min(f0 + 1, rv.frames - 1), a = fx - f0;
+  const lerp = (o, jump) => { const v0 = rvAt(f0, o), v1 = rvAt(f1, o); return Math.abs(v1 - v0) > jump ? v0 : v0 + (v1 - v0) * a; };
+  const g = G;
+  g.score = [rvAt(f0, 0), rvAt(f0, 1)]; g.time = lerp(2, 50) / 10; g.phase = RP_PHASES[rvAt(f0, 3)] || 'play';
+  g.golden = !!rvAt(f0, 4); g.banner = RP_BANNERS[rvAt(f0, 5)] || ''; g.bannerT = lerp(6, 100) / 100;
+  const b = g.ball, bo = RP_GF;
+  b.x = lerp(bo, 300); b.y = lerp(bo + 1, 300); b.vx = rvAt(f0, bo + 2); b.vy = rvAt(f0, bo + 3);
+  b.fire = rvAt(f0, bo + 4) / 100; b.spin = rvAt(f0, bo + 5) / 1000;
+  g.p.forEach((p, i) => {
+    const o = RP_GF + RP_BF + i * RP_PF, fl = rvAt(f0, o + 5);
+    p.x = lerp(o, 200); p.y = lerp(o + 1, 200); p.vx = rvAt(f0, o + 2); p.vy = rvAt(f0, o + 3);
+    p.kickT = lerp(o + 4, 300) / 1000; p.onGround = !!(fl & 1); p.stun = fl & 2 ? 1 : 0; p.sprinting = !!(fl & 4);
+    p.meter = rvAt(f0, o + 6); p.stam = rvAt(f0, o + 7); p.emote = rvAt(f0, o + 8) - 1; p.emoteT = lerp(o + 9, 20) / 10;
+    p.keys = rvAt(f0, o + 10);
+  });
+  return f0;
+}
+// Called every animation frame while a replay is open.
+function rvTick(dt) {
+  if (!rv.m) return;
+  if (rv.playing) {
+    rv.t += dt * rv.speed;
+    if (rv.t >= rv.dur) { rv.t = rv.dur; rv.playing = false; if (rv.exporting) rvStopExport(); }
+  }
+  const f = rvApply();
+  // sounds and effects for the frames just played (not when skipping around, not at high speed)
+  if (rv.playing && f > rv.lastF && f - rv.lastF < 8) {
+    for (const e of rv.m.ev) if (e[0] > rv.lastF && e[0] <= f) {
+      if (rv.speed <= 2) playEvent([e[1], e[2], e[3]]);
+      else if (e[1] === 'goal') { cheer = 3; }
+    }
+  }
+  rv.lastF = f;
+  rvCamera(dt);
+  rvSyncBar();
+}
+function rvCamera(dt) {
+  const v = rv.view;
+  if (v === 'auto') { cam.top = null; updateCamera(dt); return; }
+  if (v === 'free') { Object.assign(cam, { x: rv.free.x, top: rv.free.top, z: rv.free.z }); return; }
+  // follow the ball or a player, at the chosen zoom
+  const tgt = v === 'ball' ? G.ball : G.p[+v] || G.ball;
+  const z = rv.zoom, vw = W / z, vh = H / z;
+  const ty = v === 'ball' ? tgt.y : tgt.y - HEAD_OFF / 2;
+  const xT = vw >= FW ? (FW - vw) / 2 : clamp(tgt.x - vw / 2, 0, FW - vw);
+  const topT = vh >= H ? H - vh : clamp(ty - vh / 2, -SKY, H - vh);
+  const k = cam.snap ? 1 : Math.min(1, dt * 6);
+  cam.z += (z - cam.z) * k; cam.x += (xT - cam.x) * k;
+  const top0 = cam.top == null ? H - H / cam.z : cam.top;
+  cam.top = top0 + (topT - top0) * k; cam.snap = false;
+}
+function rvSeek(t) {
+  rv.t = clamp(t, 0, rv.dur); rv.lastF = Math.floor(rv.t * rv.m.hz);
+  particles = []; trail = []; shake = 0;
+  if (rv.t >= rv.dur) rv.playing = false;
+}
+// Screen pixel (canvas units) -> world point.
+function rvToWorld(sx, sy) {
+  const z = cam.z, top = cam.top == null ? H - H / z : cam.top;
+  return { x: cam.x + sx / z, y: top + sy / z };
+}
+function rvFreeFromCam() {
+  rv.free = { x: cam.x, top: cam.top == null ? H - H / cam.z : cam.top, z: cam.z };
+}
+function rvFreeClamp() {
+  const f = rv.free, vw = W / f.z, vh = H / f.z;
+  f.x = vw >= FW ? (FW - vw) / 2 : clamp(f.x, 0, FW - vw);
+  f.top = vh >= H + SKY ? H - vh : clamp(f.top, -SKY, H - vh);
+}
+function rvSetView(v) {
+  if (v === 'free') rvFreeFromCam();
+  rv.view = v; rvBuildBar();
+}
+function rvZoom(factor, sx = W / 2, sy = H / 2) {
+  if (rv.view === 'auto') rvSetView('free');
+  if (rv.view === 'free') {
+    const before = rvToWorld(sx, sy), f = rv.free;
+    f.z = clamp(f.z * factor, Math.max(0.3, W / FW * 0.8), 3);
+    f.x = before.x - sx / f.z; f.top = before.y - sy / f.z;
+    rvFreeClamp();
+  } else rv.zoom = clamp(rv.zoom * factor, Math.max(0.3, W / FW * 0.8), 3);
+}
+// Freecam keys are read every frame: WASD / arrows pan, Q / E zoom.
+function rvKeysHeld(dt) {
+  if (!rv.m) return;
+  const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const dz = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  if (!dx && !dy && !dz) return;
+  if (rv.view !== 'free') rvSetView('free');
+  const f = rv.free, sp = 700 / f.z * dt;
+  f.x += dx * sp; f.top += dy * sp;
+  if (dz) rvZoom(Math.pow(1.8, dz * dt));
+  rvFreeClamp();
+}
+function rvKey(e) {
+  const c = e.code;
+  if (c === 'Escape') { if (rv.exporting) rvStopExport(true); else rvClose(true); }
+  else if (c === 'Space') rvTogglePlay();
+  else if (c === 'KeyJ') rvSeek(rv.t - 5);
+  else if (c === 'KeyL') rvSeek(rv.t + 5);
+  else if (c === 'Comma') { rv.playing = false; rvSeek(rv.t - 1 / rv.m.hz); }
+  else if (c === 'Period') { rv.playing = false; rvSeek(rv.t + 1 / rv.m.hz); }
+  else if (c === 'BracketLeft' || c === 'BracketRight') {
+    const i = RV_SPEEDS.indexOf(rv.speed) + (c === 'BracketLeft' ? -1 : 1);
+    if (i >= 0 && i < RV_SPEEDS.length) { rv.speed = RV_SPEEDS[i]; rvBuildBar(); }
+  }
+  else if (c === 'KeyC') { const vs = rvViews().map(x => x[0]); rvSetView(vs[(vs.indexOf(rv.view) + 1) % vs.length]); }
+  else if (c === 'Digit0' || c === 'KeyR') { rv.zoom = 1; if (rv.view === 'free') rvSetView('auto'); }
+}
+function rvTogglePlay() {
+  if (rv.exporting) return;
+  if (!rv.playing && rv.t >= rv.dur) rvSeek(0);
+  rv.playing = !rv.playing; rvSyncBar(true);
+}
+const fmtClock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function rvViews() {
+  const out = [['auto', 'Auto camera'], ['ball', 'Follow the ball']];
+  rv.m.players.forEach((q, i) => out.push([String(i), `Spectate ${q.name}${q.local ? ' (you)' : ''}`]));
+  out.push(['free', 'Freecam']);
+  return out;
+}
+function rvBuildBar() {
+  const el = $('replayBar'), m = rv.m;
+  if (!m) return;
+  const seg = (items, cur, attr) => items.map(([v, t]) => `<button data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('');
+  el.innerHTML =
+    `<div class="rvRow"><button id="rvPlay" class="rvBtn" title="Play / pause (Space)"></button>` +
+    `<button class="rvBtn" id="rvBack" title="Back 5 s (J)">-5s</button><button class="rvBtn" id="rvFwd" title="Forward 5 s (L)">+5s</button>` +
+    `<input type="range" id="rvSeek" min="0" max="${m.frames - 1}" step="1"><span id="rvTime" class="rvTime"></span></div>` +
+    `<div class="rvRow"><span class="rvLab">Speed</span><span class="seg rvSeg">${seg(RV_SPEEDS.map(s => [s, s === 0.25 ? '¼×' : s === 0.5 ? '½×' : s + '×']), rv.speed, 'speed')}</span>` +
+    `<select id="rvView" title="Camera (C)">${rvViews().map(([v, t]) => `<option value="${v}"${v === rv.view ? ' selected' : ''}></option>`).join('')}</select>` +
+    `<span class="seg rvSeg" id="rvToggles"></span>` +
+    `<button class="rvBtn green" id="rvExport">🎬 Export video</button><button class="rvBtn" id="rvExit" title="Esc">✕</button></div>` +
+    `<div class="rvHint" id="rvHint"></div>`;
+  // option labels are player names: set as text, not HTML
+  [...el.querySelectorAll('#rvView option')].forEach((o, i) => { o.textContent = rvViews()[i][1]; });
+  // overlay toggles (rebuilt so "on" shows correctly)
+  const tg = $('rvToggles');
+  for (const [k, t] of [['path', 'Ball path'], ['trails', 'Trails'], ['keys', 'Keys']]) {
+    const b = document.createElement('button'); b.textContent = t; b.className = rv.show[k] ? 'on' : '';
+    b.onclick = () => { rv.show[k] = !rv.show[k]; rvBuildBar(); }; tg.appendChild(b);
+  }
+  el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { rv.speed = +b.dataset.speed; rvBuildBar(); });
+  $('rvPlay').onclick = rvTogglePlay;
+  $('rvBack').onclick = () => rvSeek(rv.t - 5);
+  $('rvFwd').onclick = () => rvSeek(rv.t + 5);
+  $('rvSeek').oninput = e => { if (!rv.exporting) rvSeek(+e.target.value / m.hz); };
+  $('rvView').onchange = e => { rvSetView(e.target.value); e.target.blur(); };
+  $('rvExport').onclick = () => rv.exporting ? rvStopExport() : rvStartExport();
+  $('rvExit').onclick = () => rvClose(true);
+  el.querySelectorAll('button,select').forEach(b => b.addEventListener('mouseup', () => b.blur()));   // keep Space for play/pause
+  rvSyncBar(true);
+}
+function rvSyncBar(force) {
+  const m = rv.m;
+  if (!m || $('replayBar').hidden) return;
+  const f = Math.round(rv.t * m.hz);
+  if (force || rv.lastBar !== f) {
+    rv.lastBar = f;
+    $('rvSeek').value = f;
+    $('rvTime').textContent = `${fmtClock(rv.t)} / ${fmtClock(rv.dur)}`;
+    $('rvPlay').textContent = rv.playing ? '⏸' : '▶';
+    const ex = rv.exporting;
+    $('rvExport').textContent = ex ? `■ Stop (${Math.round(100 * (rv.t - ex.t0) / Math.max(0.01, rv.dur - ex.t0))}%)` : '🎬 Export video';
+    $('rvHint').textContent = ex ? 'Recording video in real time: keep this tab open and in front until it finishes.'
+      : (m.keysKnown ? '' : 'Keys are worked out from movement (online guest replay). ') +
+        'Space play/pause · J / L ±5 s · , . frame step · [ ] speed · C camera · click a player to spectate · drag / wheel / WASD / Q E: freecam';
+  }
+}
+
+// ---------- replay overlays: ball path, player trails, keys ----------
+function rvDrawWorld() {
+  if (!rv.m) return;
+  const hz = rv.m.hz, f = Math.floor(rv.t * hz), bo = RP_GF;
+  if (rv.show.trails) {
+    // each player's path over the last 2 s
+    const back = Math.round(hz * 2);
+    G.p.forEach((p, i) => {
+      const o = RP_GF + RP_BF + i * RP_PF;
+      ctx.strokeStyle = TEAM[p.side].main; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let k = Math.max(0, f - back) + 1; k <= f; k++) {
+        const x0 = rvAt(k - 1, o), y0 = rvAt(k - 1, o + 1) - 40, x1 = rvAt(k, o), y1 = rvAt(k, o + 1) - 40;
+        if (Math.abs(x1 - x0) > 200) continue;
+        ctx.globalAlpha = 0.6 * (1 - (f - k) / back);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+  if (rv.show.path) {
+    // the ball: where it has been (1 s) and where it really goes next (1.5 s)
+    const from = Math.max(0, f - hz), to = Math.min(rv.frames - 1, f + Math.round(hz * 1.5));
+    for (let k = from; k <= to; k++) {
+      const x = rvAt(k, bo), y = rvAt(k, bo + 1);
+      if (k > from && Math.abs(x - rvAt(k - 1, bo)) > 300) continue;
+      const past = k <= f, age = past ? (f - k) / hz : (k - f) / (hz * 1.5);
+      ctx.globalAlpha = past ? 0.45 * (1 - age) : 0.85 * (1 - age);
+      ctx.fillStyle = past ? '#ffffff' : '#ffd23f';
+      ctx.beginPath(); ctx.arc(x, y, past ? 3 : 4, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawKeyCaps(x, y, bits, s = 1) {
+  RP_KEYS.forEach(([, bit, label], i) => {
+    const on = bits & bit, kx = x + i * 21 * s;
+    ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,.16)'; rrect(kx, y, 18 * s, 18 * s, 4 * s); ctx.fill();
+    ctx.fillStyle = on ? '#2a1a00' : 'rgba(255,255,255,.55)';
+    ctx.font = `800 ${11 * s}px Segoe UI`; ctx.textAlign = 'center'; ctx.fillText(label, kx + 9 * s, y + 13 * s);
+  });
+}
+function rvDrawScreen() {
+  if (!rv.m) return;
+  // replay badge
+  ctx.font = '800 13px Segoe UI'; ctx.textAlign = 'left';
+  const label = `▶ REPLAY${rv.speed !== 1 ? ' ' + rv.speed + '×' : ''}${rv.view === 'free' ? ' · FREECAM' : /^\d+$/.test(rv.view) ? ' · ' + G.p[+rv.view].name.toUpperCase() : ''}`;
+  const w = ctx.measureText(label).width + 20;
+  ctx.fillStyle = 'rgba(200,30,40,.85)'; rrect(12, 12, w, 24, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, 22, 29);
+  if (!rv.show.keys) return;
+  // keys held by each player
+  const rows = G.p.length, top = 46;
+  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(8, top - 8, 214, rows * 22 + 10, 10); ctx.fill();
+  G.p.forEach((p, i) => {
+    const y = top + i * 22;
+    ctx.fillStyle = TEAM[p.side].main; ctx.beginPath(); ctx.arc(20, y + 9, 5, 0, 7); ctx.fill();
+    ctx.font = '700 11px Segoe UI'; ctx.textAlign = 'left'; ctx.fillStyle = p.ctrl.type === 'key' ? '#ffd23f' : '#fff';
+    ctx.fillText(p.name.length > 9 ? p.name.slice(0, 8) + '…' : p.name, 30, y + 13);
+    drawKeyCaps(112, y, p.keys, 0.95);
+  });
+}
+
+// ---------- video export (canvas + game sounds, real time) ----------
+function rvPickMime() {
+  if (!window.MediaRecorder) return null;
+  for (const t of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (MediaRecorder.isTypeSupported(t)) return t;
+  return null;
+}
+function rvStartExport() {
+  const mime = rvPickMime();
+  if (!mime || !cv.captureStream) { alert('This browser can\'t record video. Try Chrome or Edge.'); return; }
+  if (rv.t >= rv.dur - 0.5) rvSeek(0);
+  setRenderScale(2);                       // record at 1920x1080
+  const stream = cv.captureStream(60);
+  let audioDest = null;
+  try { const a = ac(); audioDest = a.createMediaStreamDestination(); out().connect(audioDest); stream.addTrack(audioDest.stream.getAudioTracks()[0]); } catch (e) { audioDest = null; }
+  const chunks = [], mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8e6 });
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const ex = { mr, chunks, mime, audioDest, t0: rv.t, cancel: false };
+  mr.onstop = () => {
+    try { if (audioDest) out().disconnect(audioDest); } catch (e) {}
+    if (ex.cancel || !chunks.length) return;
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type: mime.split(';')[0] }));
+    a.download = `bighead-replay-${(rv.m ? rv.m.date : new Date().toISOString()).slice(0, 19).replace(/[T:]/g, '-')}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  rv.exporting = ex; rv.playing = true; rv.lastF = Math.floor(rv.t * rv.m.hz);
+  mr.start(500);
+  rvSyncBar(true);
+}
+function rvStopExport(cancel) {
+  const ex = rv.exporting;
+  if (!ex) return;
+  rv.exporting = null; ex.cancel = !!cancel;
+  try { ex.mr.stop(); } catch (e) {}
+  setRenderScale(1);
+  if (rv.m) rvSyncBar(true);
+}
+
+// ---------- replay list ----------
+async function openReplays() {
+  show('replays');
+  const el = $('rpList');
+  el.textContent = 'Loading…';
+  let all;
+  try { all = await rpList(); } catch (e) { el.textContent = e.message || 'Replays aren\'t available in this browser.'; return; }
+  el.innerHTML = '';
+  if (!all.length) { el.textContent = 'No replays yet. Every match you play is saved here (the newest ' + RP_KEEP + ').'; return; }
+  for (const m of all.reverse()) {
+    const row = document.createElement('div'); row.className = 'rpItem';
+    const info = document.createElement('div'); info.className = 'rpInfo';
+    const names = [0, 1].map(s => m.n === 1 ? m.players.find(q => q.side === s).name : TEAM[s].name);
+    const tt = document.createElement('b'); tt.textContent = `${names[0]} ${m.score[0]}–${m.score[1]} ${names[1]}`;
+    const sub = document.createElement('div'); sub.className = 'rpSub';
+    sub.textContent = `${m.title} · ${fmtClock((m.frames - 1) / m.hz)} · ${new Date(m.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+    info.append(tt, sub);
+    const btns = document.createElement('div'); btns.className = 'rpBtns';
+    const mk = (t, cls, fn) => { const b = document.createElement('button'); b.textContent = t; b.className = cls; b.onclick = fn; btns.appendChild(b); return b; };
+    mk('▶ Watch', 'green', () => rvOpen(m));
+    mk('⬇', 'ghost', () => rpDownload(m)).title = 'Download the replay file';
+    const del = mk('🗑', 'ghost', async () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sure?'; return; }
+      await rpDelete(m.id).catch(() => {}); openReplays();
+    });
+    del.title = 'Delete';
+    row.append(info, btns); el.appendChild(row);
+  }
+}
+function rpDownload(m) {
+  const { id, ...data } = m;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'bighead-kickoff-replay', ...data })], { type: 'application/json' }));
+  a.download = `bighead-replay-${m.date.slice(0, 19).replace(/[T:]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function rpValid(m) {
+  return m && m.v === RP_V && typeof m.data === 'string' && Array.isArray(m.players) && m.players.length >= 2 && m.players.length <= 10 &&
+    m.players.every(q => q && typeof q.name === 'string' && (q.side === 0 || q.side === 1) && Number.isInteger(q.slot) && q.slot >= 0 && q.slot < 5) &&
+    Number.isInteger(m.n) && m.n * 2 === m.players.length && [960, 1440, 1920, 2560].includes(m.fieldW) && m.hz === RP_HZ &&
+    Array.isArray(m.ev) && Array.isArray(m.score) && Number.isInteger(m.frames);
+}
+async function rpImport(file) {
+  try {
+    const m = JSON.parse(await file.text());
+    if (m.format !== 'bighead-kickoff-replay' || !rpValid(m)) throw new Error('not a replay');
+    delete m.format;
+    m.players.forEach(q => { q.name = cleanName(q.name, 'Player'); });
+    m.title = cleanName(m.title, 'Replay').slice(0, 40); m.ev = m.ev.filter(e => Array.isArray(e) && typeof e[1] === 'string');
+    m.settings = sanitizeSettings(m.settings);
+    rvOpen(m);
+  } catch (e) { alert('That file isn\'t a Bighead Kickoff replay.'); }
+}
+
+// ================= BALL PATH (a setting on each computer) =================
+// Draws where the ball is going: the same physics as the game, run ahead without players, up to
+// a bounce-off-everything 1.6 s. "Path + my kick" also shows where your kick would send it when
+// the ball is in reach of your foot.
+const prefs = { path: 0 };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('bhk-prefs') || '{}')); } catch (e) {}
+prefs.path = [0, 1, 2].includes(prefs.path) ? prefs.path : 0;
+function setPref(k, v) { prefs[k] = v; try { localStorage.setItem('bhk-prefs', JSON.stringify(prefs)); } catch (e) {} }
+function predictBall(b0, secs) {
+  const b = { x: b0.x, y: b0.y, vx: b0.vx, vy: b0.vy, r: b0.r, fire: b0.fire };
+  const pts = [], dt = STEP;
+  let goal = -1, bounces = [];
+  for (let i = 0, n = Math.round(secs / dt); i < n; i++) {
+    b.vy += BALL_GRAV * dt;
+    if (b.fire <= 0) { const d = 1 - AIR_DRAG * dt; b.vx *= d; b.vy *= d; }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.fire > 0) b.fire -= dt;
+    if (b.y + b.r > GROUND) {
+      b.y = GROUND - b.r;
+      if (b.vy > 0) { if (b.vy > 140) bounces.push([b.x, GROUND]); b.vy = -b.vy * BALL_BOUNCE; }
+      if (Math.abs(b.vy) < 35) b.vy = 0;
+      b.vx *= 1 - GROUND_FRICTION * dt;
+      if (b.fire > 0 && Math.abs(b.vy) < 1) b.fire = 0;
+    }
+    if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.7; }
+    if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.7; }
+    if (b.x + b.r > FW) { b.x = FW - b.r; b.vx = -Math.abs(b.vx) * 0.7; }
+    collideRect(b, 0, GOAL_TOP, GOAL_W, BAR, 1, true);
+    collideRect(b, FW - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1, true);
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > BALL_MAX) { b.vx *= BALL_MAX / sp; b.vy *= BALL_MAX / sp; }
+    if (i % 2 === 0) pts.push([b.x, b.y]);
+    if (b.y > GOAL_TOP + BAR + 2 && (b.x < GOAL_W - b.r * 0.5 || b.x > FW - GOAL_W + b.r * 0.5)) { goal = b.x < FW / 2 ? 0 : 1; pts.push([b.x, b.y]); break; }
+    if (sp < 15 && b.y >= GROUND - b.r - 0.5) break;   // it has stopped
+  }
+  return { pts, goal, bounces };
+}
+function drawPath(res, color, dotted) {
+  const { pts, goal, bounces } = res, n = pts.length;
+  ctx.fillStyle = color;
+  for (let i = 2; i < n; i += dotted ? 3 : 2) {
+    ctx.globalAlpha = 0.85 * (1 - i / (n + 4));
+    ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], dotted ? 3.2 : 2.6, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 0.75; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  for (const [x, y] of bounces) { ctx.beginPath(); ctx.ellipse(x, y + 2, 9, 3, 0, 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (goal >= 0 && n) {
+    const [x, y] = pts[n - 1], pulse = 0.6 + 0.4 * Math.sin(timeNow * 10);
+    ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.stroke();
+    ctx.font = '900 13px Segoe UI'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText('GOAL', x, y - 22);
+    ctx.fillStyle = color; ctx.fillText('GOAL', x, y - 22); ctx.globalAlpha = 1;
+  }
+}
+function drawBallPath() {
+  if (!prefs.path || !G || G.phase === 'over' || G.phase === 'ready') return;
+  const b = G.ball;
+  drawPath(predictBall(b, 1.6), '#ffffff', false);
+  if (prefs.path < 2) return;
+  // where my kick would send it, if the ball is in reach of my foot
+  for (const p of myPlayers()) {
+    const dir = p.side ? -1 : 1, ahead = (b.x - p.x) * dir;
+    if (p.kickT > 0 || p.stun > 0 || ahead < -8 || ahead > 80 || b.y < p.y - 95) continue;
+    const fire = p.meter >= 100, kb = { ...b };
+    kb.vx = dir * (fire ? 1000 : 610) + p.vx * 0.3;
+    kb.vy = (fire ? -150 : b.y < p.y - 46 ? -400 : -300) + Math.min(0, p.vy * 0.3);
+    kb.fire = fire ? 1.6 : 0;
+    drawPath(predictBall(kb, 1.6), fire ? '#ff8c1a' : '#ffd23f', true);
+  }
+}
+
+// ================= TAS MODE =================
+// A vs-CPU match you play frame by frame (tool-assisted). It starts paused. Each frame is 1/60 s
+// (two physics steps) and uses the keys you hold when you advance it, plus any you latch on the
+// bar. Every frame is kept, so you can step back, scrub the timeline, branch off with other keys,
+// and keep 4 savestates. The match's randomness is seeded (G.rng), so a state always plays out the
+// same way: the trajectory drawn is the real future, from running the match itself ahead (CPU
+// included), assuming you keep holding the same keys.
+const TAS_FRAME = 1 / 60, TAS_STEPS = 2;          // one frame = two 120 Hz physics steps
+const TAS_KEEP = 12000;                            // frames kept for rewinding (over 3 minutes)
+const TAS_AHEAD = 120;                             // frames of trajectory shown (2 s)
+const TAS_SPEEDS = [0.125, 0.25, 0.5, 1];
+const TAS_LATCH = [['l', '◀', 'Left'], ['r', '▶', 'Right'], ['j', '▲', 'Jump'], ['k', 'K', 'Kick'], ['s', '⇧', 'Sprint']];
+const tas = { states: [], inps: [], evs: [], base: 0, c: 0, playing: false, speed: 0.5, acc: 0, pdt: 0,
+  latch: { ...ZERO_IN }, force: null, follow: false, slots: [null, null, null, null], ver: 0,
+  show: { path: true, kick: true, ghosts: true, info: true }, pred: null, predKey: '', barKey: '' };
+const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4;
+const tasClone = g => structuredClone(g);
+const tasLive = () => union(readSet(SET1), tas.latch);   // your keys: A D W Space/S Shift/E, plus latched ones
+const tasKeys = () => tas.force || tasLive();
+const tasFrameNo = () => tas.base + tas.c;
+
+function startTas() {
+  ac(); mode = 'tas';
+  newGame(settings, buildLocalSlots(settings, 'cpu'));
+  G.rng = (Math.random() * 4294967296) | 0;
+  Object.assign(tas, { states: [tasClone(G)], inps: [], evs: [], base: 0, c: 0, playing: false, acc: 0, pdt: 0,
+    latch: { ...ZERO_IN }, force: null, follow: false, slots: [null, null, null, null], pred: null, predKey: '' });
+  tas.ver++;
+  hideAll(); $('tasBar').hidden = false; tasBuildBar(); fit();
+}
+function tasClose() {
+  $('tasBar').hidden = true;
+  Object.assign(tas, { states: [], inps: [], evs: [], slots: [null, null, null, null], pred: null, playing: false });
+  mode = 'menu'; fit();
+}
+// The current state was changed in place (match settings): keep the timeline in step.
+function tasTouched() { tas.states[tas.c] = tasClone(G); tas.inps.length = tas.c; tas.evs.length = tas.c; tas.states.length = tas.c + 1; tas.ver++; }
+
+// One frame forward. If the timeline already has this frame with the same keys (or you're
+// following the recording), it just moves along it; otherwise it plays the frame with your keys
+// and drops the old future (a new branch).
+function tasAdvance() {
+  if (!G) return;
+  const inp = tasLive();
+  if (tas.c < tas.inps.length && (tas.follow || tas.inps[tas.c] === packKeys(inp))) {
+    for (const e of tas.evs[tas.c]) playEvent(e);
+    tasSeek(tas.c + 1, true); tas.pdt += TAS_FRAME; return;
+  }
+  tas.inps.length = tas.c; tas.evs.length = tas.c; tas.states.length = tas.c + 1;
+  tas.force = inp;
+  for (let s = 0; s < TAS_STEPS; s++) { gatherInputs(STEP); update(STEP); }
+  tas.force = null;
+  const evs = G.events; G.events = [];
+  for (const e of evs) playEvent(e);
+  tas.inps.push(packKeys(inp)); tas.evs.push(evs); tas.states.push(tasClone(G));
+  tas.c++; tas.pdt += TAS_FRAME; tas.ver++;
+  if (tas.states.length > TAS_KEEP + 600) {   // forget the oldest frames, 10 s at a time
+    tas.states.splice(0, 600); tas.inps.splice(0, 600); tas.evs.splice(0, 600); tas.base += 600; tas.c -= 600;
+  }
+}
+function tasSeek(i, onward) {
+  i = clamp(Math.round(i), 0, tas.states.length - 1);
+  G = tasClone(tas.states[i]); tas.c = i; tas.ver++;
+  if (!onward) { particles = []; trail = []; }   // effects from another moment would hang in the air
+}
+function tasStepBack() { tas.playing = false; tasSeek(tas.c - 1); }
+function tasStepFwd() { tas.playing = false; tasAdvance(); }
+function tasTogglePlay() { tas.playing = !tas.playing; tas.acc = 0; }
+function tasTick(dt) {
+  if (!tas.playing || !G) return;
+  tas.acc += dt * tas.speed;
+  for (let n = 0; tas.acc >= TAS_FRAME && n < 4; n++) {
+    tas.acc -= TAS_FRAME;
+    const was = G.phase;
+    tasAdvance();
+    if (G.phase === 'over' && was !== 'over') { tas.playing = false; toast('Full time: step back (←) to try again'); break; }
+  }
+}
+function tasTakeDt() { const d = Math.min(0.1, tas.pdt); tas.pdt = 0; return d; }
+function tasSetSpeed(d) {
+  const i = clamp(TAS_SPEEDS.indexOf(tas.speed) + d, 0, TAS_SPEEDS.length - 1);
+  tas.speed = TAS_SPEEDS[i]; tasBuildBar();
+}
+// Savestates keep the timeline up to that frame, so you can still rewind from a loaded state.
+function tasSave(k) {
+  tas.slots[k] = { states: tas.states.slice(0, tas.c + 1), inps: tas.inps.slice(0, tas.c), evs: tas.evs.slice(0, tas.c),
+    base: tas.base, f: tasFrameNo() };
+  toast(`Saved state ${k + 1} (frame ${tasFrameNo()})`); tasBuildBar();
+}
+function tasLoad(k) {
+  const s = tas.slots[k];
+  if (!s) { toast(`State ${k + 1} is empty: Shift+${k + 1} saves it`); return; }
+  tas.states = s.states.slice(); tas.inps = s.inps.slice(); tas.evs = s.evs.slice(); tas.base = s.base;
+  tas.playing = false; tasSeek(tas.states.length - 1);
+  toast(`Loaded state ${k + 1} (frame ${s.f})`);
+}
+
+// ---------- TAS run files ----------
+// A run is saved as its first state and the keys of every frame after it (one character a frame),
+// plus the 4 savestates the same way. Opening it plays the frames again, which gives back the exact
+// timeline: the match is seeded in TAS mode, so it always plays out the same way.
+const TAS_FILE = 'bighead-kickoff-tas', TAS_FILE_V = 1;
+const tasPackInps = a => String.fromCharCode(...a.map(k => 48 + k));
+function tasSaveFile() {
+  if (!G) return;
+  const part = (states, inps, base) => ({ base, start: states[0], inps: tasPackInps(inps) });
+  const file = { format: TAS_FILE, v: TAS_FILE_V, game: VERSION, saved: new Date().toISOString(),
+    ...part(tas.states, tas.inps, tas.base), cur: tas.c, slots: tas.slots.map(s => s && part(s.states, s.inps, s.base)) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  a.download = `bighead-tas-frame${tasFrameNo()}-${file.saved.slice(0, 19).replace(/[T:]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`Saved the run to a file (${tasFrameNo()} frames)`);
+}
+// A saved state must look like a 1v1–5v5 match before the game uses it.
+function tasValidState(g) {
+  const num = v => typeof v === 'number' && isFinite(v);
+  return g && typeof g === 'object' && g.settings && typeof g.settings === 'object' && Array.isArray(g.p) &&
+    g.p.length >= 2 && g.p.length <= 10 && g.p.length === g.n * 2 && num(g.rng) && num(g.time) && num(g.phaseT) &&
+    ['ready', 'play', 'goal', 'over'].includes(g.phase) && Array.isArray(g.score) && g.score.length === 2 && g.score.every(num) &&
+    g.ball && ['x', 'y', 'vx', 'vy', 'r', 'fire', 'spin'].every(k => num(g.ball[k])) && Array.isArray(g.events) && Array.isArray(g.chaser) &&
+    g.p.every((p, i) => p && p.i === i && (p.side === 0 || p.side === 1) && p.ctrl && ['key', 'ai'].includes(p.ctrl.type) &&
+      ['x', 'y', 'vx', 'vy', 'kickT', 'stun', 'meter', 'stam', 'speedMul', 'diff'].every(k => num(p[k])) && typeof p.name === 'string');
+}
+function tasValidPart(s) {
+  return s && Number.isInteger(s.base) && s.base >= 0 && typeof s.inps === 'string' && s.inps.length <= TAS_KEEP + 600 &&
+    /^[0-O]*$/.test(s.inps) && tasValidState(s.start);
+}
+// Plays a part's frames again from its first state: the timeline (states, keys and sounds).
+function tasRebuild(s) {
+  const states = [tasClone(s.start)], inps = [], evs = [];
+  G = tasClone(s.start);
+  try {
+    for (const ch of s.inps) {
+      const k = ch.charCodeAt(0) - 48;
+      tas.force = { l: k & 1, r: k >> 1 & 1, j: k >> 2 & 1, k: k >> 3 & 1, s: k >> 4 & 1 };
+      for (let i = 0; i < TAS_STEPS; i++) { gatherInputs(STEP); update(STEP); }
+      inps.push(k); evs.push(G.events); G.events = []; states.push(tasClone(G));
+    }
+  } finally { tas.force = null; }
+  return { states, inps, evs, base: s.base, f: s.base + inps.length };
+}
+async function tasOpenFile(file) {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { toast("That file isn't a TAS run"); return; }
+  if (!d || d.format !== TAS_FILE || d.v !== TAS_FILE_V || !tasValidPart(d) || !Array.isArray(d.slots) || d.slots.length !== 4 ||
+      !d.slots.every(s => s === null || tasValidPart(s)) || !Number.isInteger(d.cur)) { toast("That file isn't a TAS run"); return; }
+  if (G && mode !== 'tas' && mode !== 'menu') return;
+  const frames = d.inps.length + d.slots.reduce((n, s) => n + (s ? s.inps.length : 0), 0);
+  if (frames > 2000) { toast(`Opening the run: playing ${frames} frames again…`); await new Promise(r => setTimeout(r, 80)); }
+  ac(); mode = 'tas';
+  const s = sanitizeSettings(d.start.settings);
+  newGame(s, buildLocalSlots(s, 'cpu'));          // field size, world and screens for this match
+  const main = tasRebuild(d), slots = d.slots.map(p => p && tasRebuild(p));
+  Object.assign(tas, { states: main.states, inps: main.inps, evs: main.evs, base: main.base, c: 0, playing: false, acc: 0, pdt: 0,
+    latch: { ...ZERO_IN }, force: null, follow: false, slots, pred: null, predKey: '' });
+  tas.ver++;
+  tasSeek(clamp(d.cur, 0, tas.states.length - 1));
+  hideAll(); $('tasBar').hidden = false; tasBuildBar(); fit();
+  toast(`Opened a TAS run: frame ${tasFrameNo()} of ${main.f}` + (d.game !== VERSION ? ` (saved in v${d.game}, it may play out differently)` : ''));
+}
+function tasKey(e) {
+  const c = e.code;
+  if ((e.ctrlKey || e.metaKey) && (c === 'KeyS' || c === 'KeyO')) {
+    if (!e.repeat) { if (c === 'KeyS') tasSaveFile(); else $('tasFile').click(); }
+    return true;
+  }
+  if (c === 'ArrowRight' || c === 'Period') { tasStepFwd(); return true; }      // hold to repeat
+  if (c === 'ArrowLeft' || c === 'Comma') { tasStepBack(); return true; }
+  const d = /^Digit([1-4])$/.exec(c);
+  const handled = d || ['Enter', 'NumpadEnter', 'BracketLeft', 'BracketRight', 'KeyR', 'KeyT', 'KeyG', 'KeyI'].includes(c);
+  if (!handled || e.repeat) return !!handled;
+  if (d) { if (e.shiftKey) tasSave(d[1] - 1); else tasLoad(d[1] - 1); }
+  else if (c === 'Enter' || c === 'NumpadEnter') tasTogglePlay();
+  else if (c === 'BracketLeft' || c === 'BracketRight') tasSetSpeed(c === 'BracketLeft' ? -1 : 1);
+  else if (c === 'KeyR') { tas.follow = !tas.follow; toast(tas.follow ? 'Following the recorded frames' : 'Your keys decide every frame'); tasBuildBar(); }
+  else { const k = { KeyT: 'path', KeyG: 'ghosts', KeyI: 'info' }[c]; tas.show[k] = !tas.show[k]; tasBuildBar(); }
+  return true;
+}
+
+// ---------- the future: run the match itself ahead ----------
+// Runs `frames` frames from state g0 on a copy, with your keys from inpAt(frame). Collects the
+// ball and every player each frame, who touches the ball when, bounces and a goal.
+function tasSim(g0, inpAt, frames) {
+  G = tasClone(g0);
+  const out = { ball: [], pl: G.p.map(() => []), touches: [], bounces: [], goal: null };
+  const sc = [...G.score];
+  for (let f = 0; f < frames; f++) {
+    tas.force = inpAt(f);
+    for (let s = 0; s < TAS_STEPS; s++) {
+      const before = G.p.map(p => [p.kickHit, p.kickT, p.touchCD]);
+      gatherInputs(STEP); update(STEP);
+      G.p.forEach((p, i) => {
+        const [h, t, cd] = before[i];
+        if (p.kickHit && (!h || p.kickT > t)) out.touches.push({ f, who: i, how: p.meter === 0 && G.ball.fire > 1.5 ? 'fire' : 'kick', x: G.ball.x, y: G.ball.y });
+        else if (p.touchCD > cd + 0.1) out.touches.push({ f, who: i, how: 'touch', x: G.ball.x, y: G.ball.y });
+      });
+      for (const e of G.events) if (e[0] === 'bounce') out.bounces.push({ f, x: e[1] });
+      G.events = [];
+    }
+    out.ball.push([G.ball.x, G.ball.y]);
+    G.p.forEach((p, i) => out.pl[i].push([p.x, p.y]));
+    if (G.score[0] !== sc[0] || G.score[1] !== sc[1]) { out.goal = { f, side: G.score[0] !== sc[0] ? 0 : 1, x: G.ball.x, y: G.ball.y }; break; }
+    if (G.phase === 'over') break;
+  }
+  return out;
+}
+// The predicted future for the current frame and keys (cached until either changes).
+function tasPredict() {
+  const inp = tasLive(), key = `${tas.ver}|${packKeys(inp)}|${tas.show.kick}`;
+  if (tas.predKey === key) return tas.pred;
+  const g0 = G, sh = shake;
+  try {
+    const base = tasSim(g0, () => inp, TAS_AHEAD);
+    // if a kick pressed now would reach the ball: where it would go
+    let kick = null;
+    const me = g0.p.find(p => p.ctrl.type === 'key');
+    if (me && tas.show.kick && !inp.k && me.kickT <= 0 && me.stun <= 0 && g0.phase !== 'over' && Math.abs(g0.ball.x - me.x) < 170) {
+      const k1 = { ...inp, k: 1 };
+      const r = tasSim(g0, f => f === 0 ? k1 : inp, 90);
+      if (r.touches.some(t => t.who === me.i && t.how !== 'touch' && t.f < 16)) kick = r;
+    }
+    tas.pred = { base, kick };
+  } finally { G = g0; shake = sh; tas.force = null; }
+  tas.predKey = key;
+  return tas.pred;
+}
+
+// ---------- drawing ----------
+function tasLabel(text, x, y, color, size = 10) {
+  ctx.font = `800 ${size}px Segoe UI`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+function tasDrawFuture(res, color, alt) {
+  const pts = res.ball, n = pts.length;
+  ctx.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const tick = (i + 1) % 10 === 0;
+    ctx.globalAlpha = 0.95 * (1 - i / (n + 30));
+    ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], tick ? 3.8 : alt ? 1.8 : 2.3, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // frame counts every 10 frames, where the ball has moved enough for them to be readable
+  const placed = [];
+  if (!alt) for (let i = 9; i < n; i += 10) {
+    const [x, y] = pts[i];
+    if (placed.some(q => Math.abs(q[0] - x) < 24 && Math.abs(q[1] - y) < 14)) continue;
+    placed.push([x, y]); tasLabel(String(i + 1), x, y - 9, color);
+  }
+  ctx.lineWidth = 2; ctx.strokeStyle = color;
+  for (const b of res.bounces) { ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(b.x, GROUND + 2, 10, 3.5, 0, 0, 7); ctx.stroke(); }
+  for (const t of res.touches) {
+    const p = G.p[t.who]; if (!p) continue;
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = TEAM[p.side].main; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(t.x, t.y, 15, 0, 7); ctx.stroke();
+    tasLabel(`${t.how === 'touch' ? '' : t.how + ' '}${t.f + 1}`, t.x, t.y + 28, '#fff');
+  }
+  ctx.globalAlpha = 1;
+  if (res.goal) {
+    const { x, y, f } = res.goal, pulse = 0.6 + 0.4 * Math.sin(timeNow * 10);
+    ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    tasLabel(`GOAL ${f + 1}`, x, y - 24, color, 13);
+  }
+}
+function tasDrawWorld() {
+  const pr = G.phase !== 'over' && (tas.show.path || tas.show.ghosts || tas.show.kick) ? tasPredict() : null;
+  if (pr && tas.show.ghosts) {
+    // where each player goes: body path, and ghost heads ½ s and 1 s ahead
+    pr.base.pl.forEach((pts, i) => {
+      const p = G.p[i], col = TEAM[p.side].main;
+      if (!pts.length) return;
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = 0.55; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 40);
+      for (const [x, y] of pts) ctx.lineTo(x, y - 40);
+      ctx.stroke(); ctx.setLineDash([]);
+      for (const f of [29, 59]) if (pts[f]) {
+        ctx.globalAlpha = f < 30 ? 0.45 : 0.28; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pts[f][0], pts[f][1] - HEAD_OFF, HEAD_R, 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1; tasLabel(String(f + 1), pts[f][0], pts[f][1] - HEAD_OFF + 4, col);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+  if (tas.show.path) {
+    // where the ball has been: the last second of the timeline
+    ctx.fillStyle = '#fff';
+    for (let k = Math.max(0, tas.c - 60); k < tas.c; k++) {
+      const b = tas.states[k].ball;
+      ctx.globalAlpha = 0.5 * (1 - (tas.c - k) / 61);
+      ctx.beginPath(); ctx.arc(b.x, b.y, 2.4, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (pr && pr.kick) tasDrawFuture(pr.kick, pr.kick.touches.some(t => t.how === 'fire') ? '#ff5a1a' : '#ff9d3a', true);
+  if (pr && tas.show.path) tasDrawFuture(pr.base, '#ffd23f', false);
+}
+function tasDrawScreen() {
+  const f = tasFrameNo(), rec = tas.base + tas.states.length - 1;
+  ctx.font = '800 13px Segoe UI'; ctx.textAlign = 'left';
+  const label = `TAS ${tas.playing ? '▶ ' + (tas.speed < 1 ? (tas.speed === 0.125 ? '⅛' : tas.speed === 0.25 ? '¼' : '½') : '1') + '×' : '⏸'} · frame ${f}${rec > f ? ` / ${rec}` : ''}${tas.follow ? ' · FOLLOW' : ''}`;
+  const w = ctx.measureText(label).width + 20;
+  ctx.fillStyle = 'rgba(110,60,200,.9)'; rrect(12, 12, w, 24, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, 22, 29);
+  if (!tas.show.info) return;
+  const me = G.p.find(p => p.ctrl.type === 'key'), b = G.ball;
+  let op = null;
+  for (const o of G.p) if (me && o.side !== me.side && (!op || Math.abs(o.x - b.x) < Math.abs(op.x - b.x))) op = o;
+  const n1 = v => (v >= 0 ? ' ' : '') + v.toFixed(0).padStart(4);
+  const rows = [['BALL', `x${n1(b.x)} y${n1(b.y)}  vx${n1(b.vx)} vy${n1(b.vy)}${b.fire > 0 ? ' 🔥' : ''}`, '#fff']];
+  for (const [tag, p] of [['YOU', me], ['CPU', op]]) if (p) {
+    rows.push([tag, `x${n1(p.x)} y${n1(p.y)}  vx${n1(p.vx)} vy${n1(p.vy)}`, ['#8ab8ff', '#ff9aa3'][p.side]]);
+    rows.push(['', `${p.onGround ? 'ground' : 'air   '} pow${n1(p.meter)} sta${n1(p.stam)}${p.kickT > 0 ? ` kick ${Math.round(p.kickT * 60)}f` : ''}${p.stun > 0 ? ' STUN' : ''}`, 'rgba(255,255,255,.7)']);
+  }
+  // what happens next, from the prediction
+  const pr = G.phase !== 'over' ? tasPredict() : null, nxt = [];
+  if (pr) {
+    const t = pr.base.touches[0];
+    if (t) nxt.push(`${G.p[t.who] === me ? 'you' : G.p[t.who].name} ${t.how === 'touch' ? 'touch' : t.how} in ${t.f + 1}`);
+    if (pr.base.bounces[0]) nxt.push(`bounce in ${pr.base.bounces[0].f + 1}`);
+    if (pr.base.goal) nxt.push(`GOAL (${me && pr.base.goal.side === me.side ? 'you' : 'them'}) in ${pr.base.goal.f + 1}`);
+    if (pr.kick) nxt.push(`kick now: ${pr.kick.goal ? `GOAL in ${pr.kick.goal.f + 1}` : 'see orange'}`);
+  }
+  const lines = rows.length + 1 + (nxt.length ? 1 : 0), top = 42, h = lines * 15 + 30;
+  ctx.fillStyle = 'rgba(10,14,28,.72)'; rrect(8, top, 272, h, 10); ctx.fill();
+  ctx.font = '600 11px Consolas, "Courier New", monospace'; ctx.textAlign = 'left';
+  rows.forEach(([tag, txt, col], i) => {
+    const y = top + 16 + i * 15;
+    ctx.fillStyle = col; ctx.fillText(tag, 16, y);
+    ctx.fillStyle = tag ? '#fff' : 'rgba(255,255,255,.65)'; ctx.fillText(txt, 50, y);
+  });
+  // keys held this frame
+  let y = top + 8 + rows.length * 15;
+  ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText('YOU', 16, y + 13);
+  if (me) drawKeyCaps(40, y, packKeys(tasLive()), 0.85);
+  if (op) { ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left'; ctx.fillText('CPU', 150, y + 13); drawKeyCaps(174, y, packKeys(op.input || ZERO_IN), 0.85); }
+  if (nxt.length) {
+    ctx.font = '700 11px Segoe UI'; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'left';
+    let txt = 'next: ' + nxt.join(' · ');
+    while (ctx.measureText(txt).width > 256 && nxt.length > 1) { nxt.pop(); txt = 'next: ' + nxt.join(' · '); }
+    ctx.fillText(txt, 16, y + 36);
+  }
+}
+
+// ---------- the TAS bar ----------
+function tasBuildBar() {
+  const el = $('tasBar');
+  if (el.hidden) return;
+  const spd = s => s === 0.125 ? '⅛×' : s === 0.25 ? '¼×' : s === 0.5 ? '½×' : s + '×';
+  el.innerHTML =
+    `<div class="rvRow"><button class="rvBtn" id="tsBack" title="Back one frame (← or ,  hold to repeat)">◀|</button>` +
+    `<button class="rvBtn" id="tsPlay" title="Play / pause (Enter)"></button>` +
+    `<button class="rvBtn" id="tsStep" title="Next frame, with the keys you hold (→ or .  hold to repeat)">|▶</button>` +
+    `<input type="range" id="tsSeek" min="0" max="0" step="1" title="Timeline: every frame played so far"><span id="tsTime" class="rvTime" style="min-width:120px"></span></div>` +
+    `<div class="rvRow"><span class="rvLab">Speed</span><span class="seg rvSeg">${TAS_SPEEDS.map(s => `<button data-speed="${s}" class="${s === tas.speed ? 'on' : ''}">${spd(s)}</button>`).join('')}</span>` +
+    `<span class="rvLab" title="Latched keys stay held for every frame, on top of the keys you press">Hold</span><span class="seg rvSeg">${TAS_LATCH.map(([k, t, name]) => `<button data-latch="${k}" title="${name}" class="${tas.latch[k] ? 'on' : ''}">${t}</button>`).join('')}</span>` +
+    `<span class="seg rvSeg">${[['path', 'Trajectory', 'T'], ['kick', 'If I kick', ''], ['ghosts', 'Players', 'G'], ['info', 'Info', 'I']].map(([k, t, key]) => `<button data-show="${k}" class="${tas.show[k] ? 'on' : ''}"${key ? ` title="${key}"` : ''}>${t}</button>`).join('')}</span>` +
+    `<span class="seg rvSeg"><button id="tsFollow" class="${tas.follow ? 'on' : ''}" title="R: when you step forward over frames already played, replay them instead of using your keys">Follow rec</button></span></div>` +
+    `<div class="rvRow"><span class="rvLab">Save</span><span class="seg rvSeg">${[0, 1, 2, 3].map(k => `<button data-save="${k}" title="Shift+${k + 1}">${k + 1}</button>`).join('')}</span>` +
+    `<span class="rvLab">Load</span><span class="seg rvSeg">${tas.slots.map((s, k) => `<button data-load="${k}" title="${k + 1}" ${s ? '' : 'disabled'}>${k + 1}${s ? ` · f${s.f}` : ''}</button>`).join('')}</span>` +
+    `<span class="seg rvSeg"><button id="tsSaveFile" title="Ctrl+S: download the whole run (every frame and the 4 savestates) as a file">💾 Save file</button>` +
+    `<button id="tsOpenFile" title="Ctrl+O: open a run saved as a file">📂 Open file</button></span>` +
+    `<span style="flex:1"></span><button class="rvBtn" id="tsExit" title="Esc">✕ Exit</button></div>` +
+    `<div class="rvHint">Your keys (A D W Space Shift) apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · Ctrl+S save file · Ctrl+O open file · R follow rec · P settings · Numbers on the path are frames from now</div>`;
+  el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { tas.speed = +b.dataset.speed; tasBuildBar(); });
+  el.querySelectorAll('[data-latch]').forEach(b => b.onclick = () => { const k = b.dataset.latch; tas.latch[k] = tas.latch[k] ? 0 : 1; tasBuildBar(); });
+  el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const k = b.dataset.show; tas.show[k] = !tas.show[k]; tasBuildBar(); });
+  el.querySelectorAll('[data-save]').forEach(b => b.onclick = () => tasSave(+b.dataset.save));
+  el.querySelectorAll('[data-load]').forEach(b => b.onclick = () => tasLoad(+b.dataset.load));
+  $('tsFollow').onclick = () => { tas.follow = !tas.follow; tasBuildBar(); };
+  $('tsSaveFile').onclick = tasSaveFile;
+  $('tsOpenFile').onclick = () => $('tasFile').click();
+  $('tsBack').onclick = tasStepBack;
+  $('tsStep').onclick = tasStepFwd;
+  $('tsPlay').onclick = tasTogglePlay;
+  $('tsSeek').oninput = e => { tas.playing = false; tasSeek(+e.target.value); };
+  $('tsExit').onclick = toMenu;
+  el.querySelectorAll('button,input').forEach(b => b.addEventListener('mouseup', () => b.blur()));   // keep Enter / arrows for the TAS keys
+  tas.barKey = '';
+  tasSyncBar();
+  fit();
+}
+function tasSyncBar() {
+  if ($('tasBar').hidden || !$('tsSeek')) return;
+  const key = `${tas.ver}|${tas.playing}|${tas.states.length}`;
+  if (key === tas.barKey) return;
+  tas.barKey = key;
+  const s = $('tsSeek'), last = tas.states.length - 1;
+  s.max = last; s.value = tas.c;
+  $('tsPlay').textContent = tas.playing ? '⏸' : '▶';
+  $('tsTime').textContent = `frame ${tasFrameNo()} / ${tas.base + last}`;
 }
 
 // ================= MAIN LOOP =================
@@ -1740,10 +3049,11 @@ function simTick() {
   if (net.role === 'host' && net.room) hostNetTick();
   if (net.role === 'guest') guestNetTick();
   if (net.role === 'guest' && G && net.phase === 'match') guestPredict();
+  if (mode === 'tas') { acc = 0; if (G && !livePaused()) tasTick(dt); return; }
   const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
   if (!simulating || livePaused()) { acc = 0; return; }
   acc += dt;
-  while (acc >= STEP) { gatherInputs(STEP); update(STEP); acc -= STEP; }
+  while (acc >= STEP) { gatherInputs(STEP); update(STEP); recStep(); rpStep(STEP); acc -= STEP; }
   if (net.role === 'host') {
     // 60 snapshots/s for one or two direct guests; 30/s with more guests or anyone on the relay
     // (be gentle with the free public broker). Events stay in the log for 30 ticks (~0.5 s).
@@ -1771,20 +3081,22 @@ function simTick() {
 
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow += dt;
+  const raw = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, raw); last = now; timeNow += dt;
   if (net.role === 'guest' && G) guestSmooth();
+  if (net.role === 'guest' && G && net.phase === 'match') rpStep(dt);   // guests record what they see
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
   if (cheer > 0) cheer -= dt;
   for (const t of toasts) t.t -= dt;
   toasts = toasts.filter(t => t.t > 0);
-  updateParticles(dt);
-  updateCamera(dt);
+  updateParticles(mode === 'replay' ? (rv.playing ? dt * rv.speed : 0) : mode === 'tas' ? tasTakeDt() : dt);
+  if (mode === 'replay') { rvKeysHeld(dt); rvTick(raw); } else updateCamera(dt);   // replays keep real time on slow frames
   render();
   // game-over overlay
-  const isOver = G && G.phase === 'over' && mode !== 'menu';
+  const isOver = G && G.phase === 'over' && mode !== 'menu' && mode !== 'replay' && mode !== 'tas';   // TAS: rewind instead
   if (isOver && !overShown) showOver();
   if (!isOver && overShown) { $('over').hidden = true; overShown = false; }
   updateGear();
+  if (mode === 'tas') tasSyncBar();
   requestAnimationFrame(loop);
 }
 
@@ -1804,26 +3116,29 @@ function showOver() {
   const a = g.n === 1 ? g.p[0].name : 'BLUE', b = g.n === 1 ? g.p[1].name : 'RED';
   $('overScore').textContent = `${a} ${g.score[0]} – ${g.score[1]} ${b}`;
   $('bAgain').hidden = net.role === 'guest';
+  $('bWatch').hidden = !(mode === 'cpu' || mode === 'local') || !(rp || lastReplay);
   $('bToLobby').hidden = net.role !== 'host';
-  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…' : '';
+  $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…'
+    : g.recSaved ? `Match recorded (${recInfo.n} saved). Download them from the vs CPU setup screen.` : '';
   $('bOverBack').textContent = mode === 'online' ? 'Leave room' : 'Main menu';
   $('over').hidden = false;
 }
 
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
 
 // ---------- in-match settings (⚙ button or P) ----------
 // Offline the match pauses while it's open. Online it keeps running, and only the host can change
 // anything; guests see the current values.
-const liveEditable = () => mode === 'local' || mode === 'cpu' || net.role === 'host';
-const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu');
+const liveEditable = () => mode === 'local' || mode === 'cpu' || mode === 'tas' || net.role === 'host';
+const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu' || mode === 'tas');
 function openLive() { if (!G || G.phase === 'over') return; $('live').hidden = false; renderLive(); }
 function closeLive() { $('live').hidden = true; }
 function renderLive() {
   if ($('live').hidden || !G) return;
   renderOpts($('liveOpts'), G.settings, LIVE_KEYS, liveEditable(), setLiveOption);
+  renderOpts($('livePrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderLive(); });
   $('liveHint').textContent = net.role === 'guest' ? 'Only the host can change these.'
     : mode === 'online' ? 'Changes apply to everyone straight away. The match keeps running.' : 'The match is paused.';
 }
@@ -1831,14 +3146,19 @@ function setLiveOption(k, v) {
   if (net.role === 'host') { hostSetOption(k, v); return; }
   if (!G || !liveEditable() || G.settings[k] === v) return;
   G.settings[k] = v; toast(liveNotice(k, v));
+  if (mode === 'tas') tasTouched();
   settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings();
   renderLive();
 }
 function updateGear() {
-  const show = !!G && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live'].every(id => $(id).hidden);
+  const show = !!G && mode !== 'replay' && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays'].every(id => $(id).hidden);
   if ($('gear').hidden === show) $('gear').hidden = !show;
 }
 function toMenu() {
+  recFinish();
+  if (rp) rpFinish();
+  if (mode === 'tas') tasClose();
+  if (mode === 'replay') { rvStopExport(true); $('replayBar').hidden = true; cam.top = null; rv.m = null; rv.d = null; mode = 'menu'; fit(); }
   if (net.role === 'host') hostBroadcast({ t: 'bye' });
   else if (net.role === 'guest') send({ t: 'bye' });
   closeNet(); mode = 'menu'; G = null; particles = []; trail = []; toasts = [];
@@ -1852,10 +3172,11 @@ const OPTS = {
   teamSize: { label: 'Team size', values: [1, 2, 3, 4, 5], text: v => `${v}v${v}` },
   field: { label: 'Field', values: ['auto', 'S', 'M', 'L', 'XL'], text: v => v === 'auto' ? 'Auto' : FIELDS[v].label },
   time: { label: 'Match length', values: TIMES, text: v => `${v / 60 | 0}:${String(v % 60).padStart(2, '0')}` },
-  diff: { label: 'Bots', values: [0, 1, 2, 3], text: v => DIFF_NAMES[v] },
+  diff: { label: 'Bots', values: [0, 1, 2, 3, 4], text: v => DIFF_NAMES[v] },
   sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
   dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
   jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
+  path: { label: 'Ball path', values: [0, 1, 2], text: v => ['Off', 'Path', 'Path + my kick'][v] },
   p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
     current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
 };
@@ -1891,11 +3212,15 @@ function renderSetup() {
   list.push('sprint', 'dbl', 'jump');
   if (local) list.push('p2Team');
   renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
+  renderOpts($('setupPrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderSetup(); });
   let who;
   if (!local) who = n === 1 ? 'You vs one CPU player.' : `You and ${n - 1} bot${n > 2 ? 's' : ''} vs ${n} bots.`;
   else if (n === 1) who = 'P1 (A/D/W/Space) vs P2 (arrow keys).';
   else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
   else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
+  renderRec(!local);
+  $('bTas').hidden = local; $('bTasOpen').hidden = local;
+  if (!local && s.diff === SALVADOR) who += ` Salvador is a CPU trained on salvador's own matches${SAL_NET && SAL_NET.trained ? ` (${SAL_NET.trained.matches} matches)` : ''}: it moves like he does, with sharper reflexes near the ball.`;
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
 function startMatch() {
@@ -1934,11 +3259,38 @@ function renderLobby() {
 }
 
 $('ver').textContent = 'v' + VERSION;
+recRefresh();
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });
 $('bCpu').onclick = () => openSetup('cpu');
 $('bLocal').onclick = () => openSetup('local');
 $('bStart').onclick = startMatch;
+$('bTas').onclick = startTas;
+$('tasFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) tasOpenFile(f); };
+$('bReplays').onclick = () => { ac(); openReplays(); };
+$('rpFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImport(f); };
+$('bWatch').onclick = () => { if (rp) rpFinish(); if (lastReplay) rvOpen(lastReplay); };
+// Replay mouse: drag to pan (freecam), wheel to zoom, click a player to spectate them.
+const canvasPt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+cv.addEventListener('mousedown', e => { if (mode !== 'replay') return; const p = canvasPt(e); rv.drag = { x: p.x, y: p.y, moved: false }; });
+addEventListener('mousemove', e => {
+  const d = rv.drag;
+  if (!d || mode !== 'replay') return;
+  const p = canvasPt(e), dx = p.x - d.x, dy = p.y - d.y;
+  if (!d.moved && Math.hypot(dx, dy) < 5) return;
+  if (!d.moved) { d.moved = true; if (rv.view !== 'free') rvSetView('free'); }
+  rv.free.x -= dx / rv.free.z; rv.free.top -= dy / rv.free.z; rvFreeClamp();
+  d.x = p.x; d.y = p.y;
+});
+addEventListener('mouseup', e => {
+  const d = rv.drag; rv.drag = null;
+  if (!d || d.moved || mode !== 'replay' || !G) return;
+  const w = rvToWorld(d.x, d.y);
+  let best = null, bd = 70;
+  for (const p of G.p) { const dd = Math.min(Math.hypot(w.x - p.x, w.y - (p.y - HEAD_OFF)), Math.hypot(w.x - p.x, w.y - (p.y - 35))); if (dd < bd) { bd = dd; best = p; } }
+  if (best) rvSetView(String(best.i));
+});
+cv.addEventListener('wheel', e => { if (mode !== 'replay') return; e.preventDefault(); const p = canvasPt(e); rvZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
 $('bHost').onclick = () => { ac(); hostRoom(); };
 $('bJoin').onclick = () => { ac(); show('joinBox'); $('joinStatus').textContent = ''; setTimeout(() => $('joinCode').focus(), 50); };
 $('bJoinGo').onclick = joinGame;
@@ -1955,8 +3307,11 @@ $('gear').onclick = () => { ac(); $('gear').blur(); openLive(); };   // blur: Sp
 $('bLiveClose').onclick = closeLive;
 
 function fit() {
-  const s = Math.min(innerWidth / W, innerHeight / H) * 0.98;
+  const bar = mode === 'replay' ? $('replayBar') : mode === 'tas' ? $('tasBar') : null;
+  const reserve = bar ? bar.offsetHeight + 16 : 0;   // room for the replay / TAS controls
+  const s = Math.min(innerWidth / W, (innerHeight - reserve) / H) * 0.98;
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  $('wrap').style.paddingBottom = reserve + 'px';
 }
 addEventListener('resize', fit); fit();
 requestAnimationFrame(loop);

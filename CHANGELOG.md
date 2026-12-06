@@ -1,5 +1,64 @@
 # Changelog
 
+## v4.2.0 (2026-12-06)
+
+### New
+- **Save a TAS run to a file.** **💾 Save file** in the TAS bar (or `Ctrl`+`S`) downloads the whole run: every frame played and the 4 savestates. **📂 Open file** in the TAS bar, **📂 Open a TAS run file** on the vs-CPU setup screen, or `Ctrl`+`O` opens it again, at the frame you saved it at. The file holds the first state and one character per frame for the keys (about 4 KB for 800 frames). Opening it plays the frames again, which rebuilds exactly the same timeline because TAS matches are seeded. A file saved in another version may play out differently, and the game says so when you open one.
+
+## v4.1.0 (2026-12-06)
+
+Salvador is harder to beat. In salvador's 6 recorded matches against him, salvador won 5. About half of the goals salvador scored (19 of 40) came off Salvador himself, mostly from running back into the ball. On many of the others, his sprint bar was empty.
+
+### Changed
+- **Salvador defends.** When the ball is heading for his goal, or the opponent has it in his half and he isn't between it and his goal, he sprints back to a spot goal-side of the ball.
+- **He keeps sprint for that.** His own sprinting now stops when his bar drops under 40%, unless he is defending.
+- **Fewer own goals.** 120 times a second, while the ball is near him or his goal is in danger, he plays the next 0.8 s ahead with the real physics. If his planned move would let a goal in, he tries other moves, jumps and kicks and switches to one that stops it.
+- In 12 simulated 2-minute matches each, he beat Expert 12–0 (84–15 in goals; v4.0: 104–37), the v4.0 Salvador 12–0 (94–36), and a copy of salvador trained on all 24 of his matches 12–0 (167–24; v4.0: 136–55). His own goals against the copy fell from 20 to 2–12 per 12 matches.
+
+## v4.0.0 (2026-12-06)
+
+TAS mode: play the CPU frame by frame. v4.0.0 is the first release since v3.0.0, so it also includes everything in v3.1.0 to v3.3.0 below: recording your matches, replays, the ball-path guide and the Salvador CPU.
+
+### New
+- **TAS mode** (vs-CPU setup screen): a match against the CPU that starts paused and plays one 1/60 s frame at a time with the keys you hold. Step back, scrub a timeline of every frame, branch off with different keys, 4 savestates, slow motion (⅛× to 1×) and latched keys.
+- **Exact ball trajectory:** the next 2 seconds, from running the match itself ahead with the CPU, with frame counts, bounces, the next touch and goals. An orange path shows where a kick pressed now would send the ball.
+- Predicted paths for every player, and an info panel with positions, speeds, power, stamina and keys.
+
+### Changed
+- The match's random choices (kickoff, CPU kicks and hesitations, Salvador's sampling) go through one function, seeded in TAS mode so a state always plays out the same way. Other modes still use plain randomness.
+
+## v3.3.0 (2026-12-06)
+
+A CPU trained on a real player.
+
+### New
+- **Salvador CPU level.** A neural network trained on salvador's 8 recorded matches against Expert (16 minutes of play). 60 times a second it picks the keys he would press in that situation. To make it stronger than him, it uses Expert's movement within 140 px of the ball, adds Expert's kicks and jumps to its own, and runs at Expert's speed. Its own network still makes 87–92% of its run decisions.
+- In 20 simulated 2-minute matches each, Salvador beat Expert 18 times (7.6–2.1 a match on average) and a copy of salvador 17 times (9.8–5.8). In his recorded matches, salvador and Expert won 4 each.
+- In team games, only the bot going for the ball uses the network; its teammates play like Expert.
+- **Training tools** in `tools/salvador`: build a dataset from downloaded recordings, train the network (numpy), play simulated matches, search the CPU's settings, and export the network into the game. See its README to retrain with more matches.
+
+## v3.2.0 (2026-12-06)
+
+Replays, and a ball-path guide.
+
+### New
+- **Replays.** Every match is recorded: vs CPU, local, and online (host or guest). Each replay stores the ball, every player and their keys 30 times a second, plus the match's sounds and effects. The newest 20 are kept in the browser. Open them from **📼 Replays** on the main menu, or **▶ Watch replay** on the full-time screen.
+- **Replay viewer:** play, pause, seek, frame step, and speeds from ¼× to 4×. Overlays for the ball's real path (past and next 1.5 s), player trails and each player's keys. Camera choices: auto, follow the ball, spectate any player (or click them), or a freecam with drag, wheel zoom and WASD / Q / E.
+- **Export video:** records a replay as a 1920×1080 video with the game's sound (MP4 where supported, otherwise WebM), in real time.
+- **Replay files:** download a replay as a file and open one from a file.
+- **Ball path setting** (setup screen and ⚙, separate on each computer): Off, Path, or Path + my kick. It draws where the ball will go, using the game's own physics, with bounce marks and a GOAL marker. "My kick" adds where your kick would send it when the ball is in reach.
+
+### Changed
+- All game sounds go through one volume node, so a video export can record them.
+
+## v3.1.0 (2026-12-06)
+
+Record your matches so a CPU can be trained on how you play.
+
+### New
+- **Record my plays** (vs-CPU setup screen, on by default). Records your 1v1 matches against the CPU in your browser: your keys 120 times a second, and the ball, you and the CPU 60 times a second. A match you leave early is kept if it had at least 20 seconds of play. The full-time screen says when a match was recorded.
+- **Download recordings** saves every recorded match as one JSON file. **Delete all** erases them. Nothing is uploaded.
+
 ## v3.0.0 (2026-12-04)
 
 Sprint, double jump, adjustable jump height, and a much tougher CPU.
