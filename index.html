@@ -45,8 +45,13 @@
   .rec{font-size:12.5px;line-height:1.55;text-align:left;background:#0004;border:1px solid #a8434a;border-radius:10px;padding:9px 12px;margin:8px 0}
   .rec .seg button{padding:3px 2px;font-size:12px}
   .rec .row button{font-size:13px;padding:7px 8px;margin:8px 0 0}
-  #replayBar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:min(960px,97vw);background:rgba(15,20,38,.94);border:1px solid #34416b;border-radius:14px;padding:7px 10px;box-sizing:border-box;z-index:6;font-size:13px}
-  #replayBar[hidden]{display:none}
+  #replayBar,#tasBar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:min(960px,97vw);background:rgba(15,20,38,.94);border:1px solid #34416b;border-radius:14px;padding:7px 10px;box-sizing:border-box;z-index:6;font-size:13px}
+  #replayBar[hidden],#tasBar[hidden]{display:none}
+  #tasBar{border-color:#7a4bd6}
+  #tsSeek{flex:1;margin:0;padding:0;accent-color:#b48cff;min-width:120px;border:0;background:none}
+  #tasBar .seg{flex:none}
+  #tasBar .seg button:disabled{opacity:.35}
+  #tsPlay{min-width:42px}
   .rvRow{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap}
   .rvBtn{width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f}
   .rvBtn.green{background:#1fb86b;box-shadow:0 3px 0 #13804a}
@@ -105,6 +110,7 @@
     <div class="hint" id="setupHint"></div>
     <div class="rec" id="recBox" hidden></div>
     <button class="green" id="bStart">Start match</button>
+    <button class="ghost" id="bTas" title="Play vs the CPU frame by frame, with the ball's real trajectory, rewind and savestates">🔬 TAS mode (frame by frame)</button>
     <button class="ghost" data-back>Back</button>
   </div>
 </div>
@@ -163,6 +169,7 @@
   </div>
 </div>
 <div id="replayBar" hidden></div>
+<div id="tasBar" hidden></div>
 
 <!-- IN-MATCH SETTINGS -->
 <button id="gear" title="Match settings (P)" hidden>⚙</button>
@@ -179,7 +186,7 @@
 
 <script>
 "use strict";
-const VERSION = '3.3.0';
+const VERSION = '4.0.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -327,9 +334,20 @@ function kickoff() {
     p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
     p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
   }
-  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (Math.random() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
+  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
   g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
+}
+
+// Randomness in the match itself (kickoff, CPU choices). TAS mode seeds it per match (G.rng), so a
+// saved state always plays out the same way; everywhere else it's Math.random.
+function rand() {
+  const g = G;
+  if (!g || g.rng === undefined) return Math.random();
+  let t = g.rng = (g.rng + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 function setBanner(text, t) { G.banner = text; G.bannerT = t; }
@@ -624,7 +642,7 @@ function aiThink(p, dt) {
   } else p.dribble = false;
   const ahead = (b.x - p.x) * dir;
   const canKick = !p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80;
-  let kick = canKick && Math.random() < [0.35, 0.7, 0.95, 1][diff];
+  let kick = canKick && rand() < [0.35, 0.7, 0.95, 1][diff];
   if (kick && diff >= 2 && attack) {
     // Hard / Expert pick their shots: shoot when it would go in, when an opponent is closing in,
     // when the ball is near their own goal (clear it), or from close range. Otherwise they carry
@@ -649,7 +667,7 @@ function aiThink(p, dt) {
   if (attack && (bx - p.x) * dir < -6 && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && diff > 0) plan.j = 1;
   // sprint to the ball when it's far (better bots sprint more readily)
   if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > [101, 70, 40, 25][diff]) plan.s = 1;
-  if (Math.random() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
+  if (rand() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
   p.aiPlan = plan;
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
 }
@@ -701,7 +719,7 @@ function salForward(net, x) {
 const sigm = x => 1 / (1 + Math.exp(-x));
 // Turn the network's output into keys. cfg: temp (randomness of the run choice), bias per key,
 // and whether to pick the likeliest move or sample like a person would.
-function salAct(net, y, rnd = Math.random) {
+function salAct(net, y, rnd = rand) {
   const c = net.cfg, t = c.temp || 1;
   const e = [y[0], y[1], y[2]].map(v => v / t), mx = Math.max(...e), ex = e.map(v => Math.exp(v - mx)), z = ex[0] + ex[1] + ex[2];
   let mv;
@@ -749,6 +767,7 @@ const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.
 addEventListener('keydown', e => {
   const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
+  if (mode === 'tas' && G && !typing && $('live').hidden && tasKey(e)) { e.preventDefault(); return; }
   if (e.repeat) return;
   keys[e.code] = true;
   sendGuestInput(false);    // online guest: send now instead of waiting up to 16 ms for the next tick
@@ -787,7 +806,7 @@ function gatherInputs(dt) {
   if (G.p.some(p => p.ctrl.type === 'ai')) assignRoles();
   for (const p of G.p) {
     const c = p.ctrl;
-    if (c.type === 'key') p.input = c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
+    if (c.type === 'key') p.input = mode === 'tas' ? tasKeys() : c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
     else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
     else if (p.diff === SALVADOR) salThink(p, dt);
     else aiThink(p, dt);
@@ -1837,7 +1856,7 @@ function render() {
   ctx.drawImage(wd.bg, cx, vy + SKY, vw, vh, cx, vy, vw, vh);
   drawCrowd(wd.crowd, cx, vw);
   drawGoalBack(0, fw); drawGoalBack(1, fw);
-  if (G) { if (mode === 'replay') rvDrawWorld(); else drawBallPath(); }
+  if (G) { if (mode === 'replay') rvDrawWorld(); else if (mode === 'tas') tasDrawWorld(); else drawBallPath(); }
   if (G) {
     // Name tags of players standing close together (teammates can overlap) are stacked, not overprinted.
     const byX = [...G.p].sort((a, c) => a.x - c.x);
@@ -1870,6 +1889,7 @@ function render() {
     drawToasts();
     drawBanner();
     if (mode === 'replay') rvDrawScreen();
+    if (mode === 'tas') tasDrawScreen();
   }
 }
 
@@ -2038,7 +2058,7 @@ async function rpPut(m) {
 
 function rpStart() {
   rp = null;
-  if (!G) return;
+  if (!G || mode === 'tas') return;   // a TAS run rewinds and branches: it isn't one match to replay
   const guest = net.role === 'guest';
   const local = G.p.filter(p => guest ? p.i === net.mySlot : p.ctrl.type === 'key').map(p => p.i);
   rp = { guest, local, data: [], ev: [], frames: 0, acc: G.p.map(() => 0), since: 0, playFrames: 0,
@@ -2537,6 +2557,327 @@ function drawBallPath() {
   }
 }
 
+// ================= TAS MODE =================
+// A vs-CPU match you play frame by frame (tool-assisted). It starts paused. Each frame is 1/60 s
+// (two physics steps) and uses the keys you hold when you advance it, plus any you latch on the
+// bar. Every frame is kept, so you can step back, scrub the timeline, branch off with other keys,
+// and keep 4 savestates. The match's randomness is seeded (G.rng), so a state always plays out the
+// same way: the trajectory drawn is the real future, from running the match itself ahead (CPU
+// included), assuming you keep holding the same keys.
+const TAS_FRAME = 1 / 60, TAS_STEPS = 2;          // one frame = two 120 Hz physics steps
+const TAS_KEEP = 12000;                            // frames kept for rewinding (over 3 minutes)
+const TAS_AHEAD = 120;                             // frames of trajectory shown (2 s)
+const TAS_SPEEDS = [0.125, 0.25, 0.5, 1];
+const TAS_LATCH = [['l', '◀', 'Left'], ['r', '▶', 'Right'], ['j', '▲', 'Jump'], ['k', 'K', 'Kick'], ['s', '⇧', 'Sprint']];
+const tas = { states: [], inps: [], evs: [], base: 0, c: 0, playing: false, speed: 0.5, acc: 0, pdt: 0,
+  latch: { ...ZERO_IN }, force: null, follow: false, slots: [null, null, null, null], ver: 0,
+  show: { path: true, kick: true, ghosts: true, info: true }, pred: null, predKey: '', barKey: '' };
+const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4;
+const tasClone = g => structuredClone(g);
+const tasLive = () => union(readSet(SET1), tas.latch);   // your keys: A D W Space/S Shift/E, plus latched ones
+const tasKeys = () => tas.force || tasLive();
+const tasFrameNo = () => tas.base + tas.c;
+
+function startTas() {
+  ac(); mode = 'tas';
+  newGame(settings, buildLocalSlots(settings, 'cpu'));
+  G.rng = (Math.random() * 4294967296) | 0;
+  Object.assign(tas, { states: [tasClone(G)], inps: [], evs: [], base: 0, c: 0, playing: false, acc: 0, pdt: 0,
+    latch: { ...ZERO_IN }, force: null, follow: false, slots: [null, null, null, null], pred: null, predKey: '' });
+  tas.ver++;
+  hideAll(); $('tasBar').hidden = false; tasBuildBar(); fit();
+}
+function tasClose() {
+  $('tasBar').hidden = true;
+  Object.assign(tas, { states: [], inps: [], evs: [], slots: [null, null, null, null], pred: null, playing: false });
+  mode = 'menu'; fit();
+}
+// The current state was changed in place (match settings): keep the timeline in step.
+function tasTouched() { tas.states[tas.c] = tasClone(G); tas.inps.length = tas.c; tas.evs.length = tas.c; tas.states.length = tas.c + 1; tas.ver++; }
+
+// One frame forward. If the timeline already has this frame with the same keys (or you're
+// following the recording), it just moves along it; otherwise it plays the frame with your keys
+// and drops the old future (a new branch).
+function tasAdvance() {
+  if (!G) return;
+  const inp = tasLive();
+  if (tas.c < tas.inps.length && (tas.follow || tas.inps[tas.c] === packKeys(inp))) {
+    for (const e of tas.evs[tas.c]) playEvent(e);
+    tasSeek(tas.c + 1, true); tas.pdt += TAS_FRAME; return;
+  }
+  tas.inps.length = tas.c; tas.evs.length = tas.c; tas.states.length = tas.c + 1;
+  tas.force = inp;
+  for (let s = 0; s < TAS_STEPS; s++) { gatherInputs(STEP); update(STEP); }
+  tas.force = null;
+  const evs = G.events; G.events = [];
+  for (const e of evs) playEvent(e);
+  tas.inps.push(packKeys(inp)); tas.evs.push(evs); tas.states.push(tasClone(G));
+  tas.c++; tas.pdt += TAS_FRAME; tas.ver++;
+  if (tas.states.length > TAS_KEEP + 600) {   // forget the oldest frames, 10 s at a time
+    tas.states.splice(0, 600); tas.inps.splice(0, 600); tas.evs.splice(0, 600); tas.base += 600; tas.c -= 600;
+  }
+}
+function tasSeek(i, onward) {
+  i = clamp(Math.round(i), 0, tas.states.length - 1);
+  G = tasClone(tas.states[i]); tas.c = i; tas.ver++;
+  if (!onward) { particles = []; trail = []; }   // effects from another moment would hang in the air
+}
+function tasStepBack() { tas.playing = false; tasSeek(tas.c - 1); }
+function tasStepFwd() { tas.playing = false; tasAdvance(); }
+function tasTogglePlay() { tas.playing = !tas.playing; tas.acc = 0; }
+function tasTick(dt) {
+  if (!tas.playing || !G) return;
+  tas.acc += dt * tas.speed;
+  for (let n = 0; tas.acc >= TAS_FRAME && n < 4; n++) {
+    tas.acc -= TAS_FRAME;
+    const was = G.phase;
+    tasAdvance();
+    if (G.phase === 'over' && was !== 'over') { tas.playing = false; toast('Full time: step back (←) to try again'); break; }
+  }
+}
+function tasTakeDt() { const d = Math.min(0.1, tas.pdt); tas.pdt = 0; return d; }
+function tasSetSpeed(d) {
+  const i = clamp(TAS_SPEEDS.indexOf(tas.speed) + d, 0, TAS_SPEEDS.length - 1);
+  tas.speed = TAS_SPEEDS[i]; tasBuildBar();
+}
+// Savestates keep the timeline up to that frame, so you can still rewind from a loaded state.
+function tasSave(k) {
+  tas.slots[k] = { states: tas.states.slice(0, tas.c + 1), inps: tas.inps.slice(0, tas.c), evs: tas.evs.slice(0, tas.c),
+    base: tas.base, f: tasFrameNo() };
+  toast(`Saved state ${k + 1} (frame ${tasFrameNo()})`); tasBuildBar();
+}
+function tasLoad(k) {
+  const s = tas.slots[k];
+  if (!s) { toast(`State ${k + 1} is empty: Shift+${k + 1} saves it`); return; }
+  tas.states = s.states.slice(); tas.inps = s.inps.slice(); tas.evs = s.evs.slice(); tas.base = s.base;
+  tas.playing = false; tasSeek(tas.states.length - 1);
+  toast(`Loaded state ${k + 1} (frame ${s.f})`);
+}
+function tasKey(e) {
+  const c = e.code;
+  if (c === 'ArrowRight' || c === 'Period') { tasStepFwd(); return true; }      // hold to repeat
+  if (c === 'ArrowLeft' || c === 'Comma') { tasStepBack(); return true; }
+  const d = /^Digit([1-4])$/.exec(c);
+  const handled = d || ['Enter', 'NumpadEnter', 'BracketLeft', 'BracketRight', 'KeyR', 'KeyT', 'KeyG', 'KeyI'].includes(c);
+  if (!handled || e.repeat) return !!handled;
+  if (d) { if (e.shiftKey) tasSave(d[1] - 1); else tasLoad(d[1] - 1); }
+  else if (c === 'Enter' || c === 'NumpadEnter') tasTogglePlay();
+  else if (c === 'BracketLeft' || c === 'BracketRight') tasSetSpeed(c === 'BracketLeft' ? -1 : 1);
+  else if (c === 'KeyR') { tas.follow = !tas.follow; toast(tas.follow ? 'Following the recorded frames' : 'Your keys decide every frame'); tasBuildBar(); }
+  else { const k = { KeyT: 'path', KeyG: 'ghosts', KeyI: 'info' }[c]; tas.show[k] = !tas.show[k]; tasBuildBar(); }
+  return true;
+}
+
+// ---------- the future: run the match itself ahead ----------
+// Runs `frames` frames from state g0 on a copy, with your keys from inpAt(frame). Collects the
+// ball and every player each frame, who touches the ball when, bounces and a goal.
+function tasSim(g0, inpAt, frames) {
+  G = tasClone(g0);
+  const out = { ball: [], pl: G.p.map(() => []), touches: [], bounces: [], goal: null };
+  const sc = [...G.score];
+  for (let f = 0; f < frames; f++) {
+    tas.force = inpAt(f);
+    for (let s = 0; s < TAS_STEPS; s++) {
+      const before = G.p.map(p => [p.kickHit, p.kickT, p.touchCD]);
+      gatherInputs(STEP); update(STEP);
+      G.p.forEach((p, i) => {
+        const [h, t, cd] = before[i];
+        if (p.kickHit && (!h || p.kickT > t)) out.touches.push({ f, who: i, how: p.meter === 0 && G.ball.fire > 1.5 ? 'fire' : 'kick', x: G.ball.x, y: G.ball.y });
+        else if (p.touchCD > cd + 0.1) out.touches.push({ f, who: i, how: 'touch', x: G.ball.x, y: G.ball.y });
+      });
+      for (const e of G.events) if (e[0] === 'bounce') out.bounces.push({ f, x: e[1] });
+      G.events = [];
+    }
+    out.ball.push([G.ball.x, G.ball.y]);
+    G.p.forEach((p, i) => out.pl[i].push([p.x, p.y]));
+    if (G.score[0] !== sc[0] || G.score[1] !== sc[1]) { out.goal = { f, side: G.score[0] !== sc[0] ? 0 : 1, x: G.ball.x, y: G.ball.y }; break; }
+    if (G.phase === 'over') break;
+  }
+  return out;
+}
+// The predicted future for the current frame and keys (cached until either changes).
+function tasPredict() {
+  const inp = tasLive(), key = `${tas.ver}|${packKeys(inp)}|${tas.show.kick}`;
+  if (tas.predKey === key) return tas.pred;
+  const g0 = G, sh = shake;
+  try {
+    const base = tasSim(g0, () => inp, TAS_AHEAD);
+    // if a kick pressed now would reach the ball: where it would go
+    let kick = null;
+    const me = g0.p.find(p => p.ctrl.type === 'key');
+    if (me && tas.show.kick && !inp.k && me.kickT <= 0 && me.stun <= 0 && g0.phase !== 'over' && Math.abs(g0.ball.x - me.x) < 170) {
+      const k1 = { ...inp, k: 1 };
+      const r = tasSim(g0, f => f === 0 ? k1 : inp, 90);
+      if (r.touches.some(t => t.who === me.i && t.how !== 'touch' && t.f < 16)) kick = r;
+    }
+    tas.pred = { base, kick };
+  } finally { G = g0; shake = sh; tas.force = null; }
+  tas.predKey = key;
+  return tas.pred;
+}
+
+// ---------- drawing ----------
+function tasLabel(text, x, y, color, size = 10) {
+  ctx.font = `800 ${size}px Segoe UI`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+function tasDrawFuture(res, color, alt) {
+  const pts = res.ball, n = pts.length;
+  ctx.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const tick = (i + 1) % 10 === 0;
+    ctx.globalAlpha = 0.95 * (1 - i / (n + 30));
+    ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], tick ? 3.8 : alt ? 1.8 : 2.3, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // frame counts every 10 frames, where the ball has moved enough for them to be readable
+  const placed = [];
+  if (!alt) for (let i = 9; i < n; i += 10) {
+    const [x, y] = pts[i];
+    if (placed.some(q => Math.abs(q[0] - x) < 24 && Math.abs(q[1] - y) < 14)) continue;
+    placed.push([x, y]); tasLabel(String(i + 1), x, y - 9, color);
+  }
+  ctx.lineWidth = 2; ctx.strokeStyle = color;
+  for (const b of res.bounces) { ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(b.x, GROUND + 2, 10, 3.5, 0, 0, 7); ctx.stroke(); }
+  for (const t of res.touches) {
+    const p = G.p[t.who]; if (!p) continue;
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = TEAM[p.side].main; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(t.x, t.y, 15, 0, 7); ctx.stroke();
+    tasLabel(`${t.how === 'touch' ? '' : t.how + ' '}${t.f + 1}`, t.x, t.y + 28, '#fff');
+  }
+  ctx.globalAlpha = 1;
+  if (res.goal) {
+    const { x, y, f } = res.goal, pulse = 0.6 + 0.4 * Math.sin(timeNow * 10);
+    ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    tasLabel(`GOAL ${f + 1}`, x, y - 24, color, 13);
+  }
+}
+function tasDrawWorld() {
+  const pr = G.phase !== 'over' && (tas.show.path || tas.show.ghosts || tas.show.kick) ? tasPredict() : null;
+  if (pr && tas.show.ghosts) {
+    // where each player goes: body path, and ghost heads ½ s and 1 s ahead
+    pr.base.pl.forEach((pts, i) => {
+      const p = G.p[i], col = TEAM[p.side].main;
+      if (!pts.length) return;
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = 0.55; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 40);
+      for (const [x, y] of pts) ctx.lineTo(x, y - 40);
+      ctx.stroke(); ctx.setLineDash([]);
+      for (const f of [29, 59]) if (pts[f]) {
+        ctx.globalAlpha = f < 30 ? 0.45 : 0.28; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pts[f][0], pts[f][1] - HEAD_OFF, HEAD_R, 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1; tasLabel(String(f + 1), pts[f][0], pts[f][1] - HEAD_OFF + 4, col);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+  if (tas.show.path) {
+    // where the ball has been: the last second of the timeline
+    ctx.fillStyle = '#fff';
+    for (let k = Math.max(0, tas.c - 60); k < tas.c; k++) {
+      const b = tas.states[k].ball;
+      ctx.globalAlpha = 0.5 * (1 - (tas.c - k) / 61);
+      ctx.beginPath(); ctx.arc(b.x, b.y, 2.4, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (pr && pr.kick) tasDrawFuture(pr.kick, pr.kick.touches.some(t => t.how === 'fire') ? '#ff5a1a' : '#ff9d3a', true);
+  if (pr && tas.show.path) tasDrawFuture(pr.base, '#ffd23f', false);
+}
+function tasDrawScreen() {
+  const f = tasFrameNo(), rec = tas.base + tas.states.length - 1;
+  ctx.font = '800 13px Segoe UI'; ctx.textAlign = 'left';
+  const label = `TAS ${tas.playing ? '▶ ' + (tas.speed < 1 ? (tas.speed === 0.125 ? '⅛' : tas.speed === 0.25 ? '¼' : '½') : '1') + '×' : '⏸'} · frame ${f}${rec > f ? ` / ${rec}` : ''}${tas.follow ? ' · FOLLOW' : ''}`;
+  const w = ctx.measureText(label).width + 20;
+  ctx.fillStyle = 'rgba(110,60,200,.9)'; rrect(12, 12, w, 24, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, 22, 29);
+  if (!tas.show.info) return;
+  const me = G.p.find(p => p.ctrl.type === 'key'), b = G.ball;
+  let op = null;
+  for (const o of G.p) if (me && o.side !== me.side && (!op || Math.abs(o.x - b.x) < Math.abs(op.x - b.x))) op = o;
+  const n1 = v => (v >= 0 ? ' ' : '') + v.toFixed(0).padStart(4);
+  const rows = [['BALL', `x${n1(b.x)} y${n1(b.y)}  vx${n1(b.vx)} vy${n1(b.vy)}${b.fire > 0 ? ' 🔥' : ''}`, '#fff']];
+  for (const [tag, p] of [['YOU', me], ['CPU', op]]) if (p) {
+    rows.push([tag, `x${n1(p.x)} y${n1(p.y)}  vx${n1(p.vx)} vy${n1(p.vy)}`, ['#8ab8ff', '#ff9aa3'][p.side]]);
+    rows.push(['', `${p.onGround ? 'ground' : 'air   '} pow${n1(p.meter)} sta${n1(p.stam)}${p.kickT > 0 ? ` kick ${Math.round(p.kickT * 60)}f` : ''}${p.stun > 0 ? ' STUN' : ''}`, 'rgba(255,255,255,.7)']);
+  }
+  // what happens next, from the prediction
+  const pr = G.phase !== 'over' ? tasPredict() : null, nxt = [];
+  if (pr) {
+    const t = pr.base.touches[0];
+    if (t) nxt.push(`${G.p[t.who] === me ? 'you' : G.p[t.who].name} ${t.how === 'touch' ? 'touch' : t.how} in ${t.f + 1}`);
+    if (pr.base.bounces[0]) nxt.push(`bounce in ${pr.base.bounces[0].f + 1}`);
+    if (pr.base.goal) nxt.push(`GOAL (${me && pr.base.goal.side === me.side ? 'you' : 'them'}) in ${pr.base.goal.f + 1}`);
+    if (pr.kick) nxt.push(`kick now: ${pr.kick.goal ? `GOAL in ${pr.kick.goal.f + 1}` : 'see orange'}`);
+  }
+  const lines = rows.length + 1 + (nxt.length ? 1 : 0), top = 42, h = lines * 15 + 30;
+  ctx.fillStyle = 'rgba(10,14,28,.72)'; rrect(8, top, 272, h, 10); ctx.fill();
+  ctx.font = '600 11px Consolas, "Courier New", monospace'; ctx.textAlign = 'left';
+  rows.forEach(([tag, txt, col], i) => {
+    const y = top + 16 + i * 15;
+    ctx.fillStyle = col; ctx.fillText(tag, 16, y);
+    ctx.fillStyle = tag ? '#fff' : 'rgba(255,255,255,.65)'; ctx.fillText(txt, 50, y);
+  });
+  // keys held this frame
+  let y = top + 8 + rows.length * 15;
+  ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText('YOU', 16, y + 13);
+  if (me) drawKeyCaps(40, y, packKeys(tasLive()), 0.85);
+  if (op) { ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left'; ctx.fillText('CPU', 150, y + 13); drawKeyCaps(174, y, packKeys(op.input || ZERO_IN), 0.85); }
+  if (nxt.length) {
+    ctx.font = '700 11px Segoe UI'; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'left';
+    let txt = 'next: ' + nxt.join(' · ');
+    while (ctx.measureText(txt).width > 256 && nxt.length > 1) { nxt.pop(); txt = 'next: ' + nxt.join(' · '); }
+    ctx.fillText(txt, 16, y + 36);
+  }
+}
+
+// ---------- the TAS bar ----------
+function tasBuildBar() {
+  const el = $('tasBar');
+  if (el.hidden) return;
+  const spd = s => s === 0.125 ? '⅛×' : s === 0.25 ? '¼×' : s === 0.5 ? '½×' : s + '×';
+  el.innerHTML =
+    `<div class="rvRow"><button class="rvBtn" id="tsBack" title="Back one frame (← or ,  hold to repeat)">◀|</button>` +
+    `<button class="rvBtn" id="tsPlay" title="Play / pause (Enter)"></button>` +
+    `<button class="rvBtn" id="tsStep" title="Next frame, with the keys you hold (→ or .  hold to repeat)">|▶</button>` +
+    `<input type="range" id="tsSeek" min="0" max="0" step="1" title="Timeline: every frame played so far"><span id="tsTime" class="rvTime" style="min-width:120px"></span></div>` +
+    `<div class="rvRow"><span class="rvLab">Speed</span><span class="seg rvSeg">${TAS_SPEEDS.map(s => `<button data-speed="${s}" class="${s === tas.speed ? 'on' : ''}">${spd(s)}</button>`).join('')}</span>` +
+    `<span class="rvLab" title="Latched keys stay held for every frame, on top of the keys you press">Hold</span><span class="seg rvSeg">${TAS_LATCH.map(([k, t, name]) => `<button data-latch="${k}" title="${name}" class="${tas.latch[k] ? 'on' : ''}">${t}</button>`).join('')}</span>` +
+    `<span class="seg rvSeg">${[['path', 'Trajectory', 'T'], ['kick', 'If I kick', ''], ['ghosts', 'Players', 'G'], ['info', 'Info', 'I']].map(([k, t, key]) => `<button data-show="${k}" class="${tas.show[k] ? 'on' : ''}"${key ? ` title="${key}"` : ''}>${t}</button>`).join('')}</span>` +
+    `<span class="seg rvSeg"><button id="tsFollow" class="${tas.follow ? 'on' : ''}" title="R: when you step forward over frames already played, replay them instead of using your keys">Follow rec</button></span></div>` +
+    `<div class="rvRow"><span class="rvLab">Save</span><span class="seg rvSeg">${[0, 1, 2, 3].map(k => `<button data-save="${k}" title="Shift+${k + 1}">${k + 1}</button>`).join('')}</span>` +
+    `<span class="rvLab">Load</span><span class="seg rvSeg">${tas.slots.map((s, k) => `<button data-load="${k}" title="${k + 1}" ${s ? '' : 'disabled'}>${k + 1}${s ? ` · f${s.f}` : ''}</button>`).join('')}</span>` +
+    `<span style="flex:1"></span><button class="rvBtn" id="tsExit" title="Esc">✕ Exit</button></div>` +
+    `<div class="rvHint">Your keys (A D W Space Shift) apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · R follow rec · P settings · Numbers on the path are frames from now</div>`;
+  el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { tas.speed = +b.dataset.speed; tasBuildBar(); });
+  el.querySelectorAll('[data-latch]').forEach(b => b.onclick = () => { const k = b.dataset.latch; tas.latch[k] = tas.latch[k] ? 0 : 1; tasBuildBar(); });
+  el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const k = b.dataset.show; tas.show[k] = !tas.show[k]; tasBuildBar(); });
+  el.querySelectorAll('[data-save]').forEach(b => b.onclick = () => tasSave(+b.dataset.save));
+  el.querySelectorAll('[data-load]').forEach(b => b.onclick = () => tasLoad(+b.dataset.load));
+  $('tsFollow').onclick = () => { tas.follow = !tas.follow; tasBuildBar(); };
+  $('tsBack').onclick = tasStepBack;
+  $('tsStep').onclick = tasStepFwd;
+  $('tsPlay').onclick = tasTogglePlay;
+  $('tsSeek').oninput = e => { tas.playing = false; tasSeek(+e.target.value); };
+  $('tsExit').onclick = toMenu;
+  el.querySelectorAll('button,input').forEach(b => b.addEventListener('mouseup', () => b.blur()));   // keep Enter / arrows for the TAS keys
+  tas.barKey = '';
+  tasSyncBar();
+  fit();
+}
+function tasSyncBar() {
+  if ($('tasBar').hidden || !$('tsSeek')) return;
+  const key = `${tas.ver}|${tas.playing}|${tas.states.length}`;
+  if (key === tas.barKey) return;
+  tas.barKey = key;
+  const s = $('tsSeek'), last = tas.states.length - 1;
+  s.max = last; s.value = tas.c;
+  $('tsPlay').textContent = tas.playing ? '⏸' : '▶';
+  $('tsTime').textContent = `frame ${tasFrameNo()} / ${tas.base + last}`;
+}
+
 // ================= MAIN LOOP =================
 // The simulation and networking run on a ~60 Hz timer from a Web Worker, separate from drawing.
 // Browsers pause requestAnimationFrame for hidden or background windows. Without this, a host
@@ -2548,6 +2889,7 @@ function simTick() {
   if (net.role === 'host' && net.room) hostNetTick();
   if (net.role === 'guest') guestNetTick();
   if (net.role === 'guest' && G && net.phase === 'match') guestPredict();
+  if (mode === 'tas') { acc = 0; if (G && !livePaused()) tasTick(dt); return; }
   const simulating = G && (mode === 'local' || mode === 'cpu' || (net.role === 'host' && net.phase === 'match'));
   if (!simulating || livePaused()) { acc = 0; return; }
   acc += dt;
@@ -2586,14 +2928,15 @@ function loop(now) {
   if (cheer > 0) cheer -= dt;
   for (const t of toasts) t.t -= dt;
   toasts = toasts.filter(t => t.t > 0);
-  updateParticles(mode === 'replay' ? (rv.playing ? dt * rv.speed : 0) : dt);
+  updateParticles(mode === 'replay' ? (rv.playing ? dt * rv.speed : 0) : mode === 'tas' ? tasTakeDt() : dt);
   if (mode === 'replay') { rvKeysHeld(dt); rvTick(raw); } else updateCamera(dt);   // replays keep real time on slow frames
   render();
   // game-over overlay
-  const isOver = G && G.phase === 'over' && mode !== 'menu' && mode !== 'replay';
+  const isOver = G && G.phase === 'over' && mode !== 'menu' && mode !== 'replay' && mode !== 'tas';   // TAS: rewind instead
   if (isOver && !overShown) showOver();
   if (!isOver && overShown) { $('over').hidden = true; overShown = false; }
   updateGear();
+  if (mode === 'tas') tasSyncBar();
   requestAnimationFrame(loop);
 }
 
@@ -2628,8 +2971,8 @@ function show(id) { hideAll(); $(id).hidden = false; }
 // ---------- in-match settings (⚙ button or P) ----------
 // Offline the match pauses while it's open. Online it keeps running, and only the host can change
 // anything; guests see the current values.
-const liveEditable = () => mode === 'local' || mode === 'cpu' || net.role === 'host';
-const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu');
+const liveEditable = () => mode === 'local' || mode === 'cpu' || mode === 'tas' || net.role === 'host';
+const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu' || mode === 'tas');
 function openLive() { if (!G || G.phase === 'over') return; $('live').hidden = false; renderLive(); }
 function closeLive() { $('live').hidden = true; }
 function renderLive() {
@@ -2643,6 +2986,7 @@ function setLiveOption(k, v) {
   if (net.role === 'host') { hostSetOption(k, v); return; }
   if (!G || !liveEditable() || G.settings[k] === v) return;
   G.settings[k] = v; toast(liveNotice(k, v));
+  if (mode === 'tas') tasTouched();
   settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings();
   renderLive();
 }
@@ -2653,6 +2997,7 @@ function updateGear() {
 function toMenu() {
   recFinish();
   if (rp) rpFinish();
+  if (mode === 'tas') tasClose();
   if (mode === 'replay') { rvStopExport(true); $('replayBar').hidden = true; cam.top = null; rv.m = null; rv.d = null; mode = 'menu'; fit(); }
   if (net.role === 'host') hostBroadcast({ t: 'bye' });
   else if (net.role === 'guest') send({ t: 'bye' });
@@ -2714,6 +3059,7 @@ function renderSetup() {
   else if (s.p2Team === 0) who = `P1 and P2 team up on BLUE${n > 2 ? ` with ${n - 2} bot${n > 3 ? 's' : ''}` : ''} vs ${n} bots.`;
   else who = `P1 on BLUE vs P2 on RED. Bots fill the other ${2 * n - 2} spots.`;
   renderRec(!local);
+  $('bTas').hidden = local;
   if (!local && s.diff === SALVADOR) who += ` Salvador is a CPU trained on salvador's own matches${SAL_NET && SAL_NET.trained ? ` (${SAL_NET.trained.matches} matches)` : ''}: it moves like he does, with sharper reflexes near the ball.`;
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
@@ -2759,6 +3105,7 @@ $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name
 $('bCpu').onclick = () => openSetup('cpu');
 $('bLocal').onclick = () => openSetup('local');
 $('bStart').onclick = startMatch;
+$('bTas').onclick = startTas;
 $('bReplays').onclick = () => { ac(); openReplays(); };
 $('rpFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImport(f); };
 $('bWatch').onclick = () => { if (rp) rpFinish(); if (lastReplay) rvOpen(lastReplay); };
@@ -2799,7 +3146,8 @@ $('gear').onclick = () => { ac(); $('gear').blur(); openLive(); };   // blur: Sp
 $('bLiveClose').onclick = closeLive;
 
 function fit() {
-  const reserve = mode === 'replay' ? $('replayBar').offsetHeight + 16 : 0;   // room for the replay controls
+  const bar = mode === 'replay' ? $('replayBar') : mode === 'tas' ? $('tasBar') : null;
+  const reserve = bar ? bar.offsetHeight + 16 : 0;   // room for the replay / TAS controls
   const s = Math.min(innerWidth / W, (innerHeight - reserve) / H) * 0.98;
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
   $('wrap').style.paddingBottom = reserve + 'px';

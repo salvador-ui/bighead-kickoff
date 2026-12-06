@@ -57,6 +57,21 @@ In the replay viewer:
 
 **Ball path** (setup screen, or ⚙ during a match) draws where the ball is going, redrawn after every hit, bounce and post. It shows bounce marks, and a **GOAL** marker when it's heading in. **Path + my kick** also shows where your kick would send it whenever the ball is in reach of your foot, in orange when it would be a fire shot. It's a setting on each computer, so online, every player chooses their own.
 
+## TAS mode (frame by frame)
+
+**🔬 TAS mode** on the vs-CPU setup screen starts a match against the CPU that you play one frame at a time, like a tool-assisted speedrun. It starts paused.
+
+- **Frames:** a frame is 1/60 s. `→` (or `.`) plays the next frame with the keys you're holding (`A` `D` `W` `Space` `Shift`), and `←` (or `,`) steps back. Hold them to repeat. `Enter` plays and pauses at ⅛×, ¼×, ½× or 1× (`[` / `]`).
+- **Hold keys** on the bar latch a key for every frame, so you don't have to hold several keys while stepping.
+- **Timeline:** every frame is kept (over 3 minutes), so you can scrub back with the slider. Stepping forward with different keys starts a new branch from there. With the same keys, or with **Follow rec** (`R`) on, it moves along the frames already played.
+- **Savestates:** `Shift`+`1`–`4` saves, `1`–`4` loads (or the Save / Load buttons).
+- **Trajectory** (`T`): where the ball has been (white) and where it really goes in the next 2 seconds (yellow). It runs the match itself ahead, CPU included, so it's exact as long as you keep holding the same keys. Numbers on the path count frames from now. It marks bounces, who touches the ball next, and a GOAL when it goes in.
+- **If I kick:** when a kick pressed now would reach the ball, an orange path shows where it would go.
+- **Players** (`G`): each player's path for the next 2 seconds, with ghost heads ½ s and 1 s ahead.
+- **Info** (`I`): positions and speeds of the ball, you and the CPU, power and stamina, the keys each of you holds, and what happens next.
+
+The match's randomness (the kickoff, the CPU's choices) is seeded in TAS mode, so a state always plays out the same way. TAS matches aren't recorded for training and aren't saved as replays.
+
 ## Recording your plays
 
 The vs-CPU setup screen has a **Record my plays** switch (on by default). While it's on, every 1v1 match you play against the CPU is recorded in your browser: the keys you pressed (120 times a second) and the positions and speeds of the ball, you and the CPU (60 times a second). Team games aren't recorded, and neither is a match with under 20 seconds of play.

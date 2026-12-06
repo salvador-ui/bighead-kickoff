@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.0.0 (2026-12-06)
+
+TAS mode: play the CPU frame by frame. v4.0.0 is the first release since v3.0.0, so it also includes everything in v3.1.0 to v3.3.0 below: recording your matches, replays, the ball-path guide and the Salvador CPU.
+
+### New
+- **TAS mode** (vs-CPU setup screen): a match against the CPU that starts paused and plays one 1/60 s frame at a time with the keys you hold. Step back, scrub a timeline of every frame, branch off with different keys, 4 savestates, slow motion (⅛× to 1×) and latched keys.
+- **Exact ball trajectory:** the next 2 seconds, from running the match itself ahead with the CPU, with frame counts, bounces, the next touch and goals. An orange path shows where a kick pressed now would send the ball.
+- Predicted paths for every player, and an info panel with positions, speeds, power, stamina and keys.
+
+### Changed
+- The match's random choices (kickoff, CPU kicks and hesitations, Salvador's sampling) go through one function, seeded in TAS mode so a state always plays out the same way. Other modes still use plain randomness.
+
 ## v3.3.0 (2026-12-06)
 
 A CPU trained on a real player.
