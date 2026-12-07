@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.3.0 (2026-12-07)
+
+Salvador scores far fewer own goals, most of all in 2v2 and on big fields, and he has learned from 31 of salvador's matches instead of 8. In salvador's 8 new replays, 5 of the 8 goals in the 2v2 matches and 8 of the 57 goals in the 1v1 matches came off Salvador himself.
+
+### Changed
+- **Retrained on 31 matches** (about 200,000 moments): the 24 recordings plus 7 of the 8 new replays, on every field size and in 2v2. The 2v2 match with Moon jump is left out because its jumps follow different physics. Replays can now be used for training too.
+- **Both Salvadors look out for own goals in 2v2.** Before, only the one going for the ball did. His teammate played Expert's positions with no own-goal check and kept running into the ball near his own goal. In the look-ahead, a teammate now keeps moving instead of standing still.
+- **He sees slow own goals.** After his 0.8 s look-ahead, he follows the ball 2 s further. On a big field, the usual own goal was him catching a ball rolling toward his goal from up-field and knocking it in with his head or body, too far out for the look-ahead to see the goal.
+- **He values getting between the ball and his goal**, so he can clear it instead of only blocking.
+- **No lag when he's cornered.** When every move risked a goal (for example, the ball resting just in front of his goal), he searched 18 moves 120 times a second, which could make the game stutter. Now he keeps a move that works and checks only that one, and waits a moment after a search that found nothing. Players too far from the ball to reach it are left out of the look-ahead.
+- In simulated 2-minute matches against Expert (8 each), his own goals fell from 0.6 to 0 a match in 2v2 Big, from 0.5 to 0 in 2v2 Huge, and from 2.3 to 0.6 in 1v1 Huge. He won all 32 matches (1v1 Classic 58–5, 1v1 Huge 77–19, 2v2 Big 28–3, 2v2 Huge 40–2).
+
 ## v4.2.0 (2026-12-06)
 
 ### New
