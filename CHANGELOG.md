@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.4.0 (2026-12-07)
+
+### New
+- **Controller support.** Any controller the browser knows works: left stick or d-pad to move, `A` jump, `X` / `RT` kick, `RB` / `LT` sprint, `Start` to pause (or play again after a match). Up to two controllers, for player 1 and player 2. Vibration on fire shots, stuns and goals.
+- **🎮 Controls screen** (main menu, or the ⚙ match settings), kept in your browser:
+  - change the keys for player 1 and player 2 (up to 3 per action);
+  - change the controller buttons (up to 3 per action, pause included);
+  - stick sensitivity (how far you tilt before running), an optional stick-up jump with its own sensitivity, trigger sensitivity, and vibration off / low / high;
+  - which player the first controller plays as;
+  - a live tester for the stick and buttons.
+- The key list on the main menu and the TAS bar show your own keys.
+
 ## v4.3.0 (2026-12-07)
 
 Salvador scores far fewer own goals, most of all in 2v2 and on big fields, and he has learned from 31 of salvador's matches instead of 8. In salvador's 8 new replays, 5 of the 8 goals in the 2v2 matches and 8 of the 57 goals in the 1v1 matches came off Salvador himself.

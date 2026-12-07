@@ -68,6 +68,17 @@
   .rpInfo{flex:1;min-width:0} .rpSub{font-size:12px;opacity:.65}
   .rpBtns{display:flex;gap:6px} .rpBtns button{width:auto;margin:0;padding:7px 10px;font-size:13px}
   .fileBtn{display:block;font-weight:700;font-size:15px;border-radius:12px;padding:10px 16px;margin:5px 0;cursor:pointer;background:#3a4466;box-shadow:0 4px 0 #262d47}
+  .ctlRow{display:grid;grid-template-columns:120px repeat(3,1fr);gap:6px;align-items:center;margin:5px 0;text-align:left;font-size:13px}
+  .kbox{margin:0;padding:7px 4px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kbox.empty{opacity:.45}
+  .kbox.cap{background:#ffd23f;color:#1a2138;box-shadow:0 3px 0 #b0640a;animation:capBlink 1s infinite}
+  @keyframes capBlink{50%{filter:brightness(.8)}}
+  input[type=range]{flex:1;margin:0;padding:0;border:0;background:none;accent-color:#3b6cff;min-width:0}
+  .optv{width:122px;font-size:12px;opacity:.75;text-align:right;flex:none}
+  #ctlTabs{margin-bottom:10px} #ctlTabs button{padding:9px 4px;font-size:15px}
+  #ctlTest{display:block;margin:10px auto 0;background:#0004;border-radius:10px}
+  .ctlMsg{min-height:18px;font-size:13px;color:#ffd23f;margin:6px 0}
+  .padList{font-size:13px;text-align:left;background:#0003;border-radius:10px;padding:8px 12px;margin:0 0 8px;line-height:1.6}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
@@ -84,13 +95,15 @@
     <button class="green" id="bCpu">Play vs CPU</button>
     <button class="ghost" id="bLocal">Local multiplayer (same keyboard)</button>
     <button class="ghost" id="bReplays">📼 Replays</button>
+    <button class="ghost" id="bControls">🎮 Controls (keys, controller, sensitivity)</button>
     <div class="row">
       <button id="bHost">Host online</button>
       <button id="bJoin" class="alt">Join online</button>
     </div>
     <div class="keys">
-      <b>Player 1 / solo:</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>Space</kbd> or <kbd>S</kbd> kick · <kbd>Shift</kbd> or <kbd>E</kbd> sprint · <kbd>1</kbd>–<kbd>4</kbd> emotes<br>
-      <b>Player 2:</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> or <kbd>Enter</kbd> kick · <kbd>Right Shift</kbd> or <kbd>/</kbd> sprint · <kbd>7</kbd>–<kbd>0</kbd> emotes<br>
+      <span id="helpP1"></span><br>
+      <span id="helpP2"></span><br>
+      <span id="helpPad"></span><br>
       <b>Sprint</b> gives a short burst of speed and uses the blue stamina bar, which refills after a moment.<br>
       <kbd>P</kbd> or the ⚙ button: change sprint, double jump and jump height during a match.<br>
       Touch the ball to charge your <b>power meter</b>. When it's full, your next kick is a <b>fire shot</b> that stuns any opponent it hits.<br>
@@ -172,6 +185,17 @@
 <div id="replayBar" hidden></div>
 <div id="tasBar" hidden></div>
 
+<!-- CONTROLS -->
+<div class="overlay" id="controls" hidden>
+  <div class="panel" style="width:min(560px,94vw)">
+    <h2>Controls</h2>
+    <div class="seg" id="ctlTabs"><button data-tab="kb">⌨ Keyboard</button><button data-tab="pad">🎮 Controller</button></div>
+    <div id="ctlBody"></div>
+    <div class="ctlMsg" id="ctlMsg"></div>
+    <div class="row"><button class="ghost" id="bCtlReset">Reset to defaults</button><button class="green" id="bCtlDone">Done</button></div>
+  </div>
+</div>
+
 <!-- IN-MATCH SETTINGS -->
 <button id="gear" title="Match settings (P)" hidden>⚙</button>
 <div class="overlay" id="live" hidden style="background:rgba(8,12,24,.45)">
@@ -181,13 +205,14 @@
     <div id="liveOpts"></div>
     <div class="label">On this computer only</div>
     <div id="livePrefs"></div>
+    <button class="ghost" id="bLiveCtl">🎮 Controls</button>
     <button class="green" id="bLiveClose">Back to the match</button>
   </div>
 </div>
 
 <script>
 "use strict";
-const VERSION = '4.3.0';
+const VERSION = '4.4.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -875,14 +900,123 @@ function salTry(p, at) {
 }
 
 // ================= INPUT =================
-const SET1 = { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'] };
-const SET2 = { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'] };
+// Keys and controller buttons are set on the Controls screen and kept in this browser.
+// Every input is still on/off (left, right, jump, kick, sprint), so replays, online play and
+// the CPU training data work the same whatever is used to play.
+const ACTIONS = [['l', 'Move left'], ['r', 'Move right'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint']];
+const KB_DEFAULT = {
+  '1': { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'] },
+  '2': { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'] }
+};
+// Buttons in the browser's standard layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back,
+// 9 Start, 10/11 stick presses, 12–15 d-pad up/down/left/right.
+const PAD_DEFAULT = { l: [14], r: [15], j: [0, 12], k: [2, 7], s: [5, 6], pause: [9] };
+const PAD_ACTIONS = [...ACTIONS, ['pause', 'Pause / settings']];
+const SLOTS = 3;                // keys or buttons per action
+// Keys the game keeps for itself: menu, match settings and emotes.
+const RESERVED_KEYS = { Escape: 'the menu', KeyP: 'match settings', Tab: 'the browser',
+  Digit1: 'emotes', Digit2: 'emotes', Digit3: 'emotes', Digit4: 'emotes', Digit7: 'emotes', Digit8: 'emotes', Digit9: 'emotes', Digit0: 'emotes' };
+const CTRL_DEFAULT = { kb: KB_DEFAULT, pad: PAD_DEFAULT,
+  dead: 30,      // % the stick must tilt sideways before you run (lower = more sensitive)
+  upJump: 0,     // 1: tilting the stick up jumps too
+  upDead: 60,    // % the stick must tilt up to jump
+  trig: 35,      // % a trigger (LT / RT) must be pulled to count as pressed
+  rumble: 1,     // vibration: 0 off, 1 low, 2 high
+  first: '1' };  // which player the first controller plays as (a second one plays the other)
+function sanitizeControls(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const list = (v, ok, def) => Array.isArray(v) ? [...new Set(v.filter(ok))].slice(0, SLOTS) : def.slice();
+  const isCode = k => typeof k === 'string' && /^[A-Za-z0-9]{1,24}$/.test(k) && !RESERVED_KEYS[k];
+  const isBtn = b => Number.isInteger(b) && b >= 0 && b < 32;
+  const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
+  const out = { kb: {}, pad: {} };
+  for (const set of ['1', '2']) {
+    const src = c.kb && c.kb[set] || {};
+    out.kb[set] = {};
+    for (const [a] of ACTIONS) out.kb[set][a] = list(src[a], isCode, KB_DEFAULT[set][a]);
+  }
+  for (const [a] of PAD_ACTIONS) out.pad[a] = list(c.pad && c.pad[a], isBtn, PAD_DEFAULT[a]);
+  out.dead = num(c.dead, 5, 90, CTRL_DEFAULT.dead);
+  out.upJump = c.upJump ? 1 : 0;
+  out.upDead = num(c.upDead, 20, 95, CTRL_DEFAULT.upDead);
+  out.trig = num(c.trig, 5, 95, CTRL_DEFAULT.trig);
+  out.rumble = [0, 1, 2].includes(c.rumble) ? c.rumble : CTRL_DEFAULT.rumble;
+  out.first = c.first === '2' ? '2' : '1';
+  return out;
+}
+let controls = sanitizeControls(null);
+try { controls = sanitizeControls(JSON.parse(localStorage.getItem('bhk-controls') || 'null')); } catch (e) {}
+function saveControls() { try { localStorage.setItem('bhk-controls', JSON.stringify(controls)); } catch (e) {} }
+let SET1 = controls.kb['1'], SET2 = controls.kb['2'];
 const held = list => +list.some(k => keys[k]);
 const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s) });
 const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s });
+// What player 1 or 2 is pressing, on the keyboard or a controller.
+const readP = set => union(readSet(set === '1' ? SET1 : SET2), pads.st[set]);
+const readAll = () => union(readP('1'), readP('2'));
+
+// ---------- controllers (Gamepad API) ----------
+// Polled on every sim tick and every frame. The first two controllers connected play as player 1
+// and player 2 (which is which is a setting); in vs CPU and online games either one plays you.
+const pads = { st: { '1': ZERO_IN, '2': ZERO_IN }, raw: [], prev: {}, cap: null };
+const padList = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected); } catch (e) { return []; } };
+const padSetOf = n => n === 0 ? controls.first : controls.first === '1' ? '2' : '1';
+function padDown(gp, i) {
+  const b = gp.buttons[i];
+  if (!b) return false;
+  // analog triggers count from the set press point; other buttons when the browser says pressed
+  if (gp.mapping === 'standard' && (i === 6 || i === 7)) return b.value >= controls.trig / 100;
+  return b.pressed || b.value > 0.5;
+}
+function pollPads() {
+  const list = padList(), st = { '1': { ...ZERO_IN }, '2': { ...ZERO_IN } }, b = controls.pad;
+  pads.raw = list;
+  list.forEach((gp, n) => {
+    const down = gp.buttons.map((_, i) => padDown(gp, i)), was = pads.prev[gp.index] || [];
+    pads.prev[gp.index] = down;
+    if (pads.cap && pads.cap.kind === 'pad') {          // Controls screen: waiting for a button
+      const i = down.findIndex((d, i) => d && !was[i]);
+      if (i >= 0) ctlBind(i);
+      return;
+    }
+    if (n > 1) return;
+    const o = st[padSetOf(n)];
+    for (const [a] of ACTIONS) if (b[a].some(i => down[i])) o[a] = 1;
+    const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+    if (x <= -controls.dead / 100) o.l = 1;
+    if (x >= controls.dead / 100) o.r = 1;
+    if (controls.upJump && y <= -controls.upDead / 100) o.j = 1;
+    if (b.pause.some(i => down[i] && !was[i])) padPause();
+  });
+  const changed = ['1', '2'].some(s => ACTIONS.some(([a]) => st[s][a] !== pads.st[s][a]));
+  pads.st = st;
+  if (changed) sendGuestInput(false);
+}
+// Start (or whichever button is set for it): pause / match settings, or play again after a match.
+function padPause() {
+  if (!$('controls').hidden) return;
+  if (!$('over').hidden) { if (!$('bAgain').hidden) $('bAgain').click(); return; }
+  if (!G || mode === 'replay' || mode === 'menu') return;
+  if ($('live').hidden) openLive(); else closeLive();
+}
+function padRumble(strong, ms) {
+  if (!controls.rumble || mode === 'replay') return;
+  const k = controls.rumble === 2 ? 1 : 0.45;
+  for (const gp of pads.raw) {
+    const va = gp.vibrationActuator;
+    if (va && va.playEffect) va.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: Math.min(1, strong * k + 0.2) }).catch(() => {});
+  }
+}
+addEventListener('gamepadconnected', e => {
+  const n = e.gamepad ? padList().findIndex(g => g.index === e.gamepad.index) : -1;
+  toast(`🎮 Controller connected${n >= 0 && n < 2 ? `: plays as player ${padSetOf(n)}` : ''}`);
+  if (!$('controls').hidden) renderControls();
+});
+addEventListener('gamepaddisconnected', () => { toast('🎮 Controller disconnected'); if (!$('controls').hidden) renderControls(); });
 
 addEventListener('keydown', e => {
-  const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range';
+  if (pads.cap || !$('controls').hidden) { ctlKey(e); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
   if (mode === 'tas' && G && !typing && $('live').hidden && tasKey(e)) { e.preventDefault(); return; }
   if (e.repeat) return;
@@ -907,7 +1041,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; sendGues
 // Each message has a sequence number so the host can drop late or out-of-order ones.
 function sendGuestInput(force) {
   if (net.role !== 'guest' || net.phase !== 'match' || !G || !net.link) return;
-  const k = union(readSet(SET1), readSet(SET2)), ks = JSON.stringify(k);
+  const k = readAll(), ks = JSON.stringify(k);
   if (force || ks !== net.lastSent) { send({ t: 'i', q: ++net.inSeq, k }); net.lastSent = ks; }
 }
 
@@ -919,7 +1053,7 @@ function emoteKey(set, i) {
 function setEmote(p, i) { p.emote = i; p.emoteT = 1.8; ev('pop'); }
 
 function gatherInputs(dt) {
-  const s1 = readSet(SET1), s2 = readSet(SET2);
+  const s1 = readP('1'), s2 = readP('2');
   if (G.p.some(p => p.ctrl.type === 'ai')) assignRoles();
   for (const p of G.p) {
     const c = p.ctrl;
@@ -1416,7 +1550,7 @@ function guestPredict() {
   const now = performance.now(), dt = Math.min(0.25, (now - sm.last) / 1000); sm.last = now;
   const me = myPredicted();
   if (!me || !PLAYERS_MOVE(G.phase)) { sm.acc = 0; sm.hist = []; return; }
-  me.input = union(readSet(SET1), readSet(SET2));
+  me.input = readAll();
   sm.acc += dt;
   while (sm.acc >= STEP) { stepPlayer(me, STEP); sm.acc -= STEP; }
   for (const e of G.events) playEvent(e);      // own jump/swing sounds, straight away
@@ -1546,6 +1680,9 @@ function playEvent([type, x, y]) {
   if (type === 'bounce') burst(x, y + 12, 4, ['#c9b48a'], 90);
   if (type === 'dash') burst(x, y - 4, 8, ['#e8e2cf', '#c9b48a'], 120);
   if (type === 'stun') burst(x, y, 14, ['#ffd23f', '#fff'], 220);
+  if (type === 'fire') padRumble(0.6, 160);
+  if (type === 'stun') padRumble(0.8, 260);
+  if (type === 'goal') padRumble(1, 450);
   if (type === 'goal') { burst(x, y, 70, ['#ffd23f', '#2f7bff', '#ff4757', '#1fb86b', '#fff'], 520, true); cheer = 3; shake = 12; }
 }
 
@@ -2691,7 +2828,7 @@ const tas = { states: [], inps: [], evs: [], base: 0, c: 0, playing: false, spee
   show: { path: true, kick: true, ghosts: true, info: true }, pred: null, predKey: '', barKey: '' };
 const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4;
 const tasClone = g => structuredClone(g);
-const tasLive = () => union(readSet(SET1), tas.latch);   // your keys: A D W Space/S Shift/E, plus latched ones
+const tasLive = () => union(union(readSet(SET1), union(pads.st['1'], pads.st['2'])), tas.latch);   // player 1's keys, any controller, plus latched ones
 const tasKeys = () => tas.force || tasLive();
 const tasFrameNo = () => tas.base + tas.c;
 
@@ -3039,7 +3176,7 @@ function tasBuildBar() {
     `<span class="seg rvSeg"><button id="tsSaveFile" title="Ctrl+S: download the whole run (every frame and the 4 savestates) as a file">💾 Save file</button>` +
     `<button id="tsOpenFile" title="Ctrl+O: open a run saved as a file">📂 Open file</button></span>` +
     `<span style="flex:1"></span><button class="rvBtn" id="tsExit" title="Esc">✕ Exit</button></div>` +
-    `<div class="rvHint">Your keys (A D W Space Shift) apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · Ctrl+S save file · Ctrl+O open file · R follow rec · P settings · Numbers on the path are frames from now</div>`;
+    `<div class="rvHint">Your keys (${ACTIONS.map(([a]) => SET1[a].length ? keyName(SET1[a][0]) : '–').join(' ')}) or a controller apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · Ctrl+S save file · Ctrl+O open file · R follow rec · P settings · Numbers on the path are frames from now</div>`;
   el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { tas.speed = +b.dataset.speed; tasBuildBar(); });
   el.querySelectorAll('[data-latch]').forEach(b => b.onclick = () => { const k = b.dataset.latch; tas.latch[k] = tas.latch[k] ? 0 : 1; tasBuildBar(); });
   el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const k = b.dataset.show; tas.show[k] = !tas.show[k]; tasBuildBar(); });
@@ -3077,6 +3214,7 @@ let simLast = performance.now(), acc = 0, overShown = false;
 function simTick() {
   const now = performance.now(), dt = Math.min(0.25, (now - simLast) / 1000); simLast = now;
   net.tick++;
+  pollPads();
   if (net.role === 'host' && net.room) hostNetTick();
   if (net.role === 'guest') guestNetTick();
   if (net.role === 'guest' && G && net.phase === 'match') guestPredict();
@@ -3113,6 +3251,8 @@ function simTick() {
 let last = performance.now();
 function loop(now) {
   const raw = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, raw); last = now; timeNow += dt;
+  pollPads();
+  if (!$('controls').hidden) ctlDrawTester();
   if (net.role === 'guest' && G) guestSmooth();
   if (net.role === 'guest' && G && net.phase === 'match') rpStep(dt);   // guests record what they see
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
@@ -3156,14 +3296,14 @@ function showOver() {
 }
 
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
 
 // ---------- in-match settings (⚙ button or P) ----------
 // Offline the match pauses while it's open. Online it keeps running, and only the host can change
 // anything; guests see the current values.
 const liveEditable = () => mode === 'local' || mode === 'cpu' || mode === 'tas' || net.role === 'host';
-const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu' || mode === 'tas');
+const livePaused = () => (!$('live').hidden || (ctl.from === 'live' && !$('controls').hidden)) && (mode === 'local' || mode === 'cpu' || mode === 'tas');
 function openLive() { if (!G || G.phase === 'over') return; $('live').hidden = false; renderLive(); }
 function closeLive() { $('live').hidden = true; }
 function renderLive() {
@@ -3181,8 +3321,178 @@ function setLiveOption(k, v) {
   settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings();
   renderLive();
 }
+// ---------- Controls screen: keys, controller buttons, stick sensitivity ----------
+const ctl = { tab: 'kb', set: '1', from: 'menu', msg: '' };
+const KEY_NAMES = { Space: 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'Shift', ShiftRight: 'Right Shift',
+  ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', MetaLeft: 'Win', MetaRight: 'Right Win',
+  NumpadEnter: 'Num Enter', Slash: '/', Backslash: '\\', Period: '.', Comma: ',', Semicolon: ';', Quote: "'",
+  BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', CapsLock: 'Caps Lock' };
+function keyName(c) {
+  if (KEY_NAMES[c]) return KEY_NAMES[c];
+  let m;
+  if ((m = /^Key([A-Z])$/.exec(c)) || (m = /^Digit(\d)$/.exec(c))) return m[1];
+  if ((m = /^Numpad(.+)$/.exec(c))) return 'Num ' + m[1];
+  return c.replace(/([a-z])([A-Z0-9])/g, '$1 $2');
+}
+const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-stick click', 'R-stick click', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'Home'];
+const PS_NAMES = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'PS'];
+const isPS = () => pads.raw.some(g => /054c|playstation|dualshock|dualsense/i.test(g.id));
+const btnName = i => (isPS() ? PS_NAMES : PAD_NAMES)[i] || 'Button ' + i;
+const padLabel = gp => gp.id.replace(/\s*\(.*$/, '').trim() || 'Controller';
+const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const actName = a => PAD_ACTIONS.find(x => x[0] === a)[1];
+
+function openControls(from) {
+  ctl.from = from; ctl.msg = ''; pads.cap = null;
+  show('controls'); renderControls();
+}
+function closeControls() {
+  pads.cap = null; renderKeysHelp();
+  if (ctl.from === 'live' && G && G.phase !== 'over') { $('controls').hidden = true; openLive(); }
+  else show('menu');
+}
+function ctlReset() {
+  const d = sanitizeControls(null);
+  if (ctl.tab === 'kb') { controls.kb = d.kb; ctl.msg = 'Keys set back to the defaults.'; }
+  else { for (const k in d) if (k !== 'kb') controls[k] = d[k]; ctl.msg = 'Controller set back to the defaults.'; }
+  SET1 = controls.kb['1']; SET2 = controls.kb['2'];
+  pads.cap = null; saveControls(); renderControls();
+}
+function ctlKey(e) {
+  const cap = pads.cap;
+  if (!cap) { if (e.code === 'Escape') { e.preventDefault(); closeControls(); } return; }
+  e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Escape') { pads.cap = null; ctl.msg = ''; renderControls(); return; }
+  if (e.code === 'Backspace' || e.code === 'Delete') { ctlBind(null); return; }
+  if (cap.kind !== 'kb') return;
+  if (RESERVED_KEYS[e.code]) { ctl.msg = `${keyName(e.code)} is kept for ${RESERVED_KEYS[e.code]}. Pick another key.`; renderControls(); return; }
+  ctlBind(e.code);
+}
+// Put key or button v (null clears) in the slot being changed. A key moves from wherever it was,
+// so one key never does two things.
+function ctlBind(v) {
+  const cap = pads.cap;
+  if (!cap) return;
+  const kb = cap.kind === 'kb', mine = kb ? controls.kb[cap.set] : controls.pad, notes = [];
+  const where = (set, a) => kb ? `player ${set} · ${actName(a)}` : actName(a);
+  if (v !== null) for (const set of kb ? ['1', '2'] : ['']) {
+    const m = kb ? controls.kb[set] : controls.pad;
+    for (const a in m) {
+      const i = m[a].indexOf(v);
+      if (i < 0 || (m === mine && a === cap.a)) continue;
+      m[a].splice(i, 1);
+      notes.push(`Moved from ${where(set, a)}${m[a].length ? '' : ', which has nothing now'}.`);
+    }
+  }
+  const list = mine[cap.a], j = v === null ? -1 : list.indexOf(v);
+  if (j >= 0) list.splice(j, 1);
+  if (v === null) { if (cap.slot < list.length) list.splice(cap.slot, 1); }
+  else if (cap.slot < list.length) list[cap.slot] = v; else list.push(v);
+  if (!list.length) notes.push(`${where(cap.set, cap.a)} has nothing now.`);
+  pads.cap = null; ctl.msg = notes.join(' '); saveControls(); renderControls();
+}
+function renderControls() {
+  const el = $('ctlBody'), cap = pads.cap, pad = ctl.tab === 'pad';
+  for (const b of $('ctlTabs').children) b.className = b.dataset.tab === ctl.tab ? 'on' : '';
+  const seg = (items, cur, attr) => `<div class="seg">${items.map(([v, t]) => `<button data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  const row = (a, list, name) => {
+    let h = `<div class="ctlRow"><div>${escHtml(actName(a))}</div>`;
+    for (let i = 0; i < SLOTS; i++) {
+      const on = cap && cap.a === a && cap.slot === i, v = list[i];
+      const t = on ? (pad ? 'Press a button…' : 'Press a key…') : v !== undefined ? escHtml(name(v)) : '–';
+      h += `<button class="kbox${on ? ' cap' : v === undefined ? ' empty' : ''}" data-a="${a}" data-slot="${i}">${t}</button>`;
+    }
+    return h + '</div>';
+  };
+  let h = '';
+  if (!pad) {
+    const m = controls.kb[ctl.set];
+    h += `<div class="opt"><div class="optl">Keys for</div>${seg([['1', 'Player 1 / solo'], ['2', 'Player 2']], ctl.set, 'set')}</div>`;
+    h += ACTIONS.map(([a]) => row(a, m[a], keyName)).join('');
+    h += `<div class="hint">Click a box, then press a key. <kbd>Backspace</kbd> clears it and <kbd>Esc</kbd> cancels. ` +
+      `<kbd>P</kbd>, <kbd>Esc</kbd> and the emote keys (<kbd>1</kbd>–<kbd>4</kbd>, <kbd>7</kbd>–<kbd>0</kbd>) stay as they are. ` +
+      `Playing solo or online, both players' keys move you.</div>`;
+  } else {
+    const list = pads.raw;
+    h += `<div class="padList">${list.length ? list.map((g, n) => `🎮 ${escHtml(padLabel(g))} · ${n < 2 ? `<b>player ${padSetOf(n)}</b>` : 'not used (two at most)'}` +
+      (g.mapping === 'standard' ? '' : ' · <span style="color:#ffb3b3">unknown layout: buttons may be numbered differently</span>')).join('<br>')
+      : 'No controller found. Connect one and press any button on it.'}</div>`;
+    h += `<div class="opt"><div class="optl">First controller</div>${seg([['1', 'Player 1'], ['2', 'Player 2']], controls.first, 'first')}</div>`;
+    h += `<div class="hint" style="margin-top:0">A second controller plays the other player. Solo and online, either one plays you.</div>`;
+    h += PAD_ACTIONS.map(([a]) => row(a, controls.pad[a], btnName)).join('');
+    h += `<div class="hint">Click a box, then press a button on the controller. <kbd>Backspace</kbd> clears it and <kbd>Esc</kbd> cancels. The left stick always moves you.</div>`;
+    const slider = (id, label, val, min, max, txt) =>
+      `<div class="opt"><div class="optl">${label}</div><input type="range" id="${id}" min="${min}" max="${max}" value="${val}"><div class="optv" id="${id}V">${txt}</div></div>`;
+    h += slider('ctlDead', 'Stick sensitivity', 100 - controls.dead, 10, 95, `runs at ${controls.dead}% tilt`);
+    h += `<div class="opt"><div class="optl">Stick up to jump</div>${seg([[0, 'Off'], [1, 'On']], controls.upJump, 'up')}</div>`;
+    if (controls.upJump) h += slider('ctlUp', 'Up-tilt sensitivity', 100 - controls.upDead, 5, 80, `jumps at ${controls.upDead}% tilt`);
+    h += slider('ctlTrig', 'Trigger sensitivity', 100 - controls.trig, 5, 95, `presses at ${controls.trig}% pull`);
+    h += `<div class="opt"><div class="optl">Vibration</div>${seg([[0, 'Off'], [1, 'Low'], [2, 'High']], controls.rumble, 'rumble')}</div>`;
+    h += `<canvas id="ctlTest" width="330" height="120"></canvas>`;
+  }
+  el.innerHTML = h;
+  $('ctlMsg').textContent = ctl.msg;
+  el.querySelectorAll('.kbox').forEach(b => b.onclick = () => {
+    const a = b.dataset.a, slot = +b.dataset.slot;
+    pads.cap = cap && cap.a === a && cap.slot === slot ? null : { kind: pad ? 'pad' : 'kb', set: ctl.set, a, slot };
+    ctl.msg = ''; b.blur(); renderControls();
+  });
+  el.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { ctl.set = b.dataset.set; pads.cap = null; renderControls(); });
+  el.querySelectorAll('[data-first]').forEach(b => b.onclick = () => { controls.first = b.dataset.first; saveControls(); renderControls(); });
+  el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { controls.upJump = +b.dataset.up; saveControls(); renderControls(); });
+  el.querySelectorAll('[data-rumble]').forEach(b => b.onclick = () => {
+    controls.rumble = +b.dataset.rumble; saveControls(); renderControls();
+    padRumble(1, 300);   // feel it
+  });
+  const hook = (id, key, txt) => { const r = $(id); if (!r) return;
+    r.oninput = () => { controls[key] = 100 - +r.value; $(id + 'V').textContent = txt(controls[key]); };
+    r.onchange = saveControls; };
+  hook('ctlDead', 'dead', v => `runs at ${v}% tilt`);
+  hook('ctlUp', 'upDead', v => `jumps at ${v}% tilt`);
+  hook('ctlTrig', 'trig', v => `presses at ${v}% pull`);
+}
+// Live view of the first controller on the Controls screen: the stick, where it starts to count,
+// and what the game reads.
+function ctlDrawTester() {
+  const c = $('ctlTest');
+  if (!c) return;
+  const x = c.getContext('2d'), gp = pads.raw[0];
+  x.clearRect(0, 0, c.width, c.height);
+  const cx = 60, cy = 60, R = 48;
+  x.strokeStyle = '#5b6894'; x.lineWidth = 2;
+  x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = 'rgba(59,108,255,.18)';                      // the band where sideways tilt does nothing
+  const d = controls.dead / 100 * R;
+  x.fillRect(cx - d, cy - R, d * 2, R * 2);
+  if (controls.upJump) { x.strokeStyle = '#1fb86b'; x.beginPath(); x.moveTo(cx - R, cy - controls.upDead / 100 * R); x.lineTo(cx + R, cy - controls.upDead / 100 * R); x.stroke(); }
+  const ax = gp ? gp.axes[0] || 0 : 0, ay = gp ? gp.axes[1] || 0 : 0;
+  x.fillStyle = gp ? '#ffd23f' : '#5b6894';
+  x.beginPath(); x.arc(cx + clamp(ax, -1, 1) * R, cy + clamp(ay, -1, 1) * R, 8, 0, Math.PI * 2); x.fill();
+  const st = gp ? pads.st[padSetOf(0)] : ZERO_IN;
+  x.font = '700 14px Segoe UI, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [['l', '◀'], ['r', '▶'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint']].forEach(([k, t], i) => {
+    const bx = 130 + (i % 3) * 66, by = 22 + Math.floor(i / 3) * 40;
+    x.fillStyle = st[k] ? '#1fb86b' : '#323b5c';
+    x.beginPath(); x.roundRect ? x.roundRect(bx, by, 58, 30, 8) : x.rect(bx, by, 58, 30); x.fill();
+    x.fillStyle = st[k] ? '#fff' : '#8e98bd'; x.fillText(t, bx + 29, by + 15);
+  });
+  x.font = '12px Segoe UI, system-ui, sans-serif'; x.fillStyle = '#8e98bd'; x.textAlign = 'left';
+  x.fillText(gp ? `Stick ${Math.round(ax * 100)}%, ${Math.round(-ay * 100)}% up` : 'Connect a controller to test it here', 130, 108);
+}
+// The key list on the main menu, from the current keys.
+function renderKeysHelp() {
+  const k = list => list.length ? list.map(c => `<kbd>${escHtml(keyName(c))}</kbd>`).join(' or ') : '<i>none</i>';
+  const set = s => `${k(s.l)} ${k(s.r)} move · ${k(s.j)} jump · ${k(s.k)} kick · ${k(s.s)} sprint`;
+  const b = list => list.length ? list.map(i => `<kbd>${escHtml(btnName(i))}</kbd>`).join(' or ') : '<i>none</i>';
+  const p = controls.pad;
+  $('helpP1').innerHTML = `<b>Player 1 / solo:</b> ${set(SET1)} · <kbd>1</kbd>–<kbd>4</kbd> emotes`;
+  $('helpP2').innerHTML = `<b>Player 2:</b> ${set(SET2)} · <kbd>7</kbd>–<kbd>0</kbd> emotes`;
+  $('helpPad').innerHTML = `<b>Controller:</b> left stick or ${b(p.l)} ${b(p.r)} move · ${b(p.j)} jump · ${b(p.k)} kick · ${b(p.s)} sprint · ${b(p.pause)} pause`;
+}
+
 function updateGear() {
-  const show = !!G && mode !== 'replay' && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays'].every(id => $(id).hidden);
+  const show = !!G && mode !== 'replay' && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls'].every(id => $(id).hidden);
   if ($('gear').hidden === show) $('gear').hidden = !show;
 }
 function toMenu() {
@@ -3290,6 +3600,12 @@ function renderLobby() {
 }
 
 $('ver').textContent = 'v' + VERSION;
+renderKeysHelp();
+$('bControls').onclick = () => openControls('menu');
+$('bLiveCtl').onclick = () => openControls('live');
+$('bCtlDone').onclick = closeControls;
+$('bCtlReset').onclick = ctlReset;
+for (const b of $('ctlTabs').children) b.onclick = () => { ctl.tab = b.dataset.tab; ctl.msg = ''; pads.cap = null; renderControls(); };
 recRefresh();
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });

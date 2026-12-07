@@ -90,6 +90,22 @@ The vs-CPU setup screen has a **Record my plays** switch (on by default). While 
 
 Playing solo or online, either set of keys works. Press `P` for match settings, and `Esc` to go back to the menu or leave a room.
 
+### Controllers and custom keys
+
+Plug in any controller the browser knows (Xbox, PlayStation, Switch Pro and most USB pads) and press a button on it. The left stick or the d-pad moves you, `A` jumps, `X` or `RT` kicks, `RB` or `LT` sprints, and `Start` pauses (or plays again after a match). The first controller plays as player 1 and a second one as player 2. Solo and online, either one plays you.
+
+**🎮 Controls** on the main menu (or in the ⚙ match settings) changes all of it, and is kept in your browser:
+- **Keyboard:** up to 3 keys for each action, for player 1 and player 2. Click a box and press a key. `Backspace` clears it and `Esc` cancels. A key you pick moves away from any other action it had. `P`, `Esc` and the emote keys stay as they are.
+- **Controller:** up to 3 buttons for each action, including pause. Click a box and press the button.
+- **Stick sensitivity:** how far you tilt the stick sideways before you run (5–90%, 30% by default). Higher sensitivity runs with a smaller tilt.
+- **Stick up to jump** (off by default), with its own sensitivity.
+- **Trigger sensitivity:** how far `LT` / `RT` must be pulled to count as pressed.
+- **Vibration:** off, low or high, on fire shots, stuns and goals.
+- **First controller:** player 1 or player 2, for local games.
+- A live tester shows the stick, where it starts to count, and what the game reads.
+
+Every input is still on or off: tilting the stick further doesn't run faster. So replays, online play and the recordings used to train Salvador work the same whichever way you play.
+
 **Sprint** (hold while running) gives 45% more speed for about 1.2 seconds, and the blue stamina bar refills after a short pause. With **double jump** on, press jump again in the air.
 
 Touching the ball fills your **power meter**. When it's full, your next kick is a **fire shot** that stuns any opponent it hits. Headers send the ball on toward the other goal.
