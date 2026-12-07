@@ -52,6 +52,7 @@ Recordings and datasets are personal play data: keep them out of the repository.
 |---|---|
 | `game_vm.js` | Loads the game's script in Node with a stubbed browser |
 | `build_dataset.js` | Recordings and replays → `X.f32` (situations), `Y.i8` (move, jump, kick, sprint), `M.i16` (match) |
+| `NETWORK.md` | How the Salvador CPU works: every input, the layers, the outputs, training and the guard |
 | `own_goals.js` | Who touched the ball last before each goal in replays, and the moments before each own goal |
 | `watch.js` | One simulated match saved as a replay file |
 | `train_bc.py` | numpy MLP (37 → 64 → 64 → 6, tanh), Adam, held-out match report |
