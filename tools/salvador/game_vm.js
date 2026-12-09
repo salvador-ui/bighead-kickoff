@@ -29,7 +29,7 @@ function loadGame(htmlPath = path.join(__dirname, '..', '..', 'index.html')) {
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
     addEventListener() {}, requestAnimationFrame() {}, setTimeout() {}, setInterval() {}, clearInterval() {}, clearTimeout() {},
     Worker: function () { throw new Error('no worker'); }, URL: { createObjectURL: () => '' }, Blob: function () {},
-    innerWidth: 960, innerHeight: 540, navigator: {}, indexedDB: undefined,
+    innerWidth: 960, innerHeight: 540, navigator: {}, indexedDB: undefined, location: { protocol: 'file:', host: '' },
   };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -38,7 +38,7 @@ function loadGame(htmlPath = path.join(__dirname, '..', '..', 'index.html')) {
   get G() { return G; }, set G(v) { G = v; }, get mode() { return mode; }, set mode(v) { mode = v; },
   get FW() { return FW; }, set FW(v) { FW = v; },
   sanitizeSettings, newGame, buildLocalSlots, emptySlots, gatherInputs, update, aiThink, salThink, salFeatures, salForward, salAct, salLoad,
-  keys, STEP, GROUND, KICK_T, SAL_NF, SALVADOR, ZERO_IN, setSal(n) { SAL = n; }
+  keys, STEP, GROUND, KICK_T, SAL_NF, SALVADOR, ZERO_IN, skSpeed, salSpeed, setSal(n) { SAL = n; }
 };`, ctx, { filename: 'index.html' });
   ctx.__api.ctx = ctx;
   return ctx.__api;

@@ -1,5 +1,61 @@
 # Changelog
 
+## v5.0.0 (2026-12-09)
+
+Everything from the separate 4.x branches in one version: LAN mode (v4.3.1), controller support (v4.4.0), and the slide tackle and keeper kick (v4.5.0), plus a ranked mode.
+
+### New
+- **🏆 Ranked** (main menu): a rating (Elo) that shows how good you are. You play 1v1 against a ladder of 22 bots, one every 100 points from **CPU 600** up to **Salvador (2735)**. Each bot's rating was measured from about 2,300 bot-vs-bot matches, so only your rating moves.
+  - Before each match you pick an opponent: much easier (−200), easier (−100), even, harder (+100) or much harder (+300). Each one shows your chance to win and how many points you win or lose. Beating a stronger bot gives more.
+  - You start at 1000 (the Normal CPU). Your first 5 matches are placement matches, and your rating moves faster in them.
+  - Tiers by the CPU you match: Bronze, Silver (Normal), Gold (Hard), Platinum (Expert), Diamond (between Expert and Salvador), Champion (Salvador).
+  - Ranked matches always use the same settings: 1v1, Classic field, 2:00, sprint and double jump on, Normal jumps, no slide tackle, keeper kick or ball path guide. They can't be changed mid-match. Leaving before full time (or closing the tab) counts as a loss.
+  - The full-time screen shows your new rating, and the Ranked screen shows your last matches. Your rating is kept in your browser.
+- **Bots between the levels.** Ranked bots can sit anywhere between Easy, Normal, Hard and Expert. Above Expert they play as Salvador part of the time. The tools that measured them are in `tools/elo`.
+
+### Fixed
+- The Salvador training tools load the game again (the LAN code needed `location`, which Node doesn't have).
+
+## v4.5.0 (2026-12-09)
+
+### New
+- **Slide tackle** (a match setting, off by default). Press `Q` (player 2: `.` or `Numpad 1`, controller: `B`) on the ground for a feet-first slide. It pokes the ball on along the ground and stuns an opponent it reaches on the ground for about a second. Jumping dodges it. You need a moment to get up afterwards, and about a second before the next slide.
+- **Keeper kick** (a match setting, off by default). With the ball in your own box and close to you, press `F` (player 2: `'` or `Numpad 2`, controller: `Y`) to catch it. While you hold it nobody can take it or push you off it. `◀` `▶` tilt the arc, and you hold the keeper key (or kick) to charge and let go to kick. An arrow, a power gauge and a dotted landing line show where it's going. After 5 seconds it kicks itself. A fire shot can't be caught.
+- **Fire keeper kick.** With a full power meter, the keeper kick is a fire shot, and a faster one than a normal fire shot: 1100 to 1500 px/s by the power you charge (a normal fire shot goes about 1000). It uses up the meter and stuns any opponent it hits, like any fire shot, and it **goes through the first opponent it hits** at full speed, still on fire. The next one it hits stops it as a normal fire shot does. The arrow and landing line turn orange, and the line shows GOAL when it would go in.
+- The host turns both on or off on the setup screen, in the online lobby, or mid-match with `P` / ⚙.
+- The CPU uses both moves when they're on: bots slide at an opponent dribbling at them, and catch and kick from their box (Hard and up pick the kick that goes furthest up the field).
+- Both keys can be changed on the Controls screen. Replays, TAS runs and the recordings keep them (key bits 32 and 64, and sliding / holding flags).
+
+With both settings off, matches play out exactly as in v4.4.0, so Salvador and his training data are unchanged.
+
+## v4.4.0 (2026-12-07)
+
+### New
+- **Controller support.** Any controller the browser knows works: left stick or d-pad to move, `A` jump, `X` / `RT` kick, `RB` / `LT` sprint, `Start` to pause (or play again after a match). Up to two controllers, for player 1 and player 2. Vibration on fire shots, stuns and goals.
+- **🎮 Controls screen** (main menu, or the ⚙ match settings), kept in your browser:
+  - change the keys for player 1 and player 2 (up to 3 per action);
+  - change the controller buttons (up to 3 per action, pause included);
+  - stick sensitivity (how far you tilt before running), an optional stick-up jump with its own sensitivity, trigger sensitivity, and vibration off / low / high;
+  - which player the first controller plays as;
+  - a live tester for the stick and buttons.
+- The key list on the main menu and the TAS bar show your own keys.
+## v4.3.1 (2026-12-09)
+
+### New
+- **LAN mode for playing on the same WiFi.** Run **`Start LAN server.bat`** (or `python lan.py`) on the host's computer. Friends on the WiFi open the address it shows, such as `http://192.168.1.20:8830`, and join with the room code. The game then talks through the host's computer over the WiFi (`● ONLINE (LAN · 2 ms)`) instead of falling back to the internet relay, and it works without the internet. Friends load the host's copy of the game, so everyone plays the same version. The lobby and the main menu show the address to share.
+
+## v4.3.0 (2026-12-07)
+
+Salvador scores far fewer own goals, most of all in 2v2 and on big fields, and he has learned from 31 of salvador's matches instead of 8. In salvador's 8 new replays, 5 of the 8 goals in the 2v2 matches and 8 of the 57 goals in the 1v1 matches came off Salvador himself.
+
+### Changed
+- **Retrained on 31 matches** (about 200,000 moments): the 24 recordings plus 7 of the 8 new replays, on every field size and in 2v2. The 2v2 match with Moon jump is left out because its jumps follow different physics. Replays can now be used for training too.
+- **Both Salvadors look out for own goals in 2v2.** Before, only the one going for the ball did. His teammate played Expert's positions with no own-goal check and kept running into the ball near his own goal. In the look-ahead, a teammate now keeps moving instead of standing still.
+- **He sees slow own goals.** After his 0.8 s look-ahead, he follows the ball 2 s further. On a big field, the usual own goal was him catching a ball rolling toward his goal from up-field and knocking it in with his head or body, too far out for the look-ahead to see the goal.
+- **He values getting between the ball and his goal**, so he can clear it instead of only blocking.
+- **No lag when he's cornered.** When every move risked a goal (for example, the ball resting just in front of his goal), he searched 18 moves 120 times a second, which could make the game stutter. Now he keeps a move that works and checks only that one, and waits a moment after a search that found nothing. Players too far from the ball to reach it are left out of the look-ahead.
+- In simulated 2-minute matches against Expert (8 each), his own goals fell from 0.6 to 0 a match in 2v2 Big, from 0.5 to 0 in 2v2 Huge, and from 2.3 to 0.6 in 1v1 Huge. He won all 32 matches (1v1 Classic 58–5, 1v1 Huge 77–19, 2v2 Big 28–3, 2v2 Huge 40–2).
+
 ## v4.2.0 (2026-12-06)
 
 ### New

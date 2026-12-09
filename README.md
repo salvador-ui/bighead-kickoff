@@ -9,6 +9,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 ## Modes
 
 - **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert or Salvador (see below).
+- **🏆 Ranked**: 1v1 against bots of measured strength, for a rating that shows how good you are (see below).
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
 
@@ -23,12 +24,33 @@ Before each match you choose:
 | Sprint | On / Off |
 | Double jump | On / Off |
 | Jump height | Low, Normal, High, Moon |
+| Slide tackle | On / Off (off by default) |
+| Keeper kick | On / Off (off by default) |
 
-Sprint, double jump and jump height can also be changed in the middle of a match: press `P` or the ⚙ button in the top-right corner. Online, only the host can change them, and the changes reach everyone at once. Offline, the match pauses while the panel is open.
+Sprint, double jump, jump height, slide tackle and keeper kick can also be changed in the middle of a match: press `P` or the ⚙ button in the top-right corner. Online, only the host can change them, and the changes reach everyone at once. Offline, the match pauses while the panel is open.
 
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
 In team games, bots take roles instead of all chasing the ball. Each team sends one player to the ball, keeps one bot in goal and spreads the others between goal and ball. A bot carries the ball forward and shoots once it's in range or an opponent closes in.
+
+## Ranked
+
+Ranked gives you a rating (Elo) from 1v1 matches against a ladder of bots: one every 100 points, from **CPU 600** up to **Salvador (2735)**. The bots' ratings were measured beforehand from about 2,300 bot-vs-bot matches, so only your rating moves. Normal is pinned at 1000; Hard comes out at about 1490, Expert about 1840 and Salvador 2735.
+
+| Rating | Tier | Plays about like |
+|---|---|---|
+| under 1000 | Bronze | Easy to Normal |
+| 1000 | Silver | Normal |
+| about 1490 | Gold | Hard |
+| about 1840 | Platinum | Expert |
+| about 2370 | Diamond | between Expert and Salvador |
+| 2735 | Champion | Salvador |
+
+Before each match you pick an opponent: much easier (−200), easier, even, harder or much harder (+300). Each shows your chance to win, and what you win or lose: with K points at stake, a win gives K × (1 − chance) and a loss costs K × chance. K is 64 in your 5 placement matches, 40 up to your 15th, then 24. You start at 1000.
+
+Ranked matches always use the same settings (1v1, Classic field, 2:00, sprint and double jump on, Normal jumps, no slide tackle, keeper kick or ball path guide), so ratings stay comparable. Leaving before full time counts as a loss.
+
+The bots between levels interpolate every CPU tuning value (reaction time, how far ahead they read the ball, kick chance, speed, sprinting, hesitation) between Easy, Normal, Hard and Expert. Above Expert they play as Salvador part of the time, in stretches of 1 to 2.5 seconds. A faster, quicker Expert hardly gets stronger, and even a Salvador at 0.62× speed beats Expert, so mixing in Salvador is what fills the gap. How they were measured: [tools/elo](tools/elo/README.md).
 
 ## Salvador: a CPU trained on a real player
 
@@ -83,14 +105,34 @@ The vs-CPU setup screen has a **Record my plays** switch (on by default). While 
 
 ## Controls
 
-| | Move | Jump | Kick | Sprint | Emotes |
-|---|---|---|---|---|---|
-| Player 1 / solo / online | `A` `D` | `W` | `Space` / `S` | `Shift` / `E` | `1`–`4` |
-| Player 2 (local) | `←` `→` | `↑` | `↓` / `Enter` | `Right Shift` / `/` / `Numpad 0` | `7`–`0` |
+| | Move | Jump | Kick | Sprint | Slide | Keeper | Emotes |
+|---|---|---|---|---|---|---|---|
+| Player 1 / solo / online | `A` `D` | `W` | `Space` / `S` | `Shift` / `E` | `Q` | `F` | `1`–`4` |
+| Player 2 (local) | `←` `→` | `↑` | `↓` / `Enter` | `Right Shift` / `/` / `Numpad 0` | `.` / `Numpad 1` | `'` / `Numpad 2` | `7`–`0` |
 
 Playing solo or online, either set of keys works. Press `P` for match settings, and `Esc` to go back to the menu or leave a room.
 
+### Controllers and custom keys
+
+Plug in any controller the browser knows (Xbox, PlayStation, Switch Pro and most USB pads) and press a button on it. The left stick or the d-pad moves you, `A` jumps, `X` or `RT` kicks, `RB` or `LT` sprints, `B` slides, `Y` is the keeper key, and `Start` pauses (or plays again after a match). The first controller plays as player 1 and a second one as player 2. Solo and online, either one plays you.
+
+**🎮 Controls** on the main menu (or in the ⚙ match settings) changes all of it, and is kept in your browser:
+- **Keyboard:** up to 3 keys for each action, for player 1 and player 2. Click a box and press a key. `Backspace` clears it and `Esc` cancels. A key you pick moves away from any other action it had. `P`, `Esc` and the emote keys stay as they are.
+- **Controller:** up to 3 buttons for each action, including pause. Click a box and press the button.
+- **Stick sensitivity:** how far you tilt the stick sideways before you run (5–90%, 30% by default). Higher sensitivity runs with a smaller tilt.
+- **Stick up to jump** (off by default), with its own sensitivity.
+- **Trigger sensitivity:** how far `LT` / `RT` must be pulled to count as pressed.
+- **Vibration:** off, low or high, on fire shots, stuns and goals.
+- **First controller:** player 1 or player 2, for local games.
+- A live tester shows the stick, where it starts to count, and what the game reads.
+
+Every input is still on or off: tilting the stick further doesn't run faster. So replays, online play and the recordings used to train Salvador work the same whichever way you play.
+
 **Sprint** (hold while running) gives 45% more speed for about 1.2 seconds, and the blue stamina bar refills after a short pause. With **double jump** on, press jump again in the air.
+
+**Slide tackle** (when the host turns it on): press the slide key on the ground for a feet-first slide toward where you're running, or toward the other goal. It knocks the ball on along the ground and stuns any opponent it reaches on the ground for about a second. Jumping dodges it. You need a moment to get up afterwards, and about a second before the next slide.
+
+**Keeper kick** (when the host turns it on): with the ball in your own box (190 px out from the goal line) and close to you, press the keeper key to catch it. While you hold it nobody can take it or push you, and a fire shot can't be caught. `◀` `▶` tilt the arc (toward the other goal is flatter, away is higher). Then hold the keeper key or kick: the power sweeps up and down, and you let go to kick. A dotted line shows where the ball will land. After 5 seconds it kicks itself. With a full power meter the keeper kick is a **fire shot**, faster than a normal one (1100–1500 px/s against about 1000): it uses up the meter and stuns anyone it hits, goes straight through the first opponent in its way, and the arrow and line turn orange. The CPU uses both moves too when they're on.
 
 Touching the ball fills your **power meter**. When it's full, your next kick is a **fire shot** that stuns any opponent it hits. Headers send the ball on toward the other goal.
 
@@ -107,6 +149,19 @@ The physics constants were tuned by measuring frame-by-frame footage of arcade h
 
 The simulation runs at a fixed 120 Hz timestep on its own timer, so a match keeps running even when the host's window is in the background. All the tunable values are at the top of the script.
 
+## Playing on the same WiFi (LAN)
+
+Opening `index.html` directly works for online play, but on the same WiFi it often ends up on the internet **relay**: browsers hide each computer's WiFi address from the other, and many routers and firewalls then stop the direct connection. Everything then goes out to a public server and back, which is enough lag to make headers and fire shots miss.
+
+For the lowest lag, the host runs the LAN server, which needs Python:
+
+1. On the host's computer, double-click **`Start LAN server.bat`** (or run `python lan.py`). It opens the game at `http://localhost:8830` and prints the address for friends, such as `http://192.168.1.20:8830`. Leave its window open while you play.
+2. The first time, Windows asks whether Python may use the network: allow it on **private networks**. Your WiFi must be set to *Private* in Windows (Settings → Network & internet → Wi-Fi → your network).
+3. The host clicks *Host online*. The lobby shows the address for friends too.
+4. Friends on the same WiFi open that address in their browser (no file needed: they get the host's copy, so everyone has the same version), click *Join online* and type the room code.
+
+The HUD shows `● ONLINE (LAN · 2 ms)`. Messages go between the browsers through the host's computer over the WiFi, in a few milliseconds, and it works without the internet. Friends who aren't on the WiFi can still join the same room the usual way. Use `python lan.py 8831` for another port.
+
 ## How online play works
 
 Everyone needs the file and an internet connection. Nothing else is needed: no accounts, port forwarding or shared network.
@@ -117,12 +172,14 @@ Everyone needs the file and an internet connection. Nothing else is needed: no a
 - The host runs the actual match and sends everyone a snapshot of the game many times a second. A snapshot holds the ball, every player, the score, the timer and the sound/effect events.
 - Guests send only their key presses, and draw whatever the host sends. Each computer has its own camera.
 
-Each guest connects in one of two ways. The HUD shows which one is in use and the ping.
+Each guest connects in one of three ways. The HUD shows which one is in use and the ping.
 
 1. **Direct (WebRTC, through [PeerJS](https://peerjs.com/))**: the browsers connect straight to each other, with the lowest lag (60 snapshots/s with one or two guests). Many home routers and almost all mobile networks block this, though. The free public relay (TURN) servers that used to work around that have shut down.
 2. **Relay (fallback)**: if the direct connection hasn't opened within about 6 seconds, the guest switches automatically to a free public MQTT broker ([HiveMQ](https://www.hivemq.com/mqtt/public-mqtt-broker/), with test.mosquitto.org and EMQX as backups). The broker is reached over secure WebSockets, the same kind of connection any website uses, so it works on any network that can open web pages. It adds roughly 25–40 ms each way.
 
-The host listens on both at once, so each guest connects whichever way works, and different guests can use different ways. Snapshots go out 30 times a second when there are more than two guests or anyone is on the relay.
+3. **LAN**: only when the game was opened from the host's LAN server (see above). The guest tries it first, through the server's WebSocket, at full snapshot rate.
+
+The host listens on all of them at once, so each guest connects whichever way works, and different guests can use different ways. Snapshots go out 30 times a second when there are more than two guests or anyone is on the relay.
 
 On a direct connection, snapshots, inputs and pings go over a separate WebRTC channel that never resends lost packets or holds newer ones back. This avoids stutter when WiFi drops a packet. Every message has a sequence number, so late or out-of-order ones are ignored. Sound and goal events are repeated in the snapshots for half a second, so a lost packet can't drop one. Guests send their keys the moment they change. The host's lobby shows each guest's ping.
 

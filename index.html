@@ -68,6 +68,26 @@
   .rpInfo{flex:1;min-width:0} .rpSub{font-size:12px;opacity:.65}
   .rpBtns{display:flex;gap:6px} .rpBtns button{width:auto;margin:0;padding:7px 10px;font-size:13px}
   .fileBtn{display:block;font-weight:700;font-size:15px;border-radius:12px;padding:10px 16px;margin:5px 0;cursor:pointer;background:#3a4466;box-shadow:0 4px 0 #262d47}
+  .ctlRow{display:grid;grid-template-columns:120px repeat(3,1fr);gap:6px;align-items:center;margin:5px 0;text-align:left;font-size:13px}
+  .kbox{margin:0;padding:7px 4px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kbox.empty{opacity:.45}
+  .kbox.cap{background:#ffd23f;color:#1a2138;box-shadow:0 3px 0 #b0640a;animation:capBlink 1s infinite}
+  @keyframes capBlink{50%{filter:brightness(.8)}}
+  input[type=range]{flex:1;margin:0;padding:0;border:0;background:none;accent-color:#3b6cff;min-width:0}
+  .optv{width:122px;font-size:12px;opacity:.75;text-align:right;flex:none}
+  #ctlTabs{margin-bottom:10px} #ctlTabs button{padding:9px 4px;font-size:15px}
+  #ctlTest{display:block;margin:10px auto 0;background:#0004;border-radius:10px}
+  .ctlMsg{min-height:18px;font-size:13px;color:#ffd23f;margin:6px 0}
+  .padList{font-size:13px;text-align:left;background:#0003;border-radius:10px;padding:8px 12px;margin:0 0 8px;line-height:1.6}
+  .rkTop{display:flex;align-items:center;gap:14px;background:#0003;border-radius:14px;padding:12px 16px;margin-bottom:10px;text-align:left}
+  .rkNum{font-size:46px;font-weight:900;color:#ffd23f;line-height:1;font-variant-numeric:tabular-nums}
+  .rkTier{font-size:17px;font-weight:800} .rkSub{font-size:12.5px;opacity:.7;line-height:1.5}
+  .rkOpp{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;margin:5px 0;font-size:15px}
+  .rkOpp .rkName{flex:1;min-width:0} .rkOpp small{display:block;font-weight:400;font-size:12px;opacity:.75}
+  .rkOpp .rkOdds{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
+  .rkHist{font-size:13px;text-align:left;max-height:24vh;overflow:auto;background:#0003;border-radius:10px;padding:4px 12px;margin:4px 0 8px}
+  .rkHist div{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #ffffff10} .rkHist div:last-child{border:0}
+  .rkHist span:first-child{flex:1} .up{color:#5ee39a} .down{color:#ff7d84}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
 </style>
 </head>
@@ -82,22 +102,40 @@
     <div class="label">Your name</div>
     <input id="name" maxlength="12" placeholder="Player">
     <button class="green" id="bCpu">Play vs CPU</button>
+    <button id="bRanked" style="background:#c98a12;box-shadow:0 4px 0 #8a5c06">🏆 Ranked (your rating)</button>
     <button class="ghost" id="bLocal">Local multiplayer (same keyboard)</button>
     <button class="ghost" id="bReplays">📼 Replays</button>
+    <button class="ghost" id="bControls">🎮 Controls (keys, controller, sensitivity)</button>
     <div class="row">
       <button id="bHost">Host online</button>
       <button id="bJoin" class="alt">Join online</button>
     </div>
     <div class="keys">
-      <b>Player 1 / solo:</b> <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>Space</kbd> or <kbd>S</kbd> kick · <kbd>Shift</kbd> or <kbd>E</kbd> sprint · <kbd>1</kbd>–<kbd>4</kbd> emotes<br>
-      <b>Player 2:</b> <kbd>←</kbd><kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> or <kbd>Enter</kbd> kick · <kbd>Right Shift</kbd> or <kbd>/</kbd> sprint · <kbd>7</kbd>–<kbd>0</kbd> emotes<br>
+      <span id="helpP1"></span><br>
+      <span id="helpP2"></span><br>
+      <span id="helpPad"></span><br>
       <b>Sprint</b> gives a short burst of speed and uses the blue stamina bar, which refills after a moment.<br>
-      <kbd>P</kbd> or the ⚙ button: change sprint, double jump and jump height during a match.<br>
+      <b>Slide tackle</b> and <b>keeper kick</b> are match settings (off unless the host turns them on). A slide knocks the ball away and stuns an opponent it reaches on the ground; jump to dodge one. With the ball in your own box and close to you, the keeper key catches it: nobody can take it while you hold it. ◀ ▶ tilt the arc, hold the keeper key (or kick) to charge, let go to kick.<br>
+      <kbd>P</kbd> or the ⚙ button: change sprint, double jump, jump height, slide tackle and keeper kick during a match.<br>
       Touch the ball to charge your <b>power meter</b>. When it's full, your next kick is a <b>fire shot</b> that stuns any opponent it hits.<br>
       Play 1v1 up to 5v5. Bots fill any empty spots, and bigger fields scroll to follow the action.<br>
       <kbd>Esc</kbd> back to the menu
     </div>
     <div class="ver" id="ver"></div>
+  </div>
+</div>
+
+<!-- RANKED -->
+<div class="overlay" id="ranked" hidden>
+  <div class="panel" style="width:min(560px,94vw)">
+    <h2>🏆 Ranked</h2>
+    <div class="rkTop"><div class="rkNum" id="rkNum">1000</div><div><div class="rkTier" id="rkTier"></div><div class="rkSub" id="rkSub"></div></div></div>
+    <div class="label">Pick your opponent. Beat a stronger bot to gain more; lose to a weaker one to drop more.</div>
+    <div id="rkOpps"></div>
+    <div class="hint" id="rkRules"></div>
+    <div class="label" id="rkHistLab">Last matches</div>
+    <div class="rkHist" id="rkHist"></div>
+    <div class="row"><button class="ghost" id="bRkReset">Reset rating</button><button class="ghost" data-back>Back</button></div>
   </div>
 </div>
 
@@ -120,7 +158,7 @@
 <div class="overlay" id="lobby" hidden>
   <div class="panel">
     <h2 style="margin-bottom:2px">Room <span class="code" id="lobbyCode" style="font-size:34px;letter-spacing:6px">·····</span></h2>
-    <div class="sub" id="lobbyHint"></div>
+    <div class="sub" id="lobbyHint" style="white-space:pre-line"></div>
     <div id="lobbyOpts"></div>
     <div class="teams">
       <div class="team" style="border-color:#2f7bff"><h3 style="color:#8ab8ff">BLUE</h3><ul id="teamA"></ul></div>
@@ -172,6 +210,17 @@
 <div id="replayBar" hidden></div>
 <div id="tasBar" hidden></div>
 
+<!-- CONTROLS -->
+<div class="overlay" id="controls" hidden>
+  <div class="panel" style="width:min(560px,94vw)">
+    <h2>Controls</h2>
+    <div class="seg" id="ctlTabs"><button data-tab="kb">⌨ Keyboard</button><button data-tab="pad">🎮 Controller</button></div>
+    <div id="ctlBody"></div>
+    <div class="ctlMsg" id="ctlMsg"></div>
+    <div class="row"><button class="ghost" id="bCtlReset">Reset to defaults</button><button class="green" id="bCtlDone">Done</button></div>
+  </div>
+</div>
+
 <!-- IN-MATCH SETTINGS -->
 <button id="gear" title="Match settings (P)" hidden>⚙</button>
 <div class="overlay" id="live" hidden style="background:rgba(8,12,24,.45)">
@@ -181,13 +230,14 @@
     <div id="liveOpts"></div>
     <div class="label">On this computer only</div>
     <div id="livePrefs"></div>
+    <button class="ghost" id="bLiveCtl">🎮 Controls</button>
     <button class="green" id="bLiveClose">Back to the match</button>
   </div>
 </div>
 
 <script>
 "use strict";
-const VERSION = '4.2.0';
+const VERSION = '5.0.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -221,21 +271,40 @@ const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
 const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Salvador'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Salvador'];
 const SALVADOR = 4;             // the CPU trained on salvador's own matches (see SALVADOR below)
-const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0 });
+const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0, d: 0, g: 0 });   // d: slide tackle, g: keeper
 // Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
 // refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
 const SPRINT_MUL = 1.45, SPRINT_DRAIN = 85, SPRINT_REGEN = 32, SPRINT_PAUSE = 0.6, SPRINT_MIN = 20;
 // Jump height setting: multiplies how high a jump goes (launch speed scales with its square root).
 const JUMP_H = [0.6, 1, 1.5, 2.2], JUMP_NAMES = ['Low', 'Normal', 'High', 'Moon'];
 const DOUBLE_JUMP = 0.9;        // a double jump launches at 90% of a normal jump
+// Slide tackle (a host setting): a feet-first slide along the ground. It pokes the ball away and
+// stuns an opponent on the ground it reaches (jumping dodges it). Then a moment to get up, and a
+// short wait before the next one.
+const SLIDE_T = 0.42, SLIDE_V = 590, SLIDE_V_END = 220, SLIDE_REC = 0.24, SLIDE_CD = 1.15;
+const SLIDE_TILT = 1.0;         // how far back the slider leans (radians)
+const TACKLE_STUN = 0.95;
+// Keeper kick (a host setting): with the ball in your own box and close to you, press the keeper key
+// to catch it. Nobody can touch it or push you while you hold it. Left / right tilt the arc; hold the
+// keeper key (or kick) to charge, let go to kick. After GK_HOLD seconds it kicks itself.
+const GK_BOX = 190;             // how far out from the goal line the box goes
+const GK_HOLD = 5, GK_CD = 1.6, GK_TURN = 75, GK_SWEEP = 1.1;
+const GK_ANG = [8, 80], GK_SPEED = [380, 1100];
+// With a full power meter the keeper kick is a fire shot, and a faster one than a normal fire shot
+// (about 1000 px/s): 1100 to 1500 px/s by the power you charge. The ball's `fast` flag lets it go
+// over the usual top speed while it burns.
+const GK_FIRE_SPEED = [1100, 1500];
+const ballCap = b => b.fire > 0 && b.fast ? GK_FIRE_SPEED[1] : BALL_MAX;
+// A fire keeper kick goes through the first opponent it hits (stunning him) instead of stopping.
+const GK_PIERCE = 1;
 // Settings the host can change in the middle of a match (the rest only in the lobby).
-const LIVE_KEYS = ['sprint', 'dbl', 'jump'];
+const LIVE_KEYS = ['sprint', 'dbl', 'jump', 'slide', 'gk'];
 const SUBTITLE = 'Big-head street soccer · 1v1 up to 5v5';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ================= SETTINGS =================
-const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1, sprint: 1, dbl: 0, jump: 1 };
+const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1, sprint: 1, dbl: 0, jump: 1, slide: 0, gk: 0 };
 const TIMES = [60, 90, 120, 180, 300];
 function sanitizeSettings(s) {
   const o = { ...DEFAULTS, ...(s && typeof s === 'object' ? s : {}) };
@@ -247,7 +316,9 @@ function sanitizeSettings(s) {
   o.sprint = o.sprint === 0 ? 0 : 1;
   o.dbl = o.dbl === 1 ? 1 : 0;
   o.jump = clamp(o.jump | 0, 0, JUMP_H.length - 1);
-  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team, sprint: o.sprint, dbl: o.dbl, jump: o.jump };
+  o.slide = o.slide === 1 ? 1 : 0;
+  o.gk = o.gk === 1 ? 1 : 0;
+  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team, sprint: o.sprint, dbl: o.dbl, jump: o.jump, slide: o.slide, gk: o.gk };
 }
 let settings = sanitizeSettings(null);
 try { settings = sanitizeSettings(JSON.parse(localStorage.getItem('bhk-settings') || 'null')); } catch (e) {}
@@ -299,6 +370,8 @@ function makePlayer(i, n, slot, diff) {
   const p = { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true,
     kickT: 0, kickHit: false, prevK: 0, meter: 0, emote: -1, emoteT: 0, stun: 0, touchCD: 0,
     stam: 100, sprinting: false, stamWait: 0, diff, prevJ: 0, airJumps: 0,
+    slideT: 0, slideDir: 1, slideRec: 0, slideCD: 0, slideHit: false, prevD: 0,
+    hold: 0, holdT: 0, gkAng: 40, gkPow: 0, gkUp: 1, gkCharge: 0, gkPrev: 0, gkCD: 0, gkAnim: 0,
     input: { ...ZERO_IN }, speedMul: 1, aiTimer: 0, aiPlan: { ...ZERO_IN }, role: 'chase', zone: 0, zones: 0, dribble: false,
     look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length], name: '', ctrl: { type: 'ai' }, id: '' };
   setSlot(p, slot, diff);
@@ -316,7 +389,7 @@ function newGame(s, slots, matchId = 0) {
   const n = s.teamSize;
   FW = fieldWidth(s); world = getWorld(FW);
   G = { settings: { ...s }, n, matchId,
-    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0, holder: -1 },
     p: slots.map((sl, i) => makePlayer(i, n, sl, s.diff)), score: [0, 0], time: s.time, phase: 'ready', phaseT: 1.3,
     golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
   particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
@@ -334,8 +407,9 @@ function kickoff() {
   for (const p of g.p) {
     p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
     p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
+    p.slideT = p.slideRec = p.slideCD = 0; p.hold = 0; p.gkCharge = 0; p.gkCD = 0; p.gkAnim = 0;
   }
-  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
+  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1, holder: -1, fast: 0, pierce: 0, ghost: -1, ghostT: 0 });
   g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
 }
@@ -362,10 +436,28 @@ function ev(type, x, y, who) {
 
 // ================= PHYSICS =================
 function footPos(p) {
+  if (p.slideT > 0) return { x: p.x + p.slideDir * 34, y: p.y - 8, a: 0 };   // sliding: boot out in front
   const dir = p.side ? -1 : 1;
   const ph = p.kickT > 0 ? 1 - p.kickT / KICK_T : 0;
   const a = Math.sin(ph * Math.PI);
   return { x: p.x + dir * (12 + 32 * a), y: p.y - 8 - 28 * a, a };
+}
+
+// How far a slide leans the player back: 1 while sliding, easing to 0 while getting up.
+const slideLean = p => p.slideT > 0 ? 1 : p.slideRec > 0 ? p.slideRec / SLIDE_REC : 0;
+// A point `h` above the feet (the head, the body), leaned back by a slide (pivoting on the feet).
+function upright(p, h) {
+  const t = slideLean(p);
+  if (!t) return [p.x, p.y - h];
+  const a = SLIDE_TILT * t;
+  return [p.x - p.slideDir * h * Math.sin(a), p.y - h * Math.cos(a)];
+}
+// Keeper kick: where a held ball sits, and how it leaves at the keeper's arc and power.
+const gkBallPos = p => [p.x + (p.side ? -34 : 34), p.y - 50];
+function gkLaunch(p) {
+  const fire = p.meter >= 100, S = fire ? GK_FIRE_SPEED : GK_SPEED;
+  const [x, y] = gkBallPos(p), a = p.gkAng * Math.PI / 180, sp = S[0] + (S[1] - S[0]) * p.gkPow;
+  return { x, y, vx: (p.side ? -1 : 1) * sp * Math.cos(a), vy: -sp * Math.sin(a), r: BALL_R, fire: fire ? 1.6 : 0, fast: fire ? 1 : 0 };
 }
 
 function collideCircle(b, cx, cy, cr, pvx, pvy, bounce) {
@@ -397,24 +489,99 @@ function touch(p) {
 function stepPlayers(dt) {
   const g = G;
   for (const p of g.p) stepPlayer(p, dt);
-  // opponents push each other apart (teammates can run through each other)
+  if (g.settings.gk || g.ball.holder >= 0) for (const p of g.p) stepKeeper(p, dt);
+  // opponents push each other apart (teammates can run through each other). A slider goes
+  // through, and a keeper holding the ball doesn't budge.
   const ps = g.p, minD = HEAD_R * 2 - 4;
   for (let a = 0; a < ps.length; a++) for (let c = a + 1; c < ps.length; c++) {
     const A = ps[a], B = ps[c];
-    if (A.side === B.side) continue;
+    if (A.side === B.side || A.slideT > 0 || B.slideT > 0) continue;
     const dx = B.x - A.x;
     if (Math.abs(dx) < minD && Math.abs(B.y - A.y) < 70) {
       const o = (minD - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1);
-      A.x = clamp(A.x - o, 28, FW - 28); B.x = clamp(B.x + o, 28, FW - 28);
+      if (A.hold) B.x = clamp(B.x + 2 * o, 28, FW - 28);
+      else if (B.hold) A.x = clamp(A.x - 2 * o, 28, FW - 28);
+      else { A.x = clamp(A.x - o, 28, FW - 28); B.x = clamp(B.x + o, 28, FW - 28); }
     }
   }
+  // slide tackles: the boot reaches an opponent who is on the ground
+  if (g.settings.slide) for (const p of ps) {
+    if (p.slideT <= 0) continue;
+    const fx = p.x + p.slideDir * 30;
+    for (const o of ps) {
+      if (o.side === p.side || o.stun > 0 || o.hold || o.y < GROUND - 34) continue;
+      if (Math.abs(o.x - fx) < 30 && (o.x - p.x) * p.slideDir > -12) {
+        o.stun = TACKLE_STUN; o.kickT = 0; o.sprinting = false; o.slideT = 0;
+        ev('tackle', o.x, o.y - 30); shake = Math.max(shake, 6);
+      }
+    }
+  }
+}
+// Keeper kick, for one player: catch, aim, charge and kick (see GK_BOX).
+function canCatch(p) {
+  const b = G.ball, dir = p.side ? -1 : 1, line = p.side ? FW - GOAL_W : GOAL_W;
+  return b.holder < 0 && b.fire <= 0 && p.stun <= 0 && p.slideT <= 0 && p.gkCD <= 0 && G.phase === 'play' &&
+    (b.x - line) * dir < GK_BOX && Math.abs(b.x - p.x) < 64 && b.y > p.y - HEAD_OFF - HEAD_R - 34 && b.y < p.y + 4;
+}
+function stepKeeper(p, dt) {
+  const g = G, b = g.ball, dir = p.side ? -1 : 1, inp = p.stun > 0 ? ZERO_IN : p.input;
+  if (!p.hold) {
+    if (inp.g && !p.gkPrev && g.settings.gk && canCatch(p)) {
+      const line = p.side ? FW - GOAL_W : GOAL_W;
+      if ((p.x - line) * dir < 8) p.x = line + dir * 8;     // step out of the goal mouth so the ball stays in play
+      Object.assign(p, { hold: 1, holdT: 0, gkAng: 40, gkPow: 0, gkUp: 1, gkCharge: 0, kickT: 0, sprinting: false });
+      p.gkPrev = inp.g || inp.k ? 1 : 0;
+      b.holder = p.i; b.vx = b.vy = 0; b.fire = 0; b.fast = 0;
+      [b.x, b.y] = gkBallPos(p);
+      touch(p); ev('catch', b.x, b.y, p.i);
+      return;
+    }
+    p.gkPrev = inp.g ? 1 : 0;
+    return;
+  }
+  if (!g.settings.gk || p.stun > 0 || g.phase !== 'play' || b.holder !== p.i) {   // let go of it
+    p.hold = 0; p.gkCharge = 0;
+    if (b.holder === p.i) { b.holder = -1; b.vx = dir * 80; b.vy = -120; }
+    return;
+  }
+  p.holdT += dt;
+  // left / right tilt the arc: towards the other goal flattens it, away raises it
+  p.gkAng = clamp(p.gkAng - (inp.r - inp.l) * dir * GK_TURN * dt, GK_ANG[0], GK_ANG[1]);
+  // a fresh press of the keeper key (or kick) starts the charge; the power sweeps up and down until you let go
+  const press = inp.g || inp.k ? 1 : 0;
+  if (press && !p.gkPrev && !p.gkCharge) { p.gkCharge = 1; p.gkPow = 0; p.gkUp = 1; }
+  p.gkPrev = press;
+  if (p.gkCharge) {
+    if (!press) { gkKick(p); return; }
+    p.gkPow += (p.gkUp ? 1 : -1) * dt / GK_SWEEP;
+    if (p.gkPow >= 1) { p.gkPow = 1; p.gkUp = 0; } else if (p.gkPow <= 0) { p.gkPow = 0; p.gkUp = 1; }
+  }
+  if (p.holdT >= GK_HOLD) { if (!p.gkCharge) p.gkPow = 0.6; gkKick(p); }
+}
+function gkKick(p) {
+  const b = G.ball, l = gkLaunch(p);
+  Object.assign(b, { x: l.x, y: l.y, vx: l.vx, vy: l.vy, fire: l.fire, fast: l.fast, holder: -1, pierce: l.fire ? GK_PIERCE : 0, ghost: -1, ghostT: 0 });
+  p.hold = 0; p.gkCharge = 0; p.gkCD = GK_CD; p.gkAnim = 0.28; p.kickHit = true;
+  p.gkPrev = p.input && p.input.g ? 1 : 0;
+  if (l.fire) { p.meter = 0; b.fireOwner = p.side; ev('fire', b.x, b.y); shake = 10; }
+  else ev('gkick', b.x, b.y, p.i);
+  shake = Math.max(shake, 5);
 }
 // One player's movement, jump and kick swing. Online guests also run this for their own player.
 function stepPlayer(p, dt) {
   const g = G;
   const inp = p.stun > 0 ? ZERO_IN : p.input;
+  // slide tackle: a fresh press on the ground, towards where you're running (or the other goal)
+  if (g.settings.slide && inp.d && !p.prevD && p.onGround && !p.hold && p.slideT <= 0 && p.slideRec <= 0 && p.slideCD <= 0 && p.kickT <= 0) {
+    p.slideDir = inp.r !== inp.l ? (inp.r ? 1 : -1) : (p.side ? -1 : 1);
+    p.slideT = SLIDE_T; p.slideCD = SLIDE_CD; p.slideHit = false;
+    ev('slide', p.x, p.y, p.i);
+  }
+  p.prevD = inp.d ? 1 : 0;
+  // sliding, getting up, or holding the ball as keeper: no running, jumping or kicking
+  const busy = p.slideT > 0 || p.slideRec > 0 || p.hold;
   // sprint: needs a little stamina to start, then runs until the bar is empty or the key is let go
-  const moving = inp.r !== inp.l;
+  const moving = !busy && inp.r !== inp.l;
   if (g.settings.sprint && inp.s && moving && p.stam > (p.sprinting ? 0 : SPRINT_MIN)) {
     if (!p.sprinting) ev('dash', p.x, p.y, p.i);
     p.sprinting = true; p.stam = Math.max(0, p.stam - SPRINT_DRAIN * dt); p.stamWait = SPRINT_PAUSE;
@@ -422,9 +589,12 @@ function stepPlayer(p, dt) {
     p.sprinting = false;
     if (p.stamWait > 0) p.stamWait -= dt; else p.stam = Math.min(100, p.stam + SPRINT_REGEN * dt);
   }
-  p.vx = (inp.r - inp.l) * MOVE * p.speedMul * (p.sprinting ? SPRINT_MUL : 1);
+  if (p.slideT > 0) p.vx = p.slideDir * p.speedMul * (SLIDE_V_END + (SLIDE_V - SLIDE_V_END) * p.slideT / SLIDE_T);
+  else if (busy) p.vx = 0;
+  else p.vx = (inp.r - inp.l) * MOVE * p.speedMul * (p.sprinting ? SPRINT_MUL : 1);
   const jv = JUMP * Math.sqrt(JUMP_H[g.settings.jump] || 1);
-  if (inp.j && p.onGround) { p.vy = -jv; p.onGround = false; ev('jump', p.x, p.y, p.i); }
+  if (busy) { /* no jumps */ }
+  else if (inp.j && p.onGround) { p.vy = -jv; p.onGround = false; ev('jump', p.x, p.y, p.i); }
   else if (g.settings.dbl && inp.j && !p.prevJ && !p.onGround && p.airJumps < 1) {   // double jump: a fresh press in the air
     p.vy = -jv * DOUBLE_JUMP; p.airJumps++; ev('jump', p.x, p.y, p.i);
   }
@@ -439,9 +609,14 @@ function stepPlayer(p, dt) {
     p.y = GOAL_TOP + BAR + HEAD_OFF + HEAD_R; p.vy = 0;
   }
   p.x = clamp(p.x, 28, FW - 28);
-  if (inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y, p.i); }
+  if (!busy && inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y, p.i); }
   p.prevK = inp.k;
   if (p.kickT > 0) p.kickT = Math.max(0, p.kickT - dt);
+  if (p.slideT > 0) { p.slideT -= dt; if (p.slideT <= 0) { p.slideT = 0; p.slideRec = SLIDE_REC; } }
+  else if (p.slideRec > 0) p.slideRec = Math.max(0, p.slideRec - dt);
+  if (p.slideCD > 0) p.slideCD -= dt;
+  if (p.gkCD > 0) p.gkCD -= dt;
+  if (p.gkAnim > 0) p.gkAnim -= dt;
   if (p.stun > 0) p.stun -= dt;
   if (p.touchCD > 0) p.touchCD -= dt;
   if (g.phase === 'play') p.meter = Math.min(100, p.meter + dt * 2.5);
@@ -449,6 +624,11 @@ function stepPlayer(p, dt) {
 
 function stepBall(dt) {
   const g = G, b = g.ball;
+  if (b.holder >= 0) {               // in a keeper's hands: nobody else can touch it
+    const h = g.p.find(q => q.i === b.holder);
+    if (h && h.hold) { [b.x, b.y] = gkBallPos(h); b.vx = b.vy = 0; b.fire = 0; return; }
+    b.holder = -1;
+  }
   b.vy += BALL_GRAV * dt;
   if (b.fire <= 0) { const drag = 1 - AIR_DRAG * dt; b.vx *= drag; b.vy *= drag; }
   b.x += b.vx * dt; b.y += b.vy * dt;
@@ -467,18 +647,37 @@ function stepBall(dt) {
   collideRect(b, 0, GOAL_TOP, GOAL_W, BAR, 1);
   collideRect(b, FW - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1);
 
+  if (b.ghostT > 0) { b.ghostT -= dt; if (b.ghostT <= 0) b.ghost = -1; }
   for (const p of g.p) {
     const dir = p.side ? -1 : 1;
     const f = footPos(p);
+    // a fire keeper kick passing through the opponent it already went through
+    if (p.i === b.ghost && b.ghostT > 0) continue;
+    if (b.fast && b.pierce > 0 && b.fire > 0 && p.side !== b.fireOwner) {
+      const [qx, qy] = upright(p, HEAD_OFF), [wx, wy] = upright(p, 33);
+      if (Math.hypot(b.x - qx, b.y - qy) < HEAD_R + b.r || Math.hypot(b.x - wx, b.y - wy) < BODY_R + b.r ||
+          Math.hypot(b.x - f.x, b.y - f.y) < FOOT_R + b.r + (f.a > 0.25 ? 12 : 0)) {
+        p.stun = 1.1; p.kickT = 0; b.pierce--; b.ghost = p.i; b.ghostT = 0.3;
+        ev('stun', p.x, p.y - HEAD_OFF); shake = 12;
+        continue;
+      }
+    }
     // a fire shot that hits an opponent stuns them
     const hitFire = () => {
       if (b.fire > 0 && b.fireOwner !== p.side) {
         p.stun = 1.1; b.fire = 0; ev('stun', p.x, p.y - HEAD_OFF); shake = 10;
       }
     };
+    // a slide's boot pokes the ball on along the ground
+    if (p.slideT > 0 && !p.slideHit && Math.hypot(b.x - f.x, b.y - f.y) < b.r + FOOT_R + 12) {
+      p.slideHit = true; b.fast = 0;
+      b.vx = p.slideDir * 430 + p.vx * 0.25; b.vy = Math.min(b.vy, -170);
+      ev('kick', b.x, b.y); touch(p);
+      continue;
+    }
     // active kick
     if (f.a > 0.25 && !p.kickHit && Math.hypot(b.x - f.x, b.y - f.y) < b.r + FOOT_R + 12) {
-      p.kickHit = true;
+      p.kickHit = true; b.fast = 0;
       let power = 610, lift = b.y < f.y - 10 ? -400 : -300;
       if (p.meter >= 100) {
         power = 1000; lift = -150; p.meter = 0; b.fire = 1.6; b.fireOwner = p.side;
@@ -488,7 +687,8 @@ function stepBall(dt) {
       b.vy = lift + Math.min(0, p.vy * 0.3);
       continue;
     }
-    let h = collideCircle(b, p.x, p.y - HEAD_OFF, HEAD_R, p.vx, p.vy, 0.75);
+    const [hx, hy] = upright(p, HEAD_OFF), [bx, by] = upright(p, 33);
+    let h = collideCircle(b, hx, hy, HEAD_R, p.vx, p.vy, 0.75);
     if (h) {
       hitFire();
       if (h.ny < -0.3) {
@@ -500,12 +700,13 @@ function stepBall(dt) {
       if (h.vn < -150) ev('head', b.x, b.y);
       touch(p);
     }
-    h = collideCircle(b, p.x, p.y - 33, BODY_R, p.vx, p.vy, 0.5);
+    h = collideCircle(b, bx, by, BODY_R, p.vx, p.vy, 0.5);
     if (h) { hitFire(); touch(p); }
     if (collideCircle(b, f.x, f.y, FOOT_R, p.vx, p.vy, 0.45)) touch(p);
   }
   const sp = Math.hypot(b.vx, b.vy);
-  if (sp > BALL_MAX) { b.vx *= BALL_MAX / sp; b.vy *= BALL_MAX / sp; }
+  const cap = ballCap(b);
+  if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
 
   // goals
   if (g.phase === 'play' && b.y > GOAL_TOP + BAR + 2) {
@@ -529,6 +730,7 @@ function endMatch() {
   setBanner('FULL TIME', 99);
   ev('end');
   recFinish();
+  if (g.ranked) rkFinish();
 }
 
 function update(dt) {
@@ -605,11 +807,20 @@ function shotOnTarget(p) {
   return false;
 }
 
+// Ranked bots have a skill `p.sk` between the fixed levels (0 Easy, 1 Normal, 2 Hard, 3 Expert, 4 beyond
+// Expert) instead of one of them. Each tuning value is interpolated from the fixed levels' values, and
+// the yes/no habits (double jumps, picking shots...) switch on at the same level as before.
+const SK = {
+  timer: [0.14, 0.07, 0.025, 0.012, 0.0084], horizon: [0.35, 0.8, 1.3, 1.6, 2.0], kick: [0.35, 0.7, 0.95, 1, 1],
+  sprint: [101, 70, 40, 25, 12], hesitate: [0.18, 0.06, 0, 0, 0], speed: [0.72, 0.9, 1.0, 1.04, 1.16],
+};
+const skAt = (arr, v) => { const i = clamp(Math.floor(v), 0, arr.length - 2), f = clamp(v - i, 0, 1); return arr[i] + (arr[i + 1] - arr[i]) * f; };
+const skSpeed = v => skAt(SK.speed, v), salSpeed = () => (SAL_NET && SAL_NET.speed) || 1;
 function aiThink(p, dt) {
-  const b = G.ball, dir = p.side ? -1 : 1, diff = p.diff;
+  const b = G.ball, dir = p.side ? -1 : 1, diff = p.sk !== undefined ? p.sk : p.diff;
   p.aiTimer -= dt;
   if (p.aiTimer > 0) { p.input = { ...p.aiPlan, k: 0 }; return; }
-  p.aiTimer = [0.14, 0.07, 0.025, 0.012][diff];
+  p.aiTimer = skAt(SK.timer, diff);
   const ownGoal = p.side ? FW - GOAL_W : GOAL_W;          // x of my goal mouth
   const ballUp = (b.x - ownGoal) * dir;                    // how far up the field the ball is
   let attack = p.role === 'chase', target = p.x, bx = b.x;
@@ -624,7 +835,7 @@ function aiThink(p, dt) {
   }
   if (attack) {
     // Simulate the ball forward and pick the first point we can reach in time at a playable height.
-    const horizon = [0.35, 0.8, 1.3, 1.6][diff], s = 1 / 60, spd = MOVE * p.speedMul;
+    const horizon = skAt(SK.horizon, diff), s = 1 / 60, spd = MOVE * p.speedMul;
     let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
     for (let t = 0; t <= horizon; t += s) {
       vy += BALL_GRAV * s; vx *= 1 - AIR_DRAG * s; x += vx * s; y += vy * s;
@@ -643,14 +854,14 @@ function aiThink(p, dt) {
   } else p.dribble = false;
   const ahead = (b.x - p.x) * dir;
   const canKick = !p.dribble && ahead > -8 && ahead < 75 && b.y > p.y - 80;
-  let kick = canKick && rand() < [0.35, 0.7, 0.95, 1][diff];
+  let kick = canKick && rand() < skAt(SK.kick, diff);
   if (kick && diff >= 2 && attack) {
     // Hard / Expert pick their shots: shoot when it would go in, when an opponent is closing in,
     // when the ball is near their own goal (clear it), or from close range. Otherwise they carry
     // the ball forward first, and a full fire shot is saved for a shot that's on target.
     const toGoal = ((p.side ? GOAL_W : FW - GOAL_W) - b.x) * dir;
-    const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < (diff === 3 ? 120 : 160) && (o.x - b.x) * dir > -30);
-    const pick = diff === 3 || p.meter >= 100;      // Hard only gets picky with a fire shot
+    const pressed = G.p.some(o => o.side !== p.side && Math.abs(o.x - b.x) < (diff >= 3 ? 120 : 160) && (o.x - b.x) * dir > -30);
+    const pick = diff >= 3 || p.meter >= 100;      // Hard only gets picky with a fire shot
     if (pick && !(ballUp < 380 || pressed || (toGoal < 260 && p.meter < 100) || shotOnTarget(p))) {
       kick = false;
       if (b.y > GROUND - 60) target = b.x + dir * 60;                  // run through it to dribble
@@ -667,8 +878,8 @@ function aiThink(p, dt) {
   // ball behind me and low: hop over it instead of shoving it into my own net
   if (attack && (bx - p.x) * dir < -6 && Math.abs(b.x - p.x) < 70 && b.y > p.y - 90 && diff > 0) plan.j = 1;
   // sprint to the ball when it's far (better bots sprint more readily)
-  if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > [101, 70, 40, 25][diff]) plan.s = 1;
-  if (rand() < [0.18, 0.06, 0, 0][diff]) { plan.l = plan.r = 0; }   // hesitation on easier levels
+  if (G.settings.sprint && diff > 0 && Math.abs(dx) > 160 && p.stam > skAt(SK.sprint, diff)) plan.s = 1;
+  if (rand() < skAt(SK.hesitate, diff)) { plan.l = plan.r = 0; }   // hesitation on easier levels
   p.aiPlan = plan;
   p.input = { ...plan, k: plan.k && !p.prevK ? 1 : 0 };
 }
@@ -697,7 +908,7 @@ function salFeatures(me, op, b, prev) {
   return f;
 }
 // The network: weights are filled in by tools/salvador/export.js.
-const SAL_NET = {"cfg":{"dt":0.016666666666666666,"temp":1,"jb":0,"kb":0,"sb":0,"greedy":false,"reflex":"near","nearPx":140,"guard":1,"defend":1,"reserve":40,"gHz":120},"speed":1.04,"trained":{"samples":57684,"matches":8,"name":"salvas"},"mu":[0.238624,0.208728,-0.00386095,-0.0138744,0.56279,0.0433027,0.645661,0.977014,0,0.230671,0.525046,0.153372,-0.0959854,-0.0145698,0.602108,0.00802411,0.72387,0.0281707,0.467584,0.95514,0.000523975,0.0440643,0.0225366,0.732673,0.823982,0.916551,-0.183878,0.73598,0.903615,0.748846,0.805077,0.786478,0.654361,-0.00821718,0.127678,0.0171278,0.0420394],"sd":[0.136315,0.284176,0.44395,0.406278,0.496043,0.163205,0.349465,0.105267,0.000001,0.421263,0.179647,0.223443,0.691859,0.363039,0.489464,0.073506,0.315403,0.165461,0.25989,0.264991,0.769053,0.409672,0.148422,0.775548,0.522239,0.560155,0.485491,0.826253,0.31187,0.883476,0.38278,0.936434,0.405725,0.646399,0.333732,0.129749,0.20068],"layers":[{"n":37,"m":64,"act":"tanh","w":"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","b":"5QEjvnJGDD2WUam9f8c0v4JVfL6bd7y+0BaBvgehV76pt6C+BwmDPlQ9tz0T4FQ+wH8UPU3x2L1AMPE+rQPNPovLzL55VIo+CVmEvrSiZj7oeoK+t9FYPXptyj7Nt5q+1c73PboJEb5dOAk+p3/1PWuULb4VDvQ9EfJePj1SkL7XG5e++gXYvjYdg746Ogc9gPy2PmQlvj45/9A+s4wRvJn15b4KpTW+rGeFvoGQzz3RyaS+elFPO7z3Oj5K9GK9D3fCvlwhJzwnRvs9YymHvpbsGT9LwzK+pP2pvkmymr4TFz6+zUCvPgCmIb28WLo+pfynvg5EGj+34Iq+96nRPg=="},{"n":64,"m":64,"act":"tanh","w":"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","b":"0yvSvemrmrxZ0A++xVolvrpJGz7gws8+CaKpPk5D3z0e8qg9jkCVvse15z5LrCS+5foPvhSQmT55Spo++fT1PCE4nL3LR3y9+UgrPhQNiz4Bsu8+JAKiPvKiKT60XeO9uuWGvA2GUz4BTq0+Ml34PQXcUr78Ffu9RkvFPTb2j74K5HK95OncPl/WD7xKxhA+WKIuvhiwjL6QY+8+3clkvnpuM75h93g+wqGuvofYsT6avAM/WWNOPuUNoD6h2T0+K3hpviTXnj1Lv2u+uDbBvBbVYD4P4ym+DDdfPtmcAT43uEC+QIoMPss7Qr7KhYY+oVrFvTrgB75S44e++7zNPg=="},{"n":64,"m":6,"act":"linear","w":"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","b":"bequv8LPRr8ptra/XuoEwOzLnMBHPozA"}]};
+const SAL_NET = {"cfg":{"dt":0.016666666666666666,"temp":1,"jb":0,"kb":0,"sb":0,"greedy":false,"reflex":"near","nearPx":140,"guard":1,"defend":1,"reserve":40,"gHz":120},"speed":1.04,"trained":{"samples":201660,"matches":31,"name":"salvas"},"mu":[0.293565,0.209605,0.0118569,-0.0113564,0.567728,0.0381366,0.651275,0.924893,0,0.22955,0.561014,0.172364,-0.0767391,-0.0135876,0.590524,0.0323545,0.69764,0.0252455,0.47994,0.892437,0.00200426,0.038569,0.0288158,0.653861,0.729051,0.983709,-0.333981,0.655699,0.846827,0.663096,0.758495,0.685101,0.613788,0.0107656,0.131122,0.0588565,0.042051],"sd":[0.156025,0.287914,0.512322,0.404872,0.495393,0.153586,0.34524,0.207018,0.000001,0.420544,0.186072,0.248598,0.664832,0.377704,0.491738,0.143132,0.318423,0.156871,0.252484,0.359055,0.748553,0.422176,0.16729,0.853423,0.606026,0.695017,0.669864,0.907496,0.383715,0.972241,0.423005,1.05074,0.42582,0.729393,0.337534,0.235357,0.200706],"layers":[{"n":37,"m":64,"act":"tanh","w":"iE8LvLA2izs81Nk+EjBtvitmj7w5ZJW7D2a6vU70Pj0AAACAvGhnvmDyPT0j3yq+aZZUPaleKD0WyAi+1bN4vbDJtL2arqC9JZwIvVeaZL3WHFE9TqMeu/gHyT36NlE9knwNvlUPI75cjzS8OnxpPF/6fr2n7Tk9JC6UPRJp1jxaIBm9s1z9PrNveT3hz0M9BIfLvpMxw741nJe9uFlkPv2ij77Ag1O+Qgq8vDbcYb6Mzte8AAAAAHevEL6sZ3i+0Nz1vWBuIL1cF+o9jPkRvtQ7aLxp1I49k6lNPojmSL5hzhw+0x8Hvr3VZD6CoTA8i6yOPdUQHz6bRtg9vTeNvfRWfr0oWxo+DcJxvpiZGT6IYr2+KzgMvGaWtT78YxE+Jl6jPb0SDz0PgYo+B1eFvP3E672TR729V1OePiDEBb4G+qC9mZzUPAAAAACuEUe+6v9LvkbudL15UXU9NEQ9vQ30O71WnSE9PpkmPrV+1LzTawY+i5zHPA+0mz3eqvQ9H/dBvlVxnD6kaSs8bN26Ppc2T70KJJk+rV6+O4OTij7YiC++h5mYPgUQ3L7vl46+K6U4PpWpf713Nio+PxgXviSgHD1IT8Y+TpEMviqeHT7ydSG+5EN0PrLx870AAAAAUcaFPl+IY73l56K9mdWMPtokGz2h2E6+ZxKLPccmkTs5V8g9nh1rvvUNsj0e+ru8j8MwPpj2dDyVphy+swMiPWYqdTyqGbG+w+8OvgyRZ71OZTG+x+abPcGtHL7e83+9wYiuPhpdAr500cM9hywRPWLmRD4D4jk7yyy+Pnp0oL6bVbq9YmbZvf/WOL2EFRo+AAAAAD3Sdz0KaQK+swBKPjmsvDtI1/Y92iFuvF6vGL50Aqs9If0BPtvI+T2bz+K6UUW2vMOQiT0bhZ69HsoOPjKFLr3/6sg96DdjvpiLBD78rBG+pkpAvWJQkz2crYy8aywKPE270L2fUoy+vQUnP+hbw7yhVZW+TJmDvOjUpL5APJG+GJ61vKCvHr5n8xc+BWpJPQAAAIALPXu9gxc7vnj6Ej07VSo+NH2TOgq/iD2P+ns9e7x9Pjw89D2tmCk86Zh8vmT8/b3Cb2++abfJPYzPDT0L2V6+UYwcPoyCUb1PJSw8sP1+vRczDj3Rq0S83X7ZPYXf+D1BWW49IRGXvN2Kl74X8vw9a8oMPtuCsz0/ky6/RdhLvjxbP76qtk29olOCvmnaNj4AAACABmoSvuwTPL13/g++pD7GPgs2hz7u20y+OiWIO6C3G73Jjt+9MqJVPqNmI76290u9BmuKvokZLz143ma7jSqLvuGwEjuJlAs+TqIWPXpKIbyI1hE9mDgUPkVnB76VuUQ+KB55vlQR2b2kICE+LEHEvfu80j2UiqA9FtXmvUXYHj2zt1e9Pk6dPcTuIb1NShM9AAAAgE0lcD4ZqL+7ILm+vGF7+T6sf2891p4YPuNdjbz2f0A8exVIPhq/Cb5CNr+9JeYJPiXp5z2/5CW9OcmbvgG7lr3DmHi97/OSvtE4lb6PWCK9b8iHvpNODr0mDCq+ny2mvWVzFL5izq0+A1cRPrAWG77SC5M9jzgTPvB7Pj9T6JU9GH0RvomiHb0XjDC+414xvgAAAABE2+O9vRYqPr8NMz0xGI88g6smPkbsNL5w/YA+1Z54PX53wT15hAa9iGC5Pcwe8L2Fs9S9YyWLvckpsD1rqPI8Xruhve27Xby96ce88IrBPVEau73BWc89+06fPAayYT7Jdag+3vyXvSJI473RGW09ZSUBvja3GT5DZ70+2F47PmyQqb2Uik++laRXvstMKL4AAAAA5qSavp/TEL5dW8U99uwJPnzb0T3eth6+x+wPPh/bJr38E869BgwjvJ3r7T2n9SO+oNBYPvCmE72ZZJM98fE4vUkkeT3goq88TZmUPGJkiDuPuMO9aFbIvfyx6b1e8jO9bpagPk/D2L7D+Q8+O1D3PU5BMj5jErm+zC9xvUkKpz7AJYU+zsyzvcTLqL1DVYQ9AAAAgOepFD4TQE28OarqvMN/er1NUBe+796CPvZ8ej3qAyu+B6OGvQPIhD1kP2C+1yEnPmS+L7wsKCc8UoyLvtm9z7xxYbO+EDa7PT/Jq72v2yO+gCbBPfwaAb5tXYw94N2jvYELlz6xyhq+4TixPH1VaD3O2xO9lG/xPmBOB76HUVa+wNwqvvoXgb3WZd08gzWLPQAAAAAy46Y+MzQePaaQ8zzbyTq9gFe8PZn6vb1ln8c7BaUqvbI9O76KHMw9v+xjPs5Xj776+2A+lYoAvpUUIj5WrnG9d+aTPummIb3AyEE9ub39vLXAojzBqVu+EDSLviMKmL6Tp0W+GJoSvs7i1by/0+o9FzuMPiALSL3JV5++jdMRvqE8WL4/2OK9FXf3PUqLUr4AAAAAlug/vO//KL5PA8O+Xeu9PZJWRz5B9Ra+Rdx2PiAhgjtspqc+/Zs4vtAdwj5QLmY+BYifPocUMj1ax0e+n/mnPrj+ID4Ydhu+vWgCvo3wej7Vask8jFjOPcXFpj6yF9M8SgiAPic3ij0gBla+il+SvUycmr7natA+I6auvfaVgD/wRla9EPQJPWEzcj2tjmu9AAAAgP2/D76SiRE+8OUAvAbjAb6V8jc9rY5tPj1+Fj2BGYE9dSMDPU6KW7o0WxC9pGIuPctZTDx1ejK+YIsCvrvOBr5jzq6+RPlEPu8fRb2m5AA82TYXvcD6JT1vzb094H2svT8GV74WYsM9uJ1yPhDfEz05QDS8tux6PjULSz6h7rY+CPnpvp588jsBuGE+Q3KlvgAAAACHx0i+3wkDPEuXZL7XmwS+vslOPTJUCD7OaOc9SG6tPPy9L7yfdqw93u4nPla9gz2V4Ig+ig0EPFu+5rzvtfy9r2ZcPmQBFL6NkKq78PyJvP1SQb2GjzS+b1wKPinVgL5RfMS8f7eIvqxb3L3RbDg+0Yz6PT8yHT9a6rc94DKCP41Kh77JGF87XWerPAe+gbwAAACAalsCv6ztdr7vXNu8flilPWTnZLuur5W9iwihvUylUj3ta689oGHvvfh78T1VP/K8xFKAvevXKT3mqSo8JLcivvIFMD3Qog0+18S+PVlUAD2SFSa9h5uOPMaDA75B+0G8meTZvY8Xyz0Kc4S/j2WUPMbXib5739m+w7+fvpfmhb67Zly9TokJvqJd3bz98qS+AAAAAPlNi71GAGe8VCHivN89p71JjkI+748svgG2Er6MBc895qA8Pib3LT4wBvm9vvCevOtjgL62HKg9LK0DPlNF8j2JbxA+0OSdvGAbDj61veE9IdMTPk5ror3hBxK+Q0ovvpBvyj7auRG937oDP/LSij7oZ4k9E4JvPue6mz5amm6+QKUaPRNzQ755jEQ+LHQTvQAAAIDkuVM+j7tjPUgFtT3BAuU9dJrUvAlkE75HUTK9UZBLvdsuxL3GJAK+jaZyvRSEjj6JY2a9FSyPvuAadr7pyTC+dXa0PfVnzr6K5Ty+f16Eu9LJyrztuHy94hoSPvk4Er5j+Jk+A7ZKvgMpTb41Gkm+w71ePkWNSD4gaWo+I+lUPuFvKL7MDgE/PpJMPXKWRr0AAAAAexNwvRqMbr3ILCs+EfhWvn5+NbxT8to9n4EKPs2BBTzpN/k9ITTpvWOgKr5+hUe+B51Kvvw1hT0BCuQ9WRC9vrSd5z2Y4SM+sU8NPn8VO75Y4Dc8vBlKvTIpWb3yqPS9KiPCvfnGo7tWQO08HCoovy+Q3b6qTP+9KF+OPiICcr6Yg8I8JWgnv3etsj07XrU9AAAAAIcvVD45/8Q++IqovSelIz7pP4y+U4agPanGrr20eG49YC4IPlxsOj4VE6Y7AHe6vQACaD2Rlem951LLvP1fPbroTcM92omPPZybljx0GFo7y8JzvVmilTwPlgO+55lXPescV77R2pa+/QA2PlQgOzyCtjQ9ERyxvf+HSr9JewK+ydGZPufKsbxxRrs9fHXFvQAAAIC63oe9L0nZvITfjz4qrCG+jwcOPhy1Ebp1WXI9P3pbPZxKdb1Kab89hKk3PZpCjr3+yZU87PQzPes13Tywjus8F3IQPsL9Vz26iNg9XKluPJLVujwQawI9ft2bPUJJJL2eSxW/gRSJvNMTkTsjDeK8QI/zvuzOQ7p23zC/YH/yvV8tVb2BdlK9zd/3PUs9ob0AAACAs+xevgrjSD7rpwe8kpscvanMjr5CTDe+vXjhPRpBeb28OOY8Veq0PEQ2rL2lnL8886SJPqLmKj0t5W++jWqQvO1l275/oQg94uFFvY40dz3VlIw9wuoGvRv3UD2Ci5Y+gziOvvZhIj63y4s+X3dVvbRXkr34ZwA9DxcEv2ag8L0H/k6+aQnYvR1iHj6UtKg+AAAAgHdAJz7LH58+J7YxvS2Anj1oebo9SScVvZMrAT2la4I9h5tDPfBeDT7i3Os9yKF3vVEHFL7VIRy8epYvvvE3DLyTtrg9CEZ7PYRMA72Bns88gJ4BPd9cf73HmyU+bg0SPJt3WL2hxmI+kTkBvwbnB75nP5g+7QzAPYG4Az9Zxuo9h03yvbYlsjsrkzQ+834cvQAAAABmjMc+u1nKPWPcCL6Qmnk+r6SZvRX4HT2ASfG9e79kvXNgD75P5ww+pRUBPrCyFL6qw988kDvHPAt1KD1lkPs8gNCBvtvnAD4QYYa83mwUPitJBb4e7+Q9RcDjva9wsrx5sbs+GBLcPXb5Cj4VbAS+sB/LvM68ez2phjy90pc3Pv9HVL4FVp+9B32VuwnyrbwAAACArkGuvVFqKL5+ZJG9hCriveKvWz7jeBI+q42Fvf9Ymj3sYKC93LJwPNV8jL5Pb7e9py8/PQJCC757DRc/6QYovsJa1T7KKqU93e6sPgj3Z75ypbk9Doh0vnTNHD4aiBO+Pv12Pdinhz59yH49LsBOvMU4HT5shaO9I7OTPVqekD1pnSA8keorv5XbubwI9729AAAAAMoHqz1oVC6+Vwz0vCF8QDsdeks+J1uIvra1hb0rUFK8cLITvqL6R7wbh4k+Tc4SPlUGwj6/h+m9Uf6gvQ/Ogj61H5m+ytkUPv6dnDtR7zk9uu9FPKjSCT3WStM7d1B0vaQVxrxzOfy8XQyFvb+ZIb73+Cm8mu6FvDBc6z1V0/W9oAmqPaxxcb29hQA9hO1avQAAAIBrD3U+Bya6u+oPlr3qMdg9Vk6Nvaoljj4utGY9Ogi6PTNo8jx8V648mJzRveTUkD7CjZU95OwCPr7PR77+poS9cN6/vtOzPr7PH2w922qUvJWEmz0RAd49GhasPR+/cj1LHJK9Z1tlv12bTbywCQQ+Vp7RPAXxDT6w6Jo+oS9ZPX3OCby6npe+H9YEvpokPj4AAACAi5sVvZi7Iz6HVv69WAZUPQ2btr3GvWW97JNhPrt4Kr4N2AW9h9UdO9p9pz4DR/s9i8hPPrYvJb3Ko8Q9SO5vPqggSb11LhM+PjYoPvgccT5v74I+wL5qPqaGwT6Uia89pcSTPhtporyNp4m9u4tfPk1Dcz4c8o6+qBQNvmPutL7lcrI+nYvWO9+he70N+ie/AAAAgGq4bT5ueDO+c2WLvmVbD76HJGi+PoQzPEXPNj5C5Kq9s299vEN8GT3vvRq+SDULPp0WPD3PxRW9F0fZPWldKbvhgjs+KpYTvjF3vD0njwk9PeTAPeBA2j1gmKq9x/YgvS/3Jj2RG9A9GW1APp47l71ORa298Lgcvm7J1z4vYII9mvmNPvUjjT6IkMG9K2RTvgAAAIA04Zk9ssT0vWHkkb1kXDS935VBPSl3Dz7jtq69oxGJPXtdaz5clYU8wFFyvjU+PL2J+Gu+B6CGvVL8NzxNAwm+ijB3O1uEEz7WEYU8VVYMvlmA0j0dHvO8Y0J5PgtdMj4fj98+8BGzvnWTVr7L5i++CZxjP7f/Bz7RjHy+1Jr+PUnPt73M0uK8/BnUPXuje70AAAAA4xYgvBmdUbwjOCC8Yzgeuy/aP76Naiy+/Ic4vhidBj7QRKM9smEcPppkWz0Hjwc+h0lMPYsx7L36iAm6Nh9yPRmaPL4lAK4+qtnEPXeCTzvFuvQ95XAFPbUoOb4NbjA+YbgcPkU/UT0wnKE9DyekPeAmD7xXZKE+q+8GvYVMM77+9jS+FFrdvP5ZOr5LMwY+AAAAACk+oL2OD7Q9eqSovWerML5lTy49Rhu1PXLW7b0Tpgo+RlAsvbb577xG2no8cvCfvdrUlD1vr44+UkudvooM6zt7kD++hHR0vlkzLb7vblY6tkk+vp6ll7z/EIe+C0tfPVndxD7MEj2+3IB6PtdkSb4BU6w8pz3wvZq2Qz9h4RC+OWYHvnk0Wb144/Y9ExvdPQAAAIAxxxG+wflCPiKdjTw0nmA85SeZvsuCgL5NSqO8nbnUvfqS/j2C6oa9K5S/vRdkFr4UT4e9Qk+vvSbwwD36vuU8av6IPbP0nL2NmSI92GddvTU/Cz3v6/292YgKPgMd9D1IvYU+MdlIvk/KFT17xQs9th5SPafSaLyxO90+iRW1vYKmdT1Z9P27X/GgPqLCN7wAAAAAnu2FPrDp+L0XNog93Or6vVO7wD3BHxU+poOlvN8hM75rmm0+hu4VvmAgYTw4bJk+9jLPPSA/Xr3+z8o9VFjXPZiBlbxEIp+9XLGCPWzvGb2NpyA+52UFvA+EST4d0Ps4oPDLvZXF5D2pxbE+mQfbvYyrvz4NAuc99E+xPMdOnj3pL9s9PTLkvbrXCb33Pv48AAAAgFxxUr51t8m+DCYjvdkgbT1GdJQ9M+dqPiaXKj2fbCu+EtcpPYH1pj2yF509AcPyurADCby8abs8DS2cPlKjZL0LsKY+Fkz6vYxcNz7SP5M9xh6qPdolLD1e91W+eEs9vumVjL6jQAU/53CtPkSFMz7aA4+9OMGcPjcVwDyuPqU+jsNlvVtBc72K9j49jBZlvAAAAABrAVU+qT0XvgSwSr1LOj08/1T7Pe3z1L24rgM9617WPN9fLD4HzRQ+2XNivlkvl74ygwg8fkttPaYnLD/ReJW+0/W9Pqn6yD4hY/Q+1WV4vpZcnj7w0ii9W0c0PjGLFz20RIy9R6HZPBUt573GIoG8ppsQv0z9Mb7CbMu9zsiyvlPrGL+pN0M+rgaNvOKMvL0AAACAZPk9OrkGtz0dKh06/+BuvuPLmr0oaDu+S+yuPeeQKT1zhhI9a3u1vfEnXT6L1ri90nlRPj2gCL4UWkM+Iz2LPil2Db4XH/I+FZXOPW98Jz73Goc+dsw3Pl2IdD6lD+w92CL7ParZ1b0UMt29die1PAbdJz67ydE+SEqjvhBYOD1E9j+9i8/mPI3krzyqOig+AAAAgH0vKb9B7pa+iwGZPDoIdTwQLB29Lf+VPfwS8jjFDC8+dbbePSrwzD1agxw9mgzyPepVRL0Opmu+olzJvBf+or2oq18+zm4+vmp6u7whaNg9fMIbPs3pZLsWzl6+s7QTvTwepj51S/2+aMcxPqfhQr3U0qE8K67CvCUWXj++kYW8rS8oPukW5TyaCfM6myRdPQAAAIB+UO+8nrIDvf8R4rwFHCM+WSPZPak1CzwVD7e9lK5ovHPWLbs5jRk9QYNCPtkqiT1hBY09HVWoPanWfT4Rn2I9B5j0PMe7LbyAqLo852MbPhefBL7hR1o9+m2JvhaJAr4xOtS+J4+EPQHNxj2YWQ29ATtbPxWg+btM40i+DPTNurd5S70yMQC7SFucPWrJPT0AAACALzgtPjkwtj0cy3e9SiIYvtgImb0dIWM8ZxqZPLJzGrwQsMe8tC0KPvcPrb0zUqI+23bQPG9WOr082ai+VN8KPQNgfL7QsCO9b6SGvQ7gEz72PN+97ilTPKbxh76WuUQ97/NavqT46rzWOeA8u5u8vNA+vr5Ck1w+9E+0PZa9kr4ec8s8Lpe6Os+my73xMwu9AAAAABSZ/z1zLW8+H7IEvjDdBz20BkI+IxR4PkvVHb1U4oW9STESvVvYyD764s29l/Ysvmz2OD7U5o88+pYcP7Ohqr34dIQ9V8a/Pum97T4SqIC9Q5+HPkNakr3bYme9yHBPvqWzRjzAOPe9RtgYPnu6hT5PTdk9Oo2TvV7nLT/R7VA+/FO2PRmOPb0UTd27fBnsvAAAAADiGV2+rG6hvSmByr2vra+9W/R2PRGzF76GeiY+ab2GPvMxfT3/Vli9Kd1YvUM5LL7AuAQ9zG+1vNXlMD6fIoE9OjOcvZP2bj0ahbE800fmvMa4ur1QuGg8y4OQvQSUqTpZMYK9ZjqkPh0+TD44Ei68CNADPteX9L3hrac+49dYvomUsz2X2I89bJhavv/NCD0AAAAAdYqmvBInnT4sbDU+hTjgvSs8jT1LnGO+aaGevTvf/71JcoO9XwKkPOIJkr051r+7RQCbvmLHlD3udgC+IW4BvgfxfzyqFeK9KuPSvchOV7wnwuG9rEzBu6roF7zkHhi9LikSPiR2kD7qnqG+c5jpPGavzb7x7S6+DNSjPclKs72EN8Q9w6UJPxTYNj76Wsw6AAAAgEZ8qb3MX+8+qibCPfV8471yneU9kHp8PSpQtD009EC9ITuZPaFAjD4kSgY+vWeDvkOXHz0pfpO9L0/HPmH9ij4TxDI+4s2yPk4Psj4houU9YVkFPp8Uxz3hEF87DFszvv/j2z1hnwS+Cj+7vUX40z22ws49P5oGvYvgBr98k6U977AJPv8saL3nE8a+LImlvQAAAIDDbXW9ATL6vvI7yj3dXZe+HeByvJs6WL0iFCw+1PCVvR2Kdb0yCHw8ecZRvVzUkj2hDh0+b9/SvIVG/D3z2aK8WOrJvXNBXr0lxuu7rzW6PM2VJD022Xk+fRGYvHaPzDyQCg29ngwKvraI3Ty2PUK8KlmpvedIYr3hnR26i7o0vvZWob0y6Uy+DLGDvVkkTz0AAACAIMWQPIdX1L0IGfQ85WXFvdbLyz2YSJq9anJkPpzWgr2boCU9KqdHPYcog7zhLsW+G8GzvZUTND5u1O4+LvnqvSq/UD6uAbo+s69CPskvDb20GWM92BsRvgtmkb1BmSw8bG3DPVqzTT2lFNe+GrqWvj6+o77Kl1e+PS+xPr3Cfj6va3w+Vk7sPX/1HD4Jf5c9AAAAgII9ID6vHi8+fqkNvuUYgT3YM+o78brbvY+2mby3XC++90h5vFSvGD7VRd+8vHehvsm4ST2LY1c+zVC1PCzr5DzyaTA926oYPmekFb7SyCm+NVHjvZATZb405yO+XTYoPj9MEz3Hdwq+uEC5vRbmg76QVUi+DhDBPUVOmT4DAgK+PoEJvpHfXD3lURG+3SY2vAAAAAB7F4I+alOKvQHm5bysmig+Edaavinc2rxxS8A9Im9VPhQATr41udq9gjGQvbxAMD4U7C2+EsXMPSWohD3S5sq87hVKPan9/70Nc6S8OesoPfFqRT1LIKM9Q5ioPkIIjD5EIQ8+I1r8Pu9Ehz1cjSK+3o61vETqpz3CFRW+hPcmvJ4dqT1C+oc/NUi6PW6aNz0AAAAA/6BsPQYLHDzecoE9KPDBPSad0r0AAco9twdiPOclir2ENKG8aJvdu1l7kTxskBo+Ru3NPB3yYL397hi9vC+mPV65Sb2s6Pc8Gu2HvRNcIz2jxA69LjvBOmn4NTwjnb+92rzAPYbd6zveAhc+RPZZPo3sor176bK9HyMPPmEzeT4iGpc9J8nuPIagkD1b7dM9AAAAgOD+Jj52aQI/Z0nqPFAmEb7CF4M+l+8MPmqHhT1ZYLA9ZSDDPWtaOz3oOxG+9fuOvj1fIb72eTQ+Sv7yvcui/L26+Y2+pDtAPYsDBL7jUrW92MrfvRm3jb3ol/K9+EzUPbvU+L3iJqa+mOZfPIJegzug8dG+yGAjvc+7bz6huqg9N6N8vsbTPL29a2G6lVfVuwAAAAAmMQa+N/0TPm5LcL5UkPu8J5s8vgbiBT40E4e6BfH2Pb88D72eZiu9kag3Pm2qqb5Yf+g9snGxvUcCzD6q+TM+DWHnPvWQ+r05yro+ajBoPtmJrz5t8xo+Qd/XPjrEhbzkI+M9VdP1PYs5Er6M4Um95lcjvuRI9z1FuHg9iVcgvnWdZjwMSEo9NMuVvPuONb4AAACAFU2zPvsozD1UNlM91t94PhsLJD4jpI29zw1CPVn7UT6seoQ+qXScvYbiTz30fY49OYB9PRP2VD7lWjC+zzRAPD59D78tJ6o+U944vk2O2T2qlCa9m6AdPZfy1T2fwpG8qeSRPCfkWrsYgQu+73o9Pm2voT7sHiC+7FHcvBaC07uY45K9NkrBPYlyxrl2OUG9AAAAgGBKob2Scla+H4iPvRWWgT79igQ+f1bLvHo9W7yyXbk9FD36uiYdDT38Goq9KJTkPuG7Kz6pQLo8pOCgPZHCgjutHHS95SVCPdv7yz2fx/K916AdPhSj9b058bM+GRX+vOr53z3M84s+HWfovDHcgT5NVu8+tPTqPeEQLj6AnrG+g1duvcd6Bz7r3Iw+8kMEPwAAAADBrtu9AtwtvvHTaz1hztO9nbkEvTpPuj3ZP0Q+8Mk1vIEbpz0XEoS9+Z3avJdEUD5Jy16+UySXPRDyYr48tKe9bbZkvtnyVzxcROi93Y3EPTwSW71yJ1o90DKROkkIpjycdiQ6D0YlPQz0k74Q5+c8fnF0PWtoiz5moXs+Pv9NvTcvk76lEwM9ksUUPga2+TsAAAAANdkvvip4vr4Axi69DkVKvcDmTr5b1EY+4kjiPeN2wD1A88w98dkCPmS0yT5x9Qe+HRdhPnp8jrzrnG8+3XDLPfv3Mz5i6Ag+NNNLPfm9LD74fqu9nXSwPf2BNb5mSXK+LhLkPUXzkT4sn7e8x+HEPFrr5737Io49RMg9vxJyKzyomSe+2Ow0PKXFhL0BTBK9AAAAgFTRpDz9Knc+zBIhuog0Zz3A2VY+UedVPtVBjry1vz0+32zsvH3prrvD30w9NAcHvlCKAj5BzCq+2SBkO5vHAj2C3gQ+a+azvTn3mD3+1y29fL3uPBEUvL0wGuW9neQMviVX4L666IK+VuVbPHMyJr6aPtm+yleQvMwwPL7wK8k9nOMfPduJaj6jwxm+ry7TPQAAAIARwH89tS0pPgN/sL1kV/o99CzTvZXkOL76nx8+2zNPvgQY5T0Gmq+9/ak1PsYWdj7rZzY9fNd7PSmumb6/ehw+d0FIvrKLEb5LNwK+ybbOPekUKjztGjq9ftImPSUSSr6tqYi+EcZZvt3Q7rySgqQ+SNSvPksKrD2oYLm77L95Pvb8sb3btT8+F9FHvXhEN74AAAAA3TO4vUoNnz5O7pu98Nv5vEAJf7yRuFK857iIPpJ2fTugS7q+zhXcPSHXGT63Ooq+wIOOvoA+2Lz9O0A9YD7fPUNFaT6uzf69O4YbPV2bxj0ItHu8arOLPCs5cr4XUwI++jBrvWjdk77SSjs+hUUkPWrpg76PyB8+D2uOPnJWYL0FOdm99HFMvSXQQr0OCq68AAAAgP0Og7z5pi69MseKvair/bySfgY+cDkqvA2DUL0ITQo+oNgqvoKkIb4Sz4e+6BzvvWICyj33MhW+zZDvvGzqpr7Gsn69tILPvH8mEL75Jo2+nlyevkq5fr5+Bb++qCoevu7A3j1IYYQ+Fes4Pm0Vcz4gvWM+WNOFPEL3cr1tAUC+EHwgvkp6x726VCs98u5/PAAAAIChHgs+ixzrvYmpYr6YQRG+RLdcPWQ1cD2Dngc+kv64PEs0rb3c83S+UDxfPvQMvr0STxU+72fVPekZ4r7/1Q4+B36Evk1Ukb6LogC/lJpbPWw+ur6o0x+9WOZUvuw7AT5650o+NOU8P/A2ID4yDyc+u/BbvjYUwr3V7KA8ECa2vpZQCLypnA0+EY5iPmxxwz0AAACAVWc8vZ1TqTzienI+zn0uvkkLaT5jR4G+/pETvjZpML4uI4a9+m9CPJvemz0a3Ro9S7knPfgBFb5Qk+48JfGjPStYkL1L7Zy9L0zYPMgEYD2oMNs8IyB+OzNG17kHcYW+wnO7vXDbT77fFRg/M5imvsdGkL5l53s9BK/iPYmZGj4IWF09jONwPek0Qb7iimK+AAAAAE90zr14lUo+gll+vdwMuDyWica8/OuuPbEpD76w5A89kT8gvmI2izmIoN49UVwcvZyqNj6fPbe90jGyPetaLj6AkGQ+5rSpPT+MKj4wUv89u6s9PhZc1D16fc8+5yW4vd9OrTrdD6o9KTUWv9qh1D2Sn/4+SUUIPro/oD710pU9PKgFPln1Tj2k/L89wGKTvQAAAADAiQc9zKqQvYN2cT3HvUm+3L7Bvehwq7zHmn+9gRJFPVWKqj2LY3S9nDJcvYwier4SzRG+YFy8PGUXhj6YxZS9BJs/P0Mh874wnWE+QKRuvYNRPj6noeQ9/aBlPeEwor0vGps+VcBhvRKOwj1pnjw+JhGDvMb3hL72dLM+TyMEvCW8i70tT4085Jm/vS1hnD0AAACA3SH7vSv4Tr17gME7h4vavrMz7z1vjAa9N7NyPcuHMT4AnlC9oJ2GPT9ssLwonRq9RTcpPYLeITyvoo09iFPtPUkNVr4KgKA+hdTIvDA5DL3YskA97zFnvY72qryrVra9AO3QPmRrab5IUoG9YGT0vQ==","b":"STTVvnudnz0DPjY+wJvlvh6Mkr5GQAi/8B4Avx8jmb7x9eC9+qfxPmhyvD68MK4+uiU0P23Utb6CXng+HjNNP+LHvL2v03u8/8uavdpD6D42HIO++eqEPj7R6D2SrpY8zKxYPyQg9L73icQ+Ne4Iv5Uv770dHeo+IBvZPhHyVL8INI2+IV+kvn8k673cqaU+pvjZN4hEKz/F7TE/Nmv1Pncuub5YUqW+JRgavxyKpD4y5Ge+SNG3PvNtej4AXs++9GjfvobJ574Ftg2/Z38rv3obQj+yubi+eJz7vgjnDr92Lvm+bz7LPrOF6z3HUwg/1Z/WviwZID/Jz3q+QqUMPw=="},{"n":64,"m":64,"act":"tanh","w":"p73lPQ3LTj7tqxe+mAMgPPDF6DuBUxi+W1KMvl+E972z1oY+OXgJvT8Jpz25kV6+bAa0vTEMtT658KA9YI1YvhdYIb0Bhb09fqOePekqqD1NJWq+LLYVvjPvmL6IJ9o9kzqDvfaMWzxUcw68E8PjPYhEvT3HYtQ9qKFCvk4Fmj2apZo+WUiiPRr3Dr4deJK8HN/RPTK5HL5eoA8+urUGvpGmzz1RIEA+bQYSPQQ+mj3dgNm9ccjSvUA2yrxh2Lo9vw+UvDPJJT6Pmhe91zyYPLKAQbzVV5C9OUryPUgJiL3f0966qGqavQXEs7pNK1O9j02fvYp8fT7UqxI+NYHlPRGXaLsCNB0+Z6vvPSwMNb5mgym9AMaAPagEAb6H4Oo9/M0avoCWZr78YhC++FkOvbFHEj4pEaK+Mr9tvXoQkD0zzXW9nq9cvZI8Zj4/Y7u9+bjHvOucejzFbZ0931KePTRGXj543ea9bLpevhAJNr3Hfrq850AmvkoX3r1Uxha+XtUxPYwYdD2iWCO9chaNPX5zsb3wpWK9pmvDPFpgZ7yz86K+TFW2vYzaCDxdp1m9dvEbvWLwNT5ph+y9cF3ZPLjnfT76ApW+eHb3vu8lCb5Hrjw+bwHwPRaQHj4n8XW7jr4Uvj+Lnr7WRFs+KmLSPpUcaD4VYNs9uN6xPYenLr3ov0s9n38LPe7KibvtS3e8QsGAPTSiIj2E2dk9cvXZPfgc5z3wy4C9Old+PMDf+b1XN6u9ZUIQvk9SHL47s6W+gv44PiR9EjvJ/B+7Xc/QumpYZb3Bt7+9UPQvvXiMqT16Z0G+jp8mvqHYIz6pAsM9h3XvPXFw5Tw5VAq+CXtgvUgUWz5yiPW7ATaDvZEP5rwMNWS9W31fvm2yBj6DWNS9Y0j2PYHdkD21Qw4+gtT9PS70aL77opc911StPTSYpT30p+A9NxBzPoEXjD3gCVU96HH6PdMMizl1Igq+4xPKvKrvAz5iXtM98YkbvW1Byb2nzqE9XOWiO23J6T2c+Be8fTMvPttz2L3paBS+HF0CPhBXkz220tE91QwKPi8fDj3B6fC8bTbcO0gtfbyLyLM9+tvLPCKxTD1eQr+9x0JrPL48bT57a9u9GwQYvZeVDT08E+y9u/TSvKQ/5ryPTbk9RKNsPfFxZr0WT3Y6R6AfvVdXnT1x0Zq9W902PeGysz7xK4299bksu7MRhT7IsSC+VgebvFJ3az2K8ju+PwPKPIyWDz25rX07eGzyvXAK+D3TEk291u8qvp20cr5buAI+vvjYPMp1T73XKKI80G0EPok2ir024aG9JlILPWB467xVGOI8ynFRPSbwUD64kRs9Gf7WPfReQr5eR5U9eHEsvlxsBD3EGJk9YdbrPUSubb11poC+G5iBPusaML7NlsE9fAqjvUoWP73Uam8925Bovmqwlb1m95m+QYFkvo6yzD4Sq4e+oiKUvM40kbc0QTC9OHCpvENhOr5Jto679rHEPWYLqD7oNQi+JGKJvguwer0dE429WgUGvYbjM76zUbW+gKuFPY21+7yjcEs+Qg4NPnx0wr7IEzi+vjm9vRSexT1CopS99aQ0PX+kTT7e8AO9OGDMPX/UkD7nEpo8R3oUvowyCT08n7m8IRKBvoq2KT2YGKI9SauwPTUUsb0PaWe+7q8AvrsfRb5FXFM+nZu9PoXAgr4ZKis+A7oIvUcYRL4Zyt27RDvjvBmOl7zb4Qa9LeG9PMGZqD7VvUc+jgnpPVy+ID2zFD2+whFDvgNjnL2Pohs+V6kUvkZYDb7Jzvw9L9IJvStNtz3krq+8ykOiPLpjL704NRS+FT8RPvnnP74Grhq+WJksvRkGdT15M+S980g2vrYBiD7Da8i9FmAYPLnqhz2N40e+3hPLvcsQcz4D9hs++babvENoHT2SB+Y9GwEZvGRtg72stZU+wz84vtvg0b2tdWY8swhSvncNCz6KGCu+V1A0PU00xrxQVDg+2F9oPaKswz7umVm+d4sLvs3ko70sSag9z9/CveVaHjzeCLO+OhUYPi2krb062aY9zZXzPPnGh7wMxDG+QZA+O6nhw72ZnLm8vNzkO5wWLz0dJ6m9s7wNPZWXbj5gH6k8/V4EvtDkSj3r+yy9+3ZiPfXuwbxe60q9hAEAvkzzXD5Z2p87n6tEvGw74bs8E/E8Ac46vra80D3t5qu8hlYMvdk1fL3I6Dw+5TEDPo9QSD5V3KM8SuwivrR1xzxAfk69l1N1vol7Cj4X5+69DUbqPfig0z05Juq990EjPhNAED7jDwC+L0cFvm2Pujx5ouy9V9sAvmII2j0PGbw8XM7IPXx2O73SYT0+I6zHvcqE17xNvco8IV6ZPfnXwLthROy9vw1wvhgUVL0PRoY97HyVO8roHL7tOjG8iLsJPi0ePr5SRyS9DO+DPQhumj0oe589SJtOvtQfq70BAdS8cSVoPUoVqL2jEjO9OeyGvBqINz0L8KW9dW+3vTzq5r0ebYE+owUxPlgcAj5zSVI+9lJVvla9Wb3HP/u92Lf/PHQsx7xAlSO9KCUvusITlb5RvAu8f4UhvhWEj72cuY08JSGcPn9VTj6jddK93FhGPY6SCr7JfBQ+ePvrvYS5zrzB7sy8P2o8vIVB5j1hVjg+Qz/KvVscnb2+xsU9RLj7Pa0PbL7qVLe9vAEiPVo0mrvBRZg+3BSLPp835r1T7QC+vokou+X9er2v/AE9w2w2vmmAvr38+Qm+qcG+vaSpk71OieG9k7WhPn0gQb75QK28vvdJvsejFr474Yk9wZlNvgoVhT72Cce+tY87vZasOr4zqgM+EEqJPTeghL6Th+694LzBPlaLHj0w0MG83zJnvqWoNT1yfXW+i6qqPVaxRr68cEQ6wAeWPrr0yb0RUTY+wYp+vl4JlTzJbZI9BRgRPp29zj5c6M0++nHKPUtxnz3C2SK+LzLGPsyeeb1iT/Y9nkUAP14u2z2pyqW8WiV2vd4ElT3dwhm+mIsxvsBU/z0YmAo94lMlPhhmW776WDC+CD81un1mFD1raCo+/xRPPoljA77E/0S9AAAEPlSgij0zdo69as91PnLSRj5Tcsy90OkoPqdG7D2J6cW9FcFTvq8bar6A5mw+HzxJPipAOD5JC+y9U/fAvWiFXj1zlre99jwMPUv1N729B1M9MoerPJroYL4i+oi+6onovjZCv74fvFI+NmwvPu10jj3B0Vo9xGmYPls4+70OteM9YJO8PVqxij2fHXs+rhIcPg+ylr2UDfg8noRjvHdgwLz34Tk+R7zxPDcWR70bNyI+lPKAPrqnqTmFCTI+mutpPZIHWT37mUI+rNNNPuCpmb22iQQ+37+AvgCWFb3p9j8+zMwzPjWEkL4hDDi+NN8Ovn2MGT7UhtY6F9wePSg+Rr3ViCg+UVBNPon6kD2da2I9FG1LPlRcD75d2eM9bVcWviGiVb2gdSe+tjJGuZOUwz0exZK9ZJeGvZAnA718Kye+/wWyPSMXBT4Er3E9w1yivb7OFT4NUB29kaLyvO789rwNtL28UFPwvL5ja71jL0C9zdEjPbZL5Tvzlh0+XVLuPNTDiz7Y6G2+3uTwPPG9/L0Tnhq9pkddPt60/T21Vgk+fdgKPkDdYDyXxs48jMZBPiUjzL2xIDi+M2kKPm70sD4jIaM9d7sUvJubrr2Qj3Q9wZCmPaaSSb7UtpC9prrxvTdChT1K+1c81jihvmMVfD6nTKq9L3Ngvuu0Nj3quUm74uQdPZJDAT4d0gW+7RlrPejCUD2CxBc+EOefPS8tHz3WPAm+U74uPhxiszzgh369Jh6OvEZdk70yh8a9Hii9PgajHr1D16u+9HWMveXhU70bcFA91/l2PnHQhz2YoqM9HHUxPYsxPj6wdT47Yt5TPKP53LvWMt28ZaxBPivjS75O2hq9OIJTvi3KOL1wujs97k8LPlu5vbwqXVi+q49uvpuqSj0t5aa9IV0SObJ++D0eED6+shkKvvYISL2+qvg7B1TdPTLTirsqVdS9B37LPQsPKL7/26s9p7DrPCBZhL5Lnmi8kIdcvSct2z3dU0s9aWUOvaZqUj4pT4U8NTsuvcC9J7w9sxK74cCUPp1wgz6i/JO98VOLPuoWlT2gHJK9D36cOy7QGL6Qv7o+rIRLPtMmB74fDTK+uIl8PJqK1D3C4P09q0B1PRnnEL63tI4+footPRuB5T1jGJy+H+QNvt90o76+ZFQ+KaUsvs0CCT5RlYq9aouHPsR6jb3hx/Y92kVJvlcRrz1IZ8o+z8lqPjuDqb3hlIy+Da3QPV3+Dr6n+jk+eK5Evs5wGj6//zE+9XlBPQhISz7NeUi+M4s4vHAAOj61CRQ+rcfiO8MK/r2kTk092wFTPhSQSL1gr4G9iDIFPs0WhL474PM8X+E+vnfljz0vwIK+1oqMPWBRnL03GoI+1g6pvXYHHL56H4M9MZGWvYcXRjtQZkG+zIUSvn0y+bzVIeW9Yf4wO1mnRj4nSoc9/XmPPlUTnD1y8cG99B9BPhjQDD+3Yzu+W5mEPVDrAr2yibi8Ko0iPKVZib0YLyE9slw/PMOpIj1eWCq95EaSPAdxDj39ooy+Ov9rPTwWFr0+YTW+0WV3vOVmATwZ/w2+GrDAPTcvTz1D2y898i/XPdZ2U72m07W969ztvVpWKj22qQq9lYMHPqBNsT0+8gs++C6PvZbT7Tx+Hxm99BkAPlZikb317K69ASgQPZxe0D1HVpE9VCU7vYJG7z1BJIS929gMvYsnBr5T9gY+slxlvPdbYb1IQVY8iXGAvd5lL75Ld4I+pVMCPOtD+L1FW3y9MPBKvhiKTr1ljfw926ovPlDtQT6FXUm+trL+PUJ/aD4wFUG+WrCyvBa+BD587928m5s8Pn6QEj6aH4I9FFAlPZBkZ71DOke+gsSmPfGOtz60V0S9qIC7vbxpTj7uxaS85LzCPU34kb08bL68DmCnvqQ5RD6bT0g+FnXbPbjHhTeIHrG8DIOzPq3Hlr1e9g6+YpsWPuqci73dSQM9kpBkPsv8Vb4QuD29QQA2Phi/ND6HKgU+rSPWvVlJjTxXmNq9AF8rPgkYFD1mBLc9WxzHvMdr2r61yCw9MfjzvWveMb5DtDI+KadtPRnRc73YcRU+EG4yvq+FID5e1Ss+LKGePXWMIL0UO/88QbhmPUZy8r3tEkm86ginvQ9wob7del89Jybvu3OJPr3S7J46/y6MPjKE4j1vgtA99yo+OnksRz5MFRU+AbxKPcU95r7+d4E+Q+GhvtoJIj1Jk5M9pQSGPm0CZ74qbOk9iGI+vTWrUb6o4JI+uVEjPoa21Dzq0LE8QsiEvlt3Cj4wzvc9qOJovn1olr7hs2S+thLXPq+Gkj7HShw+cOhiPlxkTL6/C9O9bnFyvljSpb6+0na9X7ucvJCBij1idWG+5nt1PZyLj70A3CK+y86mPdAuCj4Akmy8E4AuPeX+F76P6h++mwEsvkPokT3BKRS+LqwfPqppAj0tFSe9JchMvkc3Wb3u0eu8EJotPg2hrz0nnjU+HcnOvfKQpb0za309P2jQvT+/Qr1Wxc09LxGOPgk8dj4OhJc9cqpnvE+6472RcRk9hjfTPB0WDb4NFpc8ghETvnAE8b3RiFI9VjORvUqs971wDQS+4QY1vjcz9D0fus29n6+Rvk92Cb1gLc49dnnBvdqYN74owtQ9WEH/vF/o0byg6io8IAlNvvFHyDwjggc9vbMqPaMAYT4u1V++f2CKvkqwRr452Yo+xqxWPlS0pTtxQ9W9VlZQPBgf8z2jIaa9qKwmvlos4r0D84O9LSP2PA/7pL2em5k86zECvh4ACb31LBy+gwsVvcAWeD1EWAG9fUyKvCl5ur3YzTy+DifdPk/ykD0QXJI94bXGvUAM073iYiO9RVSUPFJeXTw894y9qafyvZpApT0rDL69SA9NPjD6fr0N/7I94GbovR0/ej0OdAo9ZdUHvldNbTxqaP+9wDqrvXHaxD2+j+24dFgjvY3bmLz4G4S9ULPjPfTQKD7FNcc7Um0ZPiFLTbt0hSK+TVfJvRiWDL2giRC+eGZdPvJWKb5VnBA+S02lPY8KFr1LYLE9eu68vUEhvT1m9Bo+3q5UvPxUvj26UQa+RAgRPnIIi73KJPu8SUFCvAoz4j3nSEU+hh4HvSn9VD28txu+l/0vviXYKD7GOQI9h84GPkL9Eb7IItw7+5ANvo7bjLx4JNo83HwFPMP+nL4HVxo976s7vS7RZT6/iAW92PD7vIxXND3tpnU8DKLSPQbo6j14gKq9ytAcvZxs8b3IJRy+gCa6vR21RL5J2ic9KWzCvdqUEL3s9dc9vxbiPeJiCL6Jhmk+nJW5veKGpzzsJ/g8WGYZPQKYSjw1EBK+arRWPC6Z3z2v4OM7+PRVvtrVrj0duD29uow/vpvUKT6TwbS82CBIPru8Kb1CJJO804lDve53ED5eyZ8982DIvTXbPj45Nky+j1pCPaQlX757G7K+3T2VvTOwBr5+uIM6bgIGvc/Msz0pXbU8bUxWvqZSFL2hlCO9Ub1/PsaSqrsfVks+J2tUPdswXr70QpE9FL9qvjCOYr28zQ8+46qEPvUD5T6Wp5o+fLhHvmSt8L1sRoM9NUJSvr+KC776ley9BCgvvmxALzzXwHm9s4EXvhBM9jxAAE+9ZQA6vjzjYz5uP++8+wBBvtCwWD0Vc/U9qt+9vbRgnzyQfO08aKPFvSDoTr5TJq486KNEvv9b/b2eCzY+OE+Bvo/5ZLxoz/C9JVEGvnp2Q75yfDk9GtFxPsxeeT1OlrS9nfBAvVrIIT7h/ua9Rkf+vnazQL7snHY8pV8zvLmpkb2/zp89GfOSva4Uzz32Cnw83nO6PfsjP70xFmi8ONN9vGD/Dj7IDIs9pMebvZnmYj36IVw9A5nIvWSU2j0+XpG813eePdQWBT0AdXq9PVAuPqKURr0RD0+98aa4PYTNJbt+7ja9VzgKvu3sCT5VvQ2+znKBPR1Bn71kdRy+2dK5vTjNgz0wrRm9DoQtvU34lzyQ08y8cWQnPTAtDL5IFBM+kdvAPVgZr72XRr49Ga5bPbjOir1ABmq9cMmCPZqpgD0arXc9yOnVO9A3JD6rHRi9N7TFu3/LAzzrSMK8lfLZvUa8Er2lngi+ADDhPZyv/bxyB3W93ElfPkArjT5bMUi+hKJ3vYFu6T2g4Z69i2WSvcrQkr2uf1E+5ZwWPXi4+D2w5Dq+MA1ivrsVg7wGVhA+dE6zvITiYb0QzjE+kzaWvHScgj4gdLa+adcdvoUnurvY0V49HwsePWCXi7mnR+U8llsIPvJQ4r3X1Jc+gIDlPN+Hlz08k4A+OKSUPHhh6b0JU6E7M5nsPSh/jj2vhpU++S6avabtEj7Ku0I+/ZSTPQGBILuFno2+dHCTPTTHpj0M5x0+GrznvE3SDD0jQXu8ZOAmvVX2DD5Hs/Y9aVBdvPSEp75yRU2+iDdtPZVSFj7bxRE+uaQivaQv5zwlsuE8JdyQPiz5sT1ToKY9IrVkvpW3O70Mk3c98dKePDbzSr5vBQ49o2wFvTQDUr0pgC68RxfyvVXQx75VUIs9HW6MPIkr+L1WQSi9ElrCPLRTyz2BGjw+GY/uvblwu7y5Z3m8IKWavJGvJ75hbh09dpMcPSSYej068w09TuwRPjryOr1KDTw+DuahPcVJWry23k2+lj9xvYqLIj4dlmW+BjJ0Pf3la7zGjdc9isVGPdMgGz7YBQM+fF1rvRj97L3tWEU+fkO9PaPGjb30n0M+tosHvqUpeD3mrGS97hPiPDA7wb0deCG+6Z55vU0lCD2NpZk881WYvBePqT18Ep48gKo/vgJgJT4r7Q8+V1ITPX95a75EaWA+H1/AvaZzpj1ADkA+4tEXPhhmXj1B9M28oiANvZIbmD2V844+9e3fPKzRXr6k/pc8g3X9PfCrEL4GhqK90VWRvmr3vL2o29c8W1HJPGqNNz60u1++UOuePuW3hD10Cdg9kzkfvm5arL3LbwQ8049DPkryP77vtIg9Z377PJ+9Y74aK7O9F6sRvqImGr5JD2k+R8LauhDpFLtsJim84L2XPXGpVD3ym8+9ceYxvpJi/73XW949+2JUPWvSl70qqvE+12wjPSXi5T14w6094DKGPWy2ST5bMUy+1akYPVw4Fb5Xxy0+uROGvt6NPr6Q8lS9Egc4vapPxT1gzRE9TxISPU9kTD1ym8C7Jli+POUVhTxn2Ck9HZZXvkAGVr5gtXY9nJemvtKkID4tLY+9K1RLvjTyNr0TTTC9qSFevUW+oz2m3/88MPqWvlY/x70wrPw9oTirvafUCD3fBAi+VhgePk+tYD7si9G9hb5QPS7aRb2kzAM95Ar2PVTMWT77Nkc+f6yGvS1nkr6lWEs9ujEYvFf8LT66B749lCHxPTzjWT6Y41a9vCgevRmGur0dEyk+pIUyvqD6Bj58lVu6agjqPdxiZD5xaqs9DTycPP2xOzy6Du49KlTOvJwmXz0M4gs9CFPNvVYasD16gv89We+wvV2T/Dvtn6m9g/GWvmUYZr611Ba+sZWAPYo7lD1OW1O+b/CJPSkDVr4hs7y9zjniPZXSqT15OpS9EPqIvWVGATw4Iw48SHaOvWMmJT63PQk9PvBaPUV7Ar2XH3o+2uU+PNo+7j1GbA6+t2Y4vYwxXL3EXlO+Edf6PcxWuz0QSsw8mSnzvdGyvb2yu5S+ULyEPlA9iD1gOG++ZN0/vq5gBr2AhmY9NXPFvJaXtD1ydAE+9b61vbzCoD4hSI89lKjGveDpTz2xxNa8NitCPuFyYz2Ipm++DBWpPVoHL74c8f87zpKXPBxcvL3KDPy9DUUGvAu14rwDh7k8WMgRvm7JuD3MIRE+FXYaPrpCRb5ASsM8hOgNPtVYKr7Sp2y+k/Jovcl8vD6Xx1U+zyuhPWgA77zGy9K9xC8JvrvaRT5exaQ8NTOhvdChQj5+7hk+/5wwPhtAzb4sDYa+iVEUvujNOD7pfu494FUtvHTsrj2Yabk9rLbAvUXJiT4vgYI987dYPZfZPD44wQs++v0nvTnUXj5e+qQ9r3UCPLpj3z7C4vg8GzX3PSsTjj4tMwQ+vZgjvuqXZL4p6M89HMkAPqy44j3ezIC7T4aaPOMGjjxoBly82wQTPn26zj1awtk9LY7jvkcNXb6poPK88EOKPowfWjxAwe29+FNCPJxrLj77e5c+91s9vVZvn72reL87YVWuvWDIK7yEckM+y6AcPvSrl72HaYe+ChAyPQ+vJ76cdDk+cwEGPkaVGb5glDi8bMdVPhenQD4uoE++DZf1uo65Rb69fkQ+Nr29PWV1+D2ELYe+YRawPYDbbT2tVX69j2o2vnS/gDziW529PBANPozNCj4P0ne+rNAsviBGGT4/nam9j+Nevd6h9z3Bw729VQsHPrJcAL4OjCy+tYS/vIK+nT1yziA+ZgC9Oxe50L3UyZK9F7g5PO2pkLydRmy9vWg0OcFlRD0vCf897F0DvDesBr1pKv28L6xGPQCCML2Y0UE9Zw4bvYM44b1r2fy9Dug6vRWchj3xWEM9jSORPu+Qw72Wj+q8N/1FvVoIBr7qwyY+2pQuvS2FN75Ll7y9k8wKvtNnGD6zDa++9AEWvp2PFz7gzcK9BZ68vT08Dz1nBh6+6hicvOWl8rwMKLI7CDr/PbMCdj5d3hQ9cCh5vnoDdT2X0LY9chAevnDV7D0gyYO+CoQgPZtrNT1ga3M+9RUKPXsfjb59vRm+OKxqPa1Ihj1/vYi+ReADPgonuz3meua9iAwYvFwLGD6UF+K9azkMvTGasT1lxZe9QB2DvpQqM76SnyU+3UASPcrhbD6F3UO9tWGeve2JBL7aUR4+EMyjPgHmL73r5i8++nsFPtjKq72lM168AJZMPKAdgjulZ6K9WS8zvdgWMb2OCq89r90Gvkd2pr3TeTO+D80KvnyA9D1BBYI7uXBJvYr4mb3lwMA998SHvlN3jDstPEg+v8kIvqgMsz0KW0894NeSPbxonby0xRk+2KssPDRtkbwSHJy8FKjVvcpABL7UEJg91vmTPSk06r3gB0Q9/sq3vUuKBD4UzfO70DkOvkOahb2rkrs7DYQRvuidd71JOkS+vIEEvpp42D2OpVY+6+2RvNY4az0/Z4o9IHJpvU5N2L1xbVq9fjR4vKQ+WD3sljc8+MrzPf22ELyKNxq9bP9bPMNe3j0mQ9U9BA+pPPJthb0zgCy9GGsovRb3oT146mg+Y6uHvmwOaD11phE+KUe8vTgVYDzLk2g84ne2vUgigr4HAQS++j1uPG69bL6+H9u990aXPkIC7L0Hcqy9bpGkPufigr49ejA98OwCvQvXlz3jXpW9yN7OPTHvIL68MdW+M7wZvkvZAT6xH5C9A/zlPahSUL6sWCU9s90svVoDbT4Qgtg96+pMO2igy71QYBm9w9wEvjckdb4aqsc9WyMGPnvHD75YApK8/k9vPvzUXL4Ujss9GvKYPRU4Fr7DuKO+ZDqqvvXYzj1bIxq9K1tJPlZd+L3un3e+na/TPSeiMj6kVYc+I0N5PHPqKz4mJlA+Ne0jvp1vvbojviY95F3XPbBI3r1WAL49L8MjvWiWszyzhqE86DO6PL01/r3/6iA+YOzovUryk77kMQG+l2devj+Npb6fddo9XNtqvpTFID11Tu49ovMGPdEOKr6Ptwe+9CAwPcKDub2L8Za9Zb9rPdUVCz7NB+I8ZGEavnNfxjnUYCw+MPk4PkS6bDxmrPe8Th4svvw3h77FCS2+d3iAvOmEczsx+9W9wv1KPby/iz1Sds49SYXKupLqnj1sTjI+D817PS4YRr2QwIs+nPLYvOOnWL7OkBK9SE7vvOToKb6x2o09yuX3PWBntz27LsM94IiuvBCFPj4oRWG9UAhJvQkRoz1s4c+84Si7PTxc5LyxAje9s2+sPZAgyL0z9au9FIyxPD05ED5KVHq9EhsuvlwPJ76fzbg8flI3vovAn75etkk9ICTsvDR/Qr4kfaU9lWkivV3LkTxbT4y9GkINvY78vT2wRmA9pfO4vVgc5r1YV1C8mMSjPJFi9r18o0e8K7AcvtSG2D3VpFK9dOUOPrmoor3EliK9Zs0KvqCUXD5Kp6Q9bE4Nvqa2Nj6JcdQ8DKUAPSe1VzxhWOU91+t8vZKcHLolpy2+mH7rvNGdHb7nKgS8dGAuPfjUFr709PG8LXzPO80SAb4jMbg9W3xAPuOTmT4Dw6o8MgoJvMh5uz1hdN09gaW4PGR4Zz70cl88waeSvonAE77Py2m+eWXIvk1b5Dw6E2O9BHkUvoHg4b1+T4S+Oj19Ps4Qmb7NNua9sJbuvB11b77tdVO+ZWwQvS3sQT4mcpG6+b1CPRHs7T3uj9M8YK5gvdYnK7ymweA8P30tvvXYR77jRSW+w77OvV4Ws70wRIY9IPQfvqxSK74ZXOa+5qO9PXGObb0eYo0+DjysPHwKF75Ziug7cfenvJtL8LyRlWy+rT4fvNzPQTz5PMq99c2evZp6Cjw9ydS+t0NnvreGjj3tTu89/scuPtdZ/7vWvp69UMsEO9pV9r0VnVM+s+cVPqRJgD5FtEW+leg7PkXeBb5tUHe+5n1MvcsHHr70Uxm+P3A6vkR/3zwKnTI+G/cqvavJG7y+Xpc9Q+R1PX8fgT4m/qK+Naz6PS428D3T4LQ8u4DZvXrbeD6KFAm+oW0LPb4CGzyl4OC9V3pXPs4AiD2+K7G9JrZCvmOu7bxVbl4+F0DbPAi09j6cnQO9CNwGPlPBYbxvwVA+DTYRvuhN975Ut4c9FFRCPUEuuj4F6vI8h6w7vG/Eyzzcha89VeP3vaQ6xD1EMLe9MC8dvvw+mL04mma+Ag/YvaBpn70abfQ9W79lPXF/Qz2sr5+9xkR3vt8D0z4M60E+gB60vR7/FL4mzCa+2JfFPg4p4Dzphhe+xXxwvp38dj7lr2G9ixZ/vRMEBbu4wmI+zRqvPT4dZr6kVPO85lGyPR9PgD2j4U08MqWLvToVoTz/yRY+tr2WPIsuGT2ehwm+FMUOPtKFVj7nfMQ7+NU4PQj5Zr7Ukwi+N9ctvQW1Tj7AX6K8x04JPrVsGT7GP1e8ipo8PoCxFb4P3RK+P+gGvR04Tj081xw87ZsoPuKHpr1OgZq9wdsCvX3CMr6BKJ89AiEqvKYxRj5EYtG9L6XJPWdhqb0OF0g8y+CuPUZvtj0m4qg8peX8veG6Sz63cvu8RTMxPq9ydz1Y9jc9SJnGviV7cL55rhW+8GLJvNBVL75VEpM63xhpPR2ghbz9cEc97RSqvSDkiz32Sie+2ZO1PSU9wb3RBby6RPdOvquIqL1pCdi9edfFPu+GOb4GV+C9Z0LgvczXw734wPU8FyBQPvLuQ73UHDu9K96SPWvB5T1b71o99TRJPg8GXL6YfYK91GxCvccFaD5ntD++w14FPtLlED52/SG+p2kGPtU4+b09g4u9R2LTvZYJs72+ZKq9wGOmPWboi74Zcuq7WGidvUJdLb54S+I9lSkTPum7Pb2dlDc9Q3w9Pkmh6b0o5Za9uj81vjd3sb0Shxe90wXxvBLZnzxl2/a8nb5bvaCGAb5uGSw+P2raPaXNfD34EM48d6AYPW2RUD6GYho+Gwzmu5WgoD72ngU+hhHsvcDMEbxz1DE++PbaPdEVpz41oNo9gnJBvu/NHL7lMCq+XyiPvGyDIT5Z4jy+S9v4PYCS9z0cr3I8cFySvvhr2r68hXm+xc4iPthYYz76mok9h4ctPoFJiD4c5vU9rHQAu8In3730HQQ+L/0tPmZdGj2CDvA4j6VaO1WB2z0cBpq6ObAuPpTkGD0+TFW+MrSbPQNvWzxNmiO+UTIXPTWt+T3/xA8+pXQtPP+4lTwKl+m7xljGvFGGa71EYg4+h43jvZiqUD7l6ow8DZRoveK6MDxdr3o+KRRuPsAHUL1lUIY92I2vPkC6Nj4wGlC+ezTsvdWNZL1UDbI81i6Evkd5hb6Az+K8dYkWvh01H7xH9pA+N8dMPuxYlz0Rzqg9Wp4dvQcicT7gr5U/RLGcvmD9Mj68eUu9K/2VPRbeE74/JMw9dYfTvMYtG73Kn/Q9VhcjvvDq2D1tUxi+2ZyQvkn/ZT79gp09kw4jvqz5+7wmFeC9p11CvnTTXT5+Nr88RgnqPm5mgz1/F9y91jVgvssDj73sL6E8iXbGvcMLPz1M0DI94RrAPeibIL6KYSk9ww3BvZc+0LwMnQ++7Q4DvlhOpr2qoqu951cAPYFXtr06/E4+OXjCPRgDdz1Mham+Vgj7PfE/Z70F/tC8v56pvYZ3gL3bwJo9CVAtvp/UDr7PJRg+tw3/vEkjLr5zeys9GIDYvZuYAz4DjQi+WsCrPSPM4D3jrsw9Ls9uvZCU7r38Er89DvEcva/3jr2aOFc9RZGAvQBLIz4t+3s9g6tMPcrxe7wVf809CoWEPCrReb0CiSg86VKfPY0QWb46p8O9JCSEO13/lb2ki0c+/+OiOWNiz71V/xC+1a0VPe4b4D1ToyS+jFoOOzXcNj2Gg8W9svjMvR7CPr4JXQ4+sY2nPuqCNb5g8vM9SAWwvVCZlz0d4zo+LWlHPe0Kir3l6+Y9Lj3sva5LR75KIvm906BsvWN9OT5NmSI9Iu8JvvaWD77f7ak9Zc77PUA1Nb4bxxG+HwI/PsCIfb5fO7g9tBMivelrtb0n5cC8G2tjPgIYRb6EVpo9+iq7vWW6vrsQCoc7vmeFvXu8Wj2zJME8aj/6vIo+nj63+lq9+EA+vehS1z5QxZC+WGBZvq96r74gkpy9WYJwvvgqvT0jxC++jVWpvWpO4zzXEPA9XSDoPMJj/b0r9C6+w97SvaDNtDzNnMi9eJDYPfV18b27PhU9AHE1PqCB/j32uwC+5igyvd74gz1dGDW+X5ASvkgd972+4Hw7b8f+vcx6GD7PnbA9qc8rPmWoVL5V63Q+sQlBPm/wFbxiH5i81p/fvXiItDx/nFy+6f9rvgS1CD6GkEq+ErF5vkZv4D01/0e8LBsvvt89ODl1YOK8S6rfvRanRz2Q2tq+7o3yvelIuj4QMJs+QVCfvq54dT4YBQG+qr8QPhRMDT13SoI9vSCmPfcL17ydBUO+X8y0varZSD4N9og+O4CIvs45YjwRlui+YUhRvl5RoT3CPji8vz2CvB2WPj72gJw+AjaNvXZ6ij26M1e+ypowPqlm+b1Le5A9HY+rvJZiVr3F9zC80QDnvRoNID2Kv5q+8aDWvUKYVj5hYTI+pXguPoI8iD6hNGW9f6AkvZT8ND473nQ+NywLvk+MIb6zRVi+/ShePrXkZr5Mafq99MjRPcI8xjz8UhE9UXiAvbvL3LzN3zo9r/IgPZDG5r2bct27uluyvLjMC72TM2Q92G9RvjHJzT0hQce9sKmZvsYGYDwXQr49oWmOvdGAtry50IU9WQYIPjzRmDxgaza+KcX8Pb4cGrszPwa+sTYEvgy7kj34brW8purHvXBXdzxAtAG9vSPRvbcYOr56y5k9OnChPdOkE753cYi+UBOHvqks0b0xds68FbgQPk7RTz1lwtU96ybkPRaNLT6d99u8OeT0POp1yD2DMxE8ZxXsvX1iB75x5Qq+clFLvRg+0z0yZtk9rGtMvrtph72lcJu9Ko7ZPWTahT59huy9tQ86valmc73aRmy+goH4PQwwtr03jS2+F77RPSrBoDz/JE09SVs8vv4Qz7tLQWC9PqLWPQvNBr2NdHS9XOj8vFeCWD6sJLg9EEBIvpHro70mLPe9kvECPutVOT5n+Tk9xZSCvftYDT3xRjC8k/RDvvQDiL2kVWC8LXKzvUhuCz5khCK+b72ZvYGpFb5b+GE+C2HZvTUdt70xSEU9CDAsvbkGaD5v6UW9kDgDvsh3Gj5d5z0+KIRXPeRoFb6keFQ836eFvVPSKb121jC+/S/xvHk8Hb3p+427XxP9PftfOD5i/tK9MlJ+PZ0D1D3LNJ69/JsJO6OoD75gv9S950wPvWTTF747yJW9sTEFO7fhfr2Tg729REOZvr3jZr6KidK7/hg2vgTutTyxGvQ9BDYQPrDjhT7DQ9o96iGLvbMThj6q1j4/6NKCvplA7rx67Mm6TYtaveBKr7yhQpy9VbTsPTKvxjuIMis+gG84vRVAP70AqTk8LzzxvhNimT32lDU9fzqgvdIDJ70k/Qu6/9ZjvrsMMz7HyMw9oPvjPZhHrjyjKYS9GarZvXIBCbxJUom7FO6GvfiGDD6ZvOI9QqsvPoLW6r07+ng9oEtpvTKaVD7c6KG9j4NpvlNrnjz6w7c9TTG/PWopyb3v6To+cYVMvA8YBb2cGyG+/lbkPZMtCr5WJJG9Pmq4vlbzgT3dN/w9qhgKPnewCT50VSw9SksLvrxtlL4BDnE8AXgaPlwCDb0NGHI+cqNQvW1hDr7PI2k+Cl+2PYkXBj2sleO9Acawvtl/VT7C51U+JynTvZ2Q9L29tEu+guhCvmuZMT6c4+I9/xooPp08dz3AuFS+4Uo8viz1h74ru109Xrs2vJrwgT5ah2e+VUuEPtzbhD4t4jM982ddvVoupz6N+4a8YcZhvvDDgj5yemY9vRj1ve4nRr4zMNW+rAiPvvwG3z2dyKA+yXmTPb231z1IZ0E9Hmy+PEIH6D19QYI+R2OWPXKPmD7HgRC+1UA1O/iwFT1HjI09gzlnvf5x3r3O+EM+I6QrPm16Vr1WUzu+viFpvMvASL0IUgK9Mx73PXsgVb6hFl++JXqbPHN2ZD4QCK+++uDCO/Moqj5sWxC+9bqFvdlZT74EY6k8t/+PPYR8sr066Fk+kQ3SPVEIgD24wnM+Xrwqvlyqb7wLg/S9tWJCvhfUDTzIsaq9BAaBPNRri77tmLs9gstdvt43Aj6xs3C9+UnDPJTTtL1whzG+YLIIPqUNPT4gZSw++NQzvrYhFD6Jc2S+HnsOPq/OKL6sPY69+G4DvS9IQj5kA7U9a8KAPgNeaz44LgU+xBVzPeGEmD2UAxU9MedEPpxtdr7WfKI+REMAPTZVdb2b7Rk+YmVjPnHsD76p+Hk7Av+mPXUSgL1NXzC+oW5lvFDFlD7yf3Y962R3PfXF572U5pC9RIQWvlkPMT6sNGc97pYyvYiGFD6drr09OuQQPtFSr74nP0e+Vk21vY1e4zyE4sA8i1tVPG9ECD0D6rw9J4iMO2pubz6d+8u8qAihPM6ENz6+edQ9YnS3PPlY1j1+hLw9E2maPK8Vwj7w+5+9BdrXPRQPbD772wU+dqOnvWM3Ob6wM9M9nnLFPVAISD6Wcpm9DhoFvViELL1FdgM9zAkRPmo3Fj7hIdI9IG/gvtpyPb6SuuE8xL0iPkwwmz36Qwu+xB0CPcYvFD4aBWI+ebPVvZ9C1DyzzTU+Hy7vPPgnSDyEXM899Fi/Pqk2hr1jn2u+cxBFvpLbZ76o7hw9ixafPaUgo7uNTbM7Re7yPavu1b3wrxq9vTQtPtRZATx6nJk+AcghPaV21j3qV1++ROu6vDmgGT7gTJc92X+DPZCE0L00gJe+66ZQPgx+pbxl/A2+oGUFPlthmj02ncC9xe3JvZSsqbzLLXG+d0qEPueLEb01/lW+esmNvp3vVb3ybpE+FuMcvUPVAb4vMXy9RowVvijH1r0Z+TI+2qIzvnac4LsznUU+49IMvAntbj6Ga2c9v2pqviKMir4SIwA+tmM3PpgCED2yKbc9qHKxvj44sb0GPgW+W5h0vZRMrz2Qfpq9His4vsTHxTzcoRS+PlUGPrfnsz3OBlM+cJKAvegFCj2vBiE+p5qlPZ9Wm75RBAQ+GDCRPU38Ar4FZ+27P7Fgu0haDj3w+ky8pnERveq8gr6R6bE9/CyzPm3tJzxKKJa8JIYjPl3+SDwvfQk+8aHxvd2vaz0l0qS+zKt4vcghXDtRte49CKbAvZSIQL0qWiE9ZZSqO+wNDb6GLpS9g3DHPTgnFL4FeiY+pC8tvYdSgj3s23O8GG5MPnbnCj5q9jG9v1gwPTu4Tb4mSf89aT+oPo9ESb7NJaq+N6vmviTg3T0xwwe+Wmq9vfXZBz4lChM9GEhCO7Mi4DxG6QU+tnv9Owj7Gr4DeT29BrKovXm1kT3mNBK913zUvaFDur3CspE9xrIOPo+wBD6vUtq9cYJivJYxU7qHjZY+2tXmvN7UCj7tEim+qLBNvaQWVT7/Mf09X9DSPSEeGb4YxB4+6WiHPaZpeL54h5U+fz+iPILtBr6CVQo9BgwAPGcmKjhXB229mYgivrTZVL3tiCU+zOorPaWhID4Hg/e9BvtrPLH3/j1F1JQ9vyDBvAg9wz0A33M9atMnvT+s672gpM+9fs8svjLBr7wlXFM+HB18PGCpmL3BJUi9FBjmvW8tNr2fplk955oWvfSDTLxdMgI9qE0fPk6JV76Gjgs9Uzn/u/lKBj6J5D68moKRPgdI7L0U3489aosCvdmwLj3saUU+9xTaPVcXx7275dw9z8qwvOJn6z35UBk+cZ65PVJoWrxml7i89U3lvdlaXT7/PkC9QUdmvYWvl731baw+IZfpvT0dJj7zzdA9VRqqPbtLjT4pdNK9v8savRVU7r1wQZE8Pz0aviTMVj6EdRg9b/JDPj9HMj4Q/Qi+dIMFvvJ1Ab40Df28X8UBPjI4qD1UK8S9gu3YPD2S+D1P20c+zPgVvUaK6DxppAU9lr9tvpja1zxuzva9+2/6PZJjB74V9pW8lyC2PZ2KX75Rj8w9KseMPdgY8rwEI8G9I8SGu1DzwD37aJY+kt2zvSwBNj36/8A6QkEYvlcezz2QvIq882fhPSnBC721miQ+hNusPamLXL7Vcvk9TdRFvph+ED31BSM+6tgQPnSHDLxV5529BIoLvuxdgb4yAb09DbcOPutcsD2M+As+Ctgwvctds73EUBE+en9dvSwPST6Hvvo9Hooyvr9PXj4YpfQ9sWFIPsQnhL1+w6g7XiXDu0LUEb74z2q6ryZ/vR4UbL4IDZ09H9chPuHxrr1Re3E9wMQcPjdLC76BzbC94Fs+vkyjAz1ppTY+J4qgvcXPND6XPBi+FspovkvuTj7r7Wq91yguPbXUFD3XoDk+qv2tPlg5v75Hg849YtLKvfLcE70UZ26+mKUjvlSWqj4DZA0+Plc4PouBUr7De+09c1zvPe1rlz680Z2+tKBiPqoZhz43/gA9dcJNPnU2l75Qtj8+RzIPPpyfOT7B0Fq+Su/zvW2fJDpuIgo9bdBFPuSvGT4sLCC+Pkl/Prpbtz0FeCM96CfWvrjetTxL6Vs+conMPKoxhL1a98++3qLQPhFr2L03NSA+LZhCPgTff766jSG9g1GXPdDBtD29yi880/5hPHDk1Ts9SUc+uVvWu5RbOr71TUO+lEg3vn+Thj3G/Sw8BvXrPOcKFL3J4q49obmTPSqTyL0hIaY+QINzvazNtb2eTM+83vF3vHGbFb6hzIs96HOIPR8WKb7wpra9bhHJPUkLpT386Ck9diy2PXsKST1px4E8oRW3vZgDfz7ol9m8V7i7vt0mpD4J2rs9ygWMPYvuNjmuhI+9fpEuPQ6cMD6/WaG7oqJYO4I3HLyPLKG9LpdMPglZsL1y+tO9ZHHFvss1xL0Mqni+OBPMPRc2Pz6X8o6+dB5APlqu37wOlY2+gUfCvXqu2D7iSo89WbcDvh96QL5orxq+XqKgvtw1qTzyYKC9XbNevsXQwz1DzIg93I4FvjL+xbx0WUQ+HMALPiaDjL2xJAK7CEkmvnHj8T1c9UG9JjiWvMMdVD2HiiC9TfmDPooYvr229zk9DdwDPET5nr45OeA9ng9XvbDn8r3IJg29IGdNPbuy1T018DS+wvKIvaIuMT7btB++ZrsSPQ5UCry8X5O9mQdgPSQODD0wvKe8JaDTPEMRYT6CODY+dIKOvrUAMD3j/2q8IJ2QvhHdgj2ys3S9r2pavSrJ1D02xt896/lTvibx7j0HAke+8ziXPQ5aDr6gfcu+2+NhPQnGKr1Aq7S9oN+5PDVOlT2AQHq+7u0FPoXzI7zXEKe+MDOCviXM4zzQV4Y+oJc/PWhdlT4yaAG+rLanvfwRrr6wub0+Nz7iPjRQPD6/Wdk9TbzDvY8dLr5xAxA9CUFMvE918jtgtYK9GJFxPb/MDL15RHc9pOAzvrffejzM2QY+uAWwPUkbn70J1469AbOJPWegFz3cz5I9+olGPvwA+b3Wk/e8ufGWvc2LzL2E1JU9BL4NvjPIFj0C1wA+6oKrvYn3bzwJF4Y9j8fOPSosBb6+Vig+uMdxPDQHwD1M0Rg+3S0uPlioyr0DLko9ZYY5Plzskr1qcoY8zWdPvKG8rz0RDPa9ZFcbvfy4ET5Buti9x3/kvc83wz31K0O7ROmvvXz1mL3cw5C9IJQFvd2TUb4/0II9oqRFOw10Ir08wxM9nOUmPhp8QDtT+Gc9Y3w9vrih4j38SCk9S1eGvjg1Jz1z+Z29xG1bPHGsib32adC93/V+vu/2s733JNO9s00ivamyaDzDZQM+rOODvstyuj0wKTI8XbM+PRul870zKNM8Jf1CvjvJYz7hppA9fThUPn7OCz0vozC9qkATvnrf8jscFje9inNevbs7Cb7ViVc9Hjn2vZejFb6g56A9W9gDPtZEfj1T1wk+XyogPuS3ILw1cf499Jutvad29z1H50G9004jO81smj765Iy+ciEOvoIx6T1ie4c9Q9k+vtdkiT3qCn87veIaPsJv5j3VMDc+HoB1u6hOoL0xCOA8WHcFPapbaTysyq29PIjDO8k6vr2KcVm+KO86vZ8tjTztFVg+I2KWvOYmWj0vyhg9YB4VOYe8NL6gre29JCQgPmOkqL24NZW9dm9fvUJdYr6cYhC9Bjo0PJRCDr0qTmS97eJEPnvWXz3CUhU9cKdNvsAAAb7qy/W9fsRGPb0Fdz2eJom81UdsPYC7oD2wOPm7wb+jPHa9yb3Ws1a8bdRoPrH62z2aVqA9dHsDvaUhMD0rPTi+P01tPhB0bT0f21s+erjbPUIRgD2KoDY+8JLcvfpu6LwvTq682NI8PlI4PTqn3Pa82bztvEoGyz33QCc+8JYgPk3XBT49Igy+98sGPg07tr0eFKM9OBNlvXHKbj1TOmI9ou/XPYGdwz1aX3e9k7LAPbDQ37sJTpO9hhcTumwtc774sZA9v42hPWWqHz6Ds9k7B8CovfDqM75pvAY9Uv+GPf4yDL3u+eY9/xF9vpcMdLzMGc49oPoIvlFSlb1vcaO9XIYevuXbMj7LYXe+7Es1PT6lZj5alIU+Si1yPZZtXrzNzQS9c0pnPYzBi71Tzkg+MrtdvKkQcD0aVs49UDpDveLfXz6VcKs8PM3jvdr1mjzWsm++EIaPvo8zPz5il4s9jvViPWG2Uj59tLw9sdnxOyL50bzwxqI9I5PBO8+nW72JnEu9IoTHvV4JA77IpdW7EuVTvtJJVj6R/lK8estJvVdcRb6ZMLI974lWvu5zCb0XtRq+8M5OvDHaD72AfLk8mJXdOi08X7z/eRA+x8LhvQp37r3pgqc9xpx4PdSxjz48zoO9+D7DvTF4qD0JA2G+PXQYvYUUfz700uY9U+FDPSRHPz6Hv2I9GxN8vYdSrrz/BbK9sIe0va7NNr5QMuC9ZU3IvcVboT2CjYi9Pj88vsHPEL4CkJa9n36OPSkRh70spHK+RGi5vWkd1b0BBcw9wN+BvD5MQz7keeq9HQ1XO6MMhj1HXAC9vuVSveDHiD5muGg9KU7GPYb8nb6qTW++IAYmvZIWGD4AA3M+oPdTPsi7rb1fqhA+P0HWvDap3z1y8zG91lAlvrMU7D3xtI09pXlOvmkeRL5hjYa+K+0CPhZtdL7LoW++vHhcupR4JD6YfyM+ddnsPW5OAD7RtMC9rhARvkj0g71s3aG9iwIFvhTt7L2G9kc+CiKXPQuY/z3RwDo+Jo29PWyFLL71n6c+gcEbvlWzBD1C2Ay+LGe/PNwzRj13mKk9CNsVPle3EL6XdS++N5mcO2ATVT4nIUm+7XXTvRyYaD1mIfA9MKcGPg49rDyHTgc/yPBBPQp3jD4+Iuy8CC/JvRbpF78HM7q9QbN7vQ8uqz79TR+9ohBzPjy3hT3W3aK9Z7xsPS5s773xgWK9IfUhvn/wfb7KAkc+ZW3lvVuTSz1aMUW91nooPuiGUr3HrdQ86bb6PGID/bz6kJq8v9sFPV4Uzj1smR2+CT13vmj36L1Xq/e7mWHQPvRHmbx2tZW+4qUavGBG9b28CJc9B/D4PZNh0j0j0nq9JUf5vcDu9D2ovcm70VsDvayuNb0+uU49qqVSPtFvOb6X6ty9pIfOveUXC75guC4+Z1kIPu3lLz6zq+Y75weHvjnkIj3n88u9Kk9qPukTrD1mzU++kXnJPaX2rLv2brS93SXpvcE3BT5MGb68p3KAPazUIDyg+is+EaZCPanGNr5UjcA967/FPQaCeD0tJGG9Jy5nPQkwKz7G6m26Zl2MPQWv3TxSoLi9ANFXPPp37D04BLG9cheCPDS0s77SOwo+66xRvvsJML7Sbdu9slbRvM7LVD6bHq87kqqFPr6Hor1WWCS9vjviPb+aXj0vQuu9XdACvsGnz72wz1M8UJz1uyiAbz1xi3W9L76oPe4VMz71Yxy+404/vHMF9r0t6ik+K0mlvIsvqr3wfok7liP6veUs2L0a9Dy+3yOUPXBTbr1kVR++Hv50PemSvD1unuK9FkAqPD1iYD5HooG6b+6vPVhh2b2YEeu9D9quvQMfib5owyg9dsYfPubSiT225709yo+QvHslQL4Qj1U92VaIvonVlL1HSJQ9p3WIvvJxlT5VQS491HqmPQ==","b":"vUUEv22v0j1QYAm/7/eqvjDyCT6YiYc+IJ3nPjf2GLxcWUc+3ToGv1coBT6dNvu98MAEv+huyj6tW50+vx9HPaf4H7+3KaC9wzKKPpWg7D7qQmc+WVkXP55IKz63cFe/gB7svUEhAbokPlM/ESQmP8W/bb52tRS+PoSQPdfapr4mDDA+KFqjPiOS5j5fMuU83SlevqGgvr78dAA/M0XFvkXJtT3Q7I8+d+VFv9j+Cz+eirs+UQzQPrnXnj4W+yI/Bx/8vj/5Mzwm9x6/HzukvcuHcL17I8o+dRi0PiAzO75O0gW+yuM7Px65n77g2Cg++86avtgD5D0L8IS+x6CyPg=="},{"n":64,"m":6,"act":"linear","w":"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","b":"AXmbv2/fdL+ooJO/A6EMwO2DpsA7BDLA"}]};
 let SAL = null;
 function salLoad(net = SAL_NET) {
   if (!net) return null;
@@ -731,7 +942,13 @@ function salAct(net, y, rnd = rand) {
 }
 function salThink(p, dt, net = p.salNet || SAL) {
   if (!net && !(net = SAL = salLoad())) { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; return; }
-  if (G.n > 1 && p.role !== 'chase') { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; return; }
+  if (G.n > 1 && p.role !== 'chase') {
+    // a teammate who isn't going for the ball plays Expert's position, but still looks ahead so he
+    // doesn't knock it into his own net
+    const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d;
+    if (net.cfg.guard) p.input = salGuard(p, p.input, { ...net.cfg, defend: 0, reserve: 0, gHz: Math.min(30, net.cfg.gHz || 30) }, dt);
+    return;
+  }
   // reflexes: Expert's own reading of the ball, for kicks and jumps (and its movement near the ball)
   let ex = null;
   if (net.cfg.reflex) { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; ex = p.input; }
@@ -754,6 +971,14 @@ function salThink(p, dt, net = p.salNet || SAL) {
   p.input = ex ? salMix(p, inp, ex, net.cfg) : inp;
   if (net.cfg.guard || net.cfg.defend) p.input = salGuard(p, p.input, net.cfg, dt);
 }
+// Ranked bots between Expert and Salvador: in stretches of 1 to 2.5 seconds each, one plays as
+// Salvador (a share `p.mix` of the time) or as Expert.
+function mixThink(p, dt) {
+  p.mixT = (p.mixT || 0) - dt;
+  if (p.mixT <= 0) { p.mixT = 1 + rand() * 1.5; p.mixSal = rand() < p.mix; }
+  if (p.mixSal) salThink(p, dt);
+  else { const d = p.diff; p.diff = 3; aiThink(p, dt); p.diff = d; }
+}
 // Combine the network's keys with Expert's reflexes.
 function salMix(p, me, ex, c) {
   const out = { ...me, j: me.j | ex.j, k: me.k | ex.k };
@@ -767,6 +992,10 @@ function salMix(p, me, ex, c) {
 // heading for his goal, and looks a moment ahead (his own moves against the real physics) so he
 // doesn't knock the ball into his own net.
 const SAL_GUARD_T = 0.8;            // how far ahead he looks, in seconds
+const SAL_LATE_T = 2;
+const SAL_REACH = 480;
+const SAL_HOLD = 0.15;              // a picked move is kept (and checked again each look-ahead) this long
+const SAL_RETRY = 0.08;             // after a search that found nothing better, wait this long               // then how far the ball alone is followed (a slow roll into the net)
 function salGuard(p, inp, c, dt) {
   const b = G.ball, d = p.side ? -1 : 1, myGoal = p.side ? FW - GOAL_W : GOAL_W;
   const up = x => (x - myGoal) * d;          // how far up the field from my goal line
@@ -794,38 +1023,57 @@ function salGuard(p, inp, c, dt) {
     const k = p.salPick;
     return k ? { ...k, j: k.j && !p.prevJ ? 1 : 0, k: 0 } : out;
   }
-  p.salGT += 1 / (c.gHz || 30); p.salPick = null;
+  const tick = 1 / (c.gHz || 30);
+  p.salGT += tick; p.salPick = null;
+  p.salHoldT = (p.salHoldT || 0) - tick; p.salFailT = (p.salFailT || 0) - tick;
+  const press = k => ({ ...k, j: k.j && !p.prevJ ? 1 : k.j, k: k.k && !p.prevK ? 1 : 0 });
+  // keep the move picked a moment ago while it still lets no goal in: one look-ahead, not a new search
+  const h = p.salHold;
+  if (h && p.salHoldT > 0) {
+    const hr = salTry(p, h.at);
+    if (hr.concede < 0 && !hr.late) { p.salPick = { ...h.pick, k: 0 }; return press(p.salPick); }
+    p.salHold = null;
+  }
   const base = salTry(p, () => out);
-  if (base.concede < 0) return out;
-  let best = null, bestV = salValue(base);
+  if (base.concede < 0 && !base.late) { p.salHold = null; return out; }
+  const baseV = salValue(base);
+  // nothing helped a moment ago: wait a little before searching again
+  if (p.salFailT > 0) return out;
+  let best = null, bestV = baseV;
   const kickable = Math.abs(b.x - p.x) < 130 && p.kickT <= 0;
   for (const mv of [-1, 0, 1]) for (const jt of [-1, 0, 0.15]) for (const k of kickable ? [0, 1] : [0]) {
     const l = mv * d < 0 ? 1 : 0, r = mv * d > 0 ? 1 : 0, s = mv ? 1 : 0;
-    const res = salTry(p, t => ({ l, r, s, j: jt >= 0 && t >= jt && t < jt + 0.05 ? 1 : 0, k: k && t < 0.02 ? 1 : 0 }));
-    const v = salValue(res);
-    if (v > bestV + 1) { bestV = v; best = { l, r, s, j: jt === 0 ? 1 : 0, k: k ? 1 : 0 }; }
+    const at = t => ({ l, r, s, j: jt >= 0 && t >= jt && t < jt + 0.05 ? 1 : 0, k: k && t < 0.02 ? 1 : 0 });
+    const v = salValue(salTry(p, at));
+    if (v > bestV + 1) { bestV = v; best = { pick: { l, r, s, j: jt === 0 ? 1 : 0, k: k ? 1 : 0 }, at }; }
   }
-  if (!best) return out;
-  p.salSaves = (p.salSaves || 0) + 1; p.salPick = best;
-  return { ...best, j: best.j && !p.prevJ ? 1 : best.j, k: best.k && !p.prevK ? 1 : 0 };
+  if (!best) { p.salHold = null; p.salFailT = SAL_RETRY; return out; }
+  p.salSaves = (p.salSaves || 0) + 1; p.salPick = best.pick;
+  p.salHold = best; p.salHoldT = SAL_HOLD;
+  return press(best.pick);
 }
-// How good the outcome of a look-ahead is for Salvador: a goal against (the sooner, the worse) or
-// a goal for, then how far the ball is from his goal.
+// How good the outcome of a look-ahead is for Salvador: a goal against (the sooner, the worse, and
+// a slow one after the look-ahead less so) or a goal for, then whether he ends up between the ball
+// and his goal (so he can clear it), then how far the ball is from his goal.
 function salValue(r) {
-  return (r.concede >= 0 ? -100 + 40 * r.concede / SAL_GUARD_T : 0) + (r.score >= 0 ? 30 : 0) + r.ballUp / 100;
+  return (r.concede >= 0 ? -100 + 40 * r.concede / SAL_GUARD_T : r.late ? -55 : 0) + (r.score >= 0 ? 30 : 0) + (r.goalSide ? 4 : 0) + r.ballUp / 100;
 }
 // Runs the real movement and ball physics forward from now, Salvador pressing `at(t)` and everyone
-// else holding their keys (no new kicks). Works on a copy: nothing in the match changes.
+// else (teammates too) holding their keys (no new kicks), then follows the ball alone a while
+// longer: a ball he sends rolling the length of a big field into his own net counts too.
+// Works on a copy: nothing in the match changes.
 function salTry(p, at) {
   const g0 = G, sh = shake, d = p.side ? -1 : 1, myGoal = p.side ? FW - GOAL_W : GOAL_W;
   const g = { ...g0, phase: 'sim', events: [], ball: { ...g0.ball }, p: [] };
   let me = null;
   for (const q of g0.p) {
+    // a player too far from the ball to reach it in time is left out (a sprint covers ~330 px in 0.8 s)
+    if (q !== p && Math.abs(q.x - g0.ball.x) > SAL_REACH) continue;
     const c = { ...q };
-    if (q === p) me = c; else c.input = q.side === p.side ? ZERO_IN : { ...q.input, k: 0 };
+    if (q === p) me = c; else c.input = { ...(q.input || ZERO_IN), k: 0 };
     g.p.push(c);
   }
-  const res = { concede: -1, score: -1, ballUp: 0 };
+  const res = { concede: -1, score: -1, ballUp: 0, late: 0, goalSide: false };
   G = g;
   try {
     const n = Math.round(SAL_GUARD_T / STEP), b = g.ball;
@@ -839,19 +1087,130 @@ function salTry(p, at) {
       }
     }
     res.ballUp = (b.x - myGoal) * d;
+    res.goalSide = (me.x - myGoal) * d < res.ballUp - 20;
+    if (res.concede < 0 && res.score < 0) res.late = predictBall(b, SAL_LATE_T).goal === p.side ? 1 : 0;
   } finally { G = g0; shake = sh; }
   return res;
 }
 
 // ================= INPUT =================
-const SET1 = { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'] };
-const SET2 = { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'] };
+// Keys and controller buttons are set on the Controls screen and kept in this browser.
+// Every input is still on/off (left, right, jump, kick, sprint, slide, keeper), so replays, online
+// play and the CPU training data work the same whatever is used to play.
+const ACTIONS = [['l', 'Move left'], ['r', 'Move right'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint'], ['d', 'Slide tackle'], ['g', 'Keeper catch / kick']];
+const KB_DEFAULT = {
+  '1': { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'], d: ['KeyQ'], g: ['KeyF'] },
+  '2': { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'], d: ['Period', 'Numpad1'], g: ['Quote', 'Numpad2'] }
+};
+// Buttons in the browser's standard layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back,
+// 9 Start, 10/11 stick presses, 12–15 d-pad up/down/left/right.
+const PAD_DEFAULT = { l: [14], r: [15], j: [0, 12], k: [2, 7], s: [5, 6], d: [1], g: [3], pause: [9] };
+const PAD_ACTIONS = [...ACTIONS, ['pause', 'Pause / settings']];
+const SLOTS = 3;                // keys or buttons per action
+// Keys the game keeps for itself: menu, match settings and emotes.
+const RESERVED_KEYS = { Escape: 'the menu', KeyP: 'match settings', Tab: 'the browser',
+  Digit1: 'emotes', Digit2: 'emotes', Digit3: 'emotes', Digit4: 'emotes', Digit7: 'emotes', Digit8: 'emotes', Digit9: 'emotes', Digit0: 'emotes' };
+const CTRL_DEFAULT = { kb: KB_DEFAULT, pad: PAD_DEFAULT,
+  dead: 30,      // % the stick must tilt sideways before you run (lower = more sensitive)
+  upJump: 0,     // 1: tilting the stick up jumps too
+  upDead: 60,    // % the stick must tilt up to jump
+  trig: 35,      // % a trigger (LT / RT) must be pulled to count as pressed
+  rumble: 1,     // vibration: 0 off, 1 low, 2 high
+  first: '1' };  // which player the first controller plays as (a second one plays the other)
+function sanitizeControls(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const list = (v, ok, def) => Array.isArray(v) ? [...new Set(v.filter(ok))].slice(0, SLOTS) : def.slice();
+  const isCode = k => typeof k === 'string' && /^[A-Za-z0-9]{1,24}$/.test(k) && !RESERVED_KEYS[k];
+  const isBtn = b => Number.isInteger(b) && b >= 0 && b < 32;
+  const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
+  const out = { kb: {}, pad: {} };
+  for (const set of ['1', '2']) {
+    const src = c.kb && c.kb[set] || {};
+    out.kb[set] = {};
+    for (const [a] of ACTIONS) out.kb[set][a] = list(src[a], isCode, KB_DEFAULT[set][a]);
+  }
+  for (const [a] of PAD_ACTIONS) out.pad[a] = list(c.pad && c.pad[a], isBtn, PAD_DEFAULT[a]);
+  out.dead = num(c.dead, 5, 90, CTRL_DEFAULT.dead);
+  out.upJump = c.upJump ? 1 : 0;
+  out.upDead = num(c.upDead, 20, 95, CTRL_DEFAULT.upDead);
+  out.trig = num(c.trig, 5, 95, CTRL_DEFAULT.trig);
+  out.rumble = [0, 1, 2].includes(c.rumble) ? c.rumble : CTRL_DEFAULT.rumble;
+  out.first = c.first === '2' ? '2' : '1';
+  return out;
+}
+let controls = sanitizeControls(null);
+try { controls = sanitizeControls(JSON.parse(localStorage.getItem('bhk-controls') || 'null')); } catch (e) {}
+function saveControls() { try { localStorage.setItem('bhk-controls', JSON.stringify(controls)); } catch (e) {} }
+let SET1 = controls.kb['1'], SET2 = controls.kb['2'];
 const held = list => +list.some(k => keys[k]);
-const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s) });
-const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s });
+const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s), d: held(s.d), g: held(s.g) });
+const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s, d: a.d | b.d, g: a.g | b.g });
+// What player 1 or 2 is pressing, on the keyboard or a controller.
+const readP = set => union(readSet(set === '1' ? SET1 : SET2), pads.st[set]);
+const readAll = () => union(readP('1'), readP('2'));
+
+// ---------- controllers (Gamepad API) ----------
+// Polled on every sim tick and every frame. The first two controllers connected play as player 1
+// and player 2 (which is which is a setting); in vs CPU and online games either one plays you.
+const pads = { st: { '1': ZERO_IN, '2': ZERO_IN }, raw: [], prev: {}, cap: null };
+const padList = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected); } catch (e) { return []; } };
+const padSetOf = n => n === 0 ? controls.first : controls.first === '1' ? '2' : '1';
+function padDown(gp, i) {
+  const b = gp.buttons[i];
+  if (!b) return false;
+  // analog triggers count from the set press point; other buttons when the browser says pressed
+  if (gp.mapping === 'standard' && (i === 6 || i === 7)) return b.value >= controls.trig / 100;
+  return b.pressed || b.value > 0.5;
+}
+function pollPads() {
+  const list = padList(), st = { '1': { ...ZERO_IN }, '2': { ...ZERO_IN } }, b = controls.pad;
+  pads.raw = list;
+  list.forEach((gp, n) => {
+    const down = gp.buttons.map((_, i) => padDown(gp, i)), was = pads.prev[gp.index] || [];
+    pads.prev[gp.index] = down;
+    if (pads.cap && pads.cap.kind === 'pad') {          // Controls screen: waiting for a button
+      const i = down.findIndex((d, i) => d && !was[i]);
+      if (i >= 0) ctlBind(i);
+      return;
+    }
+    if (n > 1) return;
+    const o = st[padSetOf(n)];
+    for (const [a] of ACTIONS) if (b[a].some(i => down[i])) o[a] = 1;
+    const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+    if (x <= -controls.dead / 100) o.l = 1;
+    if (x >= controls.dead / 100) o.r = 1;
+    if (controls.upJump && y <= -controls.upDead / 100) o.j = 1;
+    if (b.pause.some(i => down[i] && !was[i])) padPause();
+  });
+  const changed = ['1', '2'].some(s => ACTIONS.some(([a]) => st[s][a] !== pads.st[s][a]));
+  pads.st = st;
+  if (changed) sendGuestInput(false);
+}
+// Start (or whichever button is set for it): pause / match settings, or play again after a match.
+function padPause() {
+  if (!$('controls').hidden) return;
+  if (!$('over').hidden) { if (!$('bAgain').hidden) $('bAgain').click(); return; }
+  if (!G || mode === 'replay' || mode === 'menu') return;
+  if ($('live').hidden) openLive(); else closeLive();
+}
+function padRumble(strong, ms) {
+  if (!controls.rumble || mode === 'replay') return;
+  const k = controls.rumble === 2 ? 1 : 0.45;
+  for (const gp of pads.raw) {
+    const va = gp.vibrationActuator;
+    if (va && va.playEffect) va.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: Math.min(1, strong * k + 0.2) }).catch(() => {});
+  }
+}
+addEventListener('gamepadconnected', e => {
+  const n = e.gamepad ? padList().findIndex(g => g.index === e.gamepad.index) : -1;
+  toast(`🎮 Controller connected${n >= 0 && n < 2 ? `: plays as player ${padSetOf(n)}` : ''}`);
+  if (!$('controls').hidden) renderControls();
+});
+addEventListener('gamepaddisconnected', () => { toast('🎮 Controller disconnected'); if (!$('controls').hidden) renderControls(); });
 
 addEventListener('keydown', e => {
-  const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range';
+  if (pads.cap || !$('controls').hidden) { ctlKey(e); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
   if (mode === 'tas' && G && !typing && $('live').hidden && tasKey(e)) { e.preventDefault(); return; }
   if (e.repeat) return;
@@ -876,7 +1235,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; sendGues
 // Each message has a sequence number so the host can drop late or out-of-order ones.
 function sendGuestInput(force) {
   if (net.role !== 'guest' || net.phase !== 'match' || !G || !net.link) return;
-  const k = union(readSet(SET1), readSet(SET2)), ks = JSON.stringify(k);
+  const k = readAll(), ks = JSON.stringify(k);
   if (force || ks !== net.lastSent) { send({ t: 'i', q: ++net.inSeq, k }); net.lastSent = ks; }
 }
 
@@ -888,15 +1247,58 @@ function emoteKey(set, i) {
 function setEmote(p, i) { p.emote = i; p.emoteT = 1.8; ev('pop'); }
 
 function gatherInputs(dt) {
-  const s1 = readSet(SET1), s2 = readSet(SET2);
+  const s1 = readP('1'), s2 = readP('2');
   if (G.p.some(p => p.ctrl.type === 'ai')) assignRoles();
   for (const p of G.p) {
     const c = p.ctrl;
     if (c.type === 'key') p.input = mode === 'tas' ? tasKeys() : c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
     else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
-    else if (p.diff === SALVADOR) salThink(p, dt);
-    else aiThink(p, dt);
+    else { if (p.mix !== undefined) mixThink(p, dt); else if (p.diff === SALVADOR) salThink(p, dt); else aiThink(p, dt); botExtras(p); }
   }
+}
+// Bots use the slide tackle and the keeper kick when the host turns them on.
+function botExtras(p) {
+  const g = G, s = g.settings;
+  if (!s.slide && !s.gk && !p.hold) return;
+  const b = g.ball, dir = p.side ? -1 : 1, inp = p.input = { ...p.input, d: 0, g: 0 };
+  if (p.hold) {
+    // pick an arc and a power once, tilt to the arc, then charge to the power and let go
+    if (!p.aiGk) p.aiGk = gkPlan(p);
+    const t = p.aiGk, da = t.ang - p.gkAng;
+    inp.l = inp.r = inp.j = inp.k = inp.s = 0;
+    if (!p.gkCharge && Math.abs(da) > 2) { if ((da > 0 ? -dir : dir) > 0) inp.r = 1; else inp.l = 1; }
+    else if (p.gkCharge) inp.g = p.gkUp && p.gkPow < t.pow ? 1 : 0;
+    else if (p.holdT > [1.3, 0.8, 0.5, 0.3, 0.3][p.diff]) inp.g = p.gkPrev ? 0 : 1;
+    return;
+  }
+  p.aiGk = null;
+  if (s.gk && canCatch(p) && rand() < [0.02, 0.06, 0.2, 1, 1][p.diff]) { inp.g = p.gkPrev ? 0 : 1; return; }
+  // slide at an opponent coming at me with the ball at his feet (never towards my own goal)
+  if (s.slide && p.diff > 0 && p.onGround && p.slideT <= 0 && p.slideRec <= 0 && p.slideCD <= 0 && p.kickT <= 0 && p.stun <= 0) {
+    for (const o of g.p) {
+      if (o.side === p.side || o.stun > 0 || o.hold || o.y < GROUND - 20) continue;
+      const dx = (o.x - p.x) * dir;
+      if (dx > 40 && dx < 125 && Math.abs(b.x - o.x) < 55 && b.y > GROUND - 70 && rand() < [0, 0.012, 0.03, 0.05, 0.05][p.diff]) {
+        inp.d = 1; inp.l = dir < 0 ? 1 : 0; inp.r = dir > 0 ? 1 : 0;
+        break;
+      }
+    }
+  }
+}
+// A bot keeper's kick. Easy and Normal pick a random arc and power. Hard and up try a few and take
+// the one that ends furthest up the field (or in the goal).
+function gkPlan(p) {
+  if (p.diff < 2) return { ang: 22 + rand() * 38, pow: 0.55 + rand() * 0.4 };
+  const dir = p.side ? -1 : 1, save = [p.gkAng, p.gkPow];
+  let best = null, bv = -Infinity;
+  for (const ang of [15, 25, 35, 45, 55]) for (const pow of [0.5, 0.65, 0.8, 0.95]) {
+    p.gkAng = ang; p.gkPow = pow;
+    const r = predictBall(gkLaunch(p), 2.5), end = r.pts[r.pts.length - 1] || [p.x, 0];
+    const v = r.goal === 1 - p.side ? 1e4 : r.goal === p.side ? -1e4 : (end[0] - p.x) * dir;
+    if (v > bv + 1) { bv = v; best = { ang, pow }; }
+  }
+  [p.gkAng, p.gkPow] = save;
+  return best;
 }
 
 // ================= NETWORK =================
@@ -906,7 +1308,9 @@ function gatherInputs(dt) {
 //    block it, and no free public relay (TURN) server is left to work around that.
 //  - relay:  a free public MQTT broker over secure WebSockets (wss://, the same as any website).
 //    A bit more lag, but it works on any network that can open web pages.
-// The host listens on both. Each guest tries direct first, then falls back to the relay.
+//  - lan:    the game's own LAN server (lan.py) on the host's computer, when the page was opened
+//    from it. Same WiFi only, a few ms of lag, and no internet needed.
+// The host listens on all of them. Each guest tries LAN, then direct, then the relay.
 function loadScript(urls, i = 0) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -986,21 +1390,56 @@ function connectRelay(i) {
   });
 }
 
+// ---------- LAN ----------
+// When the page comes from lan.py, that server also passes messages between the players over a
+// WebSocket. Its client looks like an MQTT client (publish / subscribe / on('message') / end), so
+// the host and guest code treat it like one more relay.
+let lanInfo = null;                       // { ips: [...], port } when opened from the LAN server
+const lanReady = /^https?:$/.test(location.protocol)
+  ? fetch('/lan/info', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      .then(d => { if (d && d.lan) lanInfo = d; return lanInfo; }).catch(() => null)
+  : Promise.resolve(null);
+const lanAddress = () => lanInfo && lanInfo.ips.length ? `http://${lanInfo.ips[0]}:${lanInfo.port}` : '';
+function connectLan() {
+  return new Promise((res, rej) => {
+    let ws;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/lan/ws'); }
+    catch (e) { rej(e); return; }
+    const handlers = [];
+    const client = {
+      publish: (topic, m) => { if (ws.readyState === 1) ws.send(JSON.stringify({ p: topic, m })); },
+      subscribe: topic => { if (ws.readyState === 1) ws.send(JSON.stringify({ s: topic })); },
+      on: (ev, fn) => { if (ev === 'message') handlers.push(fn); else if (ev === 'close') ws.addEventListener('close', fn); },
+      end: () => { try { ws.close(); } catch (e) {} },
+    };
+    ws.onmessage = e => {
+      const t = String(e.data), i = t.indexOf('\n');
+      if (i > 0) for (const fn of handlers) fn(t.slice(0, i), t.slice(i + 1));
+    };
+    ws.onopen = () => res(client);
+    ws.onerror = () => rej(new Error('lan'));
+    setTimeout(() => { if (ws.readyState !== 1) { client.end(); rej(new Error('lan timeout')); } }, 3000);
+  });
+}
+
 // ---------- host ----------
-// guest record: { id, name, input, lastRx, lastInSeq, rtt, kind: 'direct' | 'relay', conn, link }
+// guest record: { id, name, input, lastRx, lastInSeq, rtt, kind: 'direct' | 'relay' | 'lan', conn, link }
+// 'relay' and 'lan' guests share one publish/subscribe connection each (r.relay, r.lan).
+const hostBus = (r, kind) => kind === 'lan' ? r.lan : r.relay;
 function hostSendTo(g, m) {
   const r = net.room; if (!r) return;
   if (g.kind === 'direct') { if (g.link) g.link.send(m); }
-  else if (r.relay) r.relay.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId, to: g.id }), { qos: 0 });
+  else { const bus = hostBus(r, g.kind); if (bus) bus.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId, to: g.id }), { qos: 0 }); }
 }
 function hostBroadcast(m) {
   const r = net.room; if (!r) return;
-  let relayed = false;
+  const sent = new Set();
   for (const g of r.guests.values()) {
     if (g.kind === 'direct') { if (g.link) g.link.send(m); }
-    else if (!relayed && r.relay) {      // one publish reaches every relay guest
-      relayed = true;
-      r.relay.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId }), { qos: 0 });
+    else if (!sent.has(g.kind)) {      // one publish reaches every guest on that relay
+      sent.add(g.kind);
+      const bus = hostBus(r, g.kind);
+      if (bus) bus.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId }), { qos: 0 });
     }
   }
 }
@@ -1031,7 +1470,7 @@ function hostRoom() {
   closeNet();
   mode = 'online'; G = null;
   const sess = net.session, alive = () => sess === net.session;
-  const r = { code: genCode(), myId: genId(), settings: { ...settings }, slots: null, guests: new Map(), matchId: 0, relay: null, ready: false };
+  const r = { code: genCode(), myId: genId(), settings: { ...settings }, slots: null, guests: new Map(), matchId: 0, relay: null, lan: null, ready: false };
   r.slots = emptySlots(r.settings);
   r.slots[0] = { ctrl: { type: 'key', set: 'any' }, name: myName(), id: 'host' };
   net.room = r; net.role = 'host'; net.phase = 'lobby';
@@ -1040,6 +1479,20 @@ function hostRoom() {
     if (!alive() || r.ready) return;
     r.ready = true; setLobbyStatus(''); renderLobby();
   };
+  // LAN listener: friends on the same WiFi who opened the game from this computer's LAN server
+  lanReady.then(info => info && connectLan()).then(client => {
+    if (!client) return;
+    if (!alive()) { client.end(); return; }
+    net.cleanup.push(() => client.end());
+    r.lan = client;
+    client.subscribe(TOPIC(r.code) + '/h');
+    client.on('message', (topic, buf) => {
+      const d = parse(buf);
+      if (alive() && d && typeof d === 'object' && typeof d.from === 'string') hostReceive(d, d.from, { kind: 'lan' });
+    });
+    client.on('close', () => { if (alive() && r.lan === client) { r.lan = null; setLobbyStatus('The LAN server stopped. Friends on the WiFi can\'t join until you start it again.'); } });
+    markReady();
+  }).catch(() => {});
   // relay listener: works on any network
   loadMqtt().then(async () => {
     for (let i = 0; i < RELAYS.length; i++) {
@@ -1109,7 +1562,7 @@ function hostReceive(d, id, ch) {
   g.lastRx = performance.now();
   if (d.t === 'i' && d.k && typeof d.k === 'object') {
     if (typeof d.q === 'number') { if (d.q <= g.lastInSeq) return; g.lastInSeq = d.q; }   // late or out of order
-    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0, s: d.k.s ? 1 : 0 };
+    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0, s: d.k.s ? 1 : 0, d: d.k.d ? 1 : 0, g: d.k.g ? 1 : 0 };
   } else if (d.t === 'pi') { if (typeof d.c === 'number') hostSendTo(g, { t: 'po', c: d.c }); }
   else if (d.t === 'po') { if (typeof d.c === 'number') g.rtt = smoothRtt(g.rtt, d.c); }
   else if (d.t === 'e' && G && net.phase === 'match') {
@@ -1173,7 +1626,7 @@ function hostSetOption(key, val) {
   rosterChanged();
   renderLive();
 }
-const liveNotice = (k, v) => k === 'jump' ? `Jump height: ${JUMP_NAMES[v]}` : `${k === 'dbl' ? 'Double jump' : 'Sprint'} ${v ? 'on' : 'off'}`;
+const liveNotice = (k, v) => k === 'jump' ? `Jump height: ${JUMP_NAMES[v]}` : `${{ dbl: 'Double jump', slide: 'Slide tackle', gk: 'Keeper kick' }[k] || 'Sprint'} ${v ? 'on' : 'off'}`;
 function hostStartMatch() {
   const r = net.room;
   if (!r || !r.ready) return;
@@ -1210,7 +1663,7 @@ async function joinGame() {
   const finish = (link, d) => {
     if (done || !live()) return;
     done = true;
-    if (link.kind === 'relay' && directPeer) { try { directPeer.destroy(); } catch (e) {} }
+    if (link.kind !== 'direct' && directPeer) { try { directPeer.destroy(); } catch (e) {} }
     mode = 'online'; net.role = 'guest'; net.link = link; net.myId = myId; net.code = code;
     net.hostId = typeof d.from === 'string' ? d.from : '';
     net.lastRx = performance.now();
@@ -1225,6 +1678,30 @@ async function joinGame() {
     }
     if (net.link === link) guestReceive(d);
   };
+
+  // 0) LAN: this page came from the host's LAN server (or another one on the WiFi)
+  if (await lanReady) {
+    status('Looking for the room on this WiFi…');
+    let client = null;
+    try { client = await connectLan(); } catch (e) {}
+    if (!live()) { if (client) client.end(); return; }
+    if (client) {
+      net.cleanup.push(() => client.end());
+      const link = relayLink(client, code, myId);
+      link.kind = 'lan';
+      client.subscribe(TOPIC(code) + '/g');
+      client.on('message', (topic, buf) => {
+        const d = parse(buf);
+        if (!d || typeof d !== 'object' || (d.to && d.to !== myId)) return;
+        if (done && net.hostId && d.from !== net.hostId) return;
+        onData(link, d);
+      });
+      client.on('close', () => { if (net.link === link) leaveOnline('Lost connection to the LAN server. Is it still running on the host\'s computer?'); });
+      for (let k = 0; k < 6 && !done && live(); k++) { link.send(hello); await sleep(250); }
+      if (done || !live()) return;
+      client.end();
+    }
+  }
 
   // 1) direct
   status('Step 1/2: trying a direct connection…');
@@ -1320,7 +1797,7 @@ function guestSnap(d) {
   if (justArrived && Array.isArray(d.ev)) for (const e of d.ev) if (Array.isArray(e) && e[0] > net.lastEvId) net.lastEvId = e[0];
   if (G.matchId !== sm.matchId) { resetSmoothing(); sm.matchId = G.matchId; }
   const me = myPredicted(), saved = me && { x: me.x, y: me.y, vx: me.vx, vy: me.vy, kickT: me.kickT,
-    stam: me.stam, sprinting: me.sprinting, stamWait: me.stamWait };
+    stam: me.stam, sprinting: me.sprinting, stamWait: me.stamWait, slideT: me.slideT, slideDir: me.slideDir, slideRec: me.slideRec };
   applySnap(d);
   if (me) Object.assign(me, saved);            // own player: keep the prediction, correct it below
   bufferSnap(d);
@@ -1385,7 +1862,7 @@ function guestPredict() {
   const now = performance.now(), dt = Math.min(0.25, (now - sm.last) / 1000); sm.last = now;
   const me = myPredicted();
   if (!me || !PLAYERS_MOVE(G.phase)) { sm.acc = 0; sm.hist = []; return; }
-  me.input = union(readSet(SET1), readSet(SET2));
+  me.input = readAll();
   sm.acc += dt;
   while (sm.acc >= STEP) { stepPlayer(me, STEP); sm.acc -= STEP; }
   for (const e of G.events) playEvent(e);      // own jump/swing sounds, straight away
@@ -1422,7 +1899,7 @@ function guestNetTick() {
   if (!net.link) return;
   // Direct: keys every tick (tiny, and a lost one is replaced 16 ms later).
   // Relay: on change, plus a refresh every 15 ticks, to go easy on the public broker.
-  sendGuestInput(net.link.kind === 'direct' || net.tick % 15 === 0);
+  sendGuestInput(net.link.kind !== 'relay' || net.tick % 15 === 0);
   if (net.tick % 60 === 0) send({ t: 'pi', c: performance.now() });   // ping; also keeps the lobby alive
   if (performance.now() - net.lastRx > LINK_TIMEOUT) leaveOnline('Lost connection to the host.');
 }
@@ -1433,9 +1910,10 @@ function leaveOnline(msg) { toMenu(); if (msg) $('menuSub').textContent = msg; }
 const r1 = v => Math.round(v * 10) / 10;
 function snap() {
   const g = G, b = g.ball;
-  return { t: 's', q: ++net.snapSeq, m: g.matchId, ht: Math.round(performance.now()), b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
+  return { t: 's', q: ++net.snapSeq, m: g.matchId, ht: Math.round(performance.now()), b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner, b.holder],
     p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy),
-      Math.round(p.stam), p.sprinting ? 1 : 0]),
+      Math.round(p.stam), p.sprinting ? 1 : 0,
+      Math.round(p.slideT * 1000), p.slideDir, Math.round(p.slideRec * 1000), p.hold, Math.round(p.gkAng), Math.round(p.gkPow * 100), r1(p.holdT), p.gkCharge]),
     s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner,
     // Every event from the last half second, each with an id. A lost snapshot can't drop a
     // sound or goal effect, and guests play each id only once.
@@ -1443,12 +1921,16 @@ function snap() {
 }
 function applySnap(d) {
   const g = G, b = g.ball;
-  if (Array.isArray(d.b)) [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b;
+  if (Array.isArray(d.b)) { [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b; b.holder = typeof d.b[7] === 'number' ? d.b[7] : -1; }
   d.p.forEach((a, i) => {
     const p = g.p[i];
     if (!p || !Array.isArray(a)) return;
     [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a;
     p.stam = typeof a[9] === 'number' ? a[9] : 100; p.sprinting = !!a[10];
+    if (a.length > 18) {
+      p.slideT = a[11] / 1000; p.slideDir = a[12] < 0 ? -1 : 1; p.slideRec = a[13] / 1000;
+      p.hold = a[14] ? 1 : 0; p.gkAng = a[15]; p.gkPow = a[16] / 100; p.holdT = a[17]; p.gkCharge = a[18] ? 1 : 0;
+    }
   });
   if (Array.isArray(d.s)) g.score = d.s;
   g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
@@ -1456,7 +1938,7 @@ function applySnap(d) {
     if (Array.isArray(e) && typeof e[0] === 'number' && e[0] > net.lastEvId) {
       net.lastEvId = e[0];
       // own jump/swing: already played by the prediction
-      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing' || e[1] === 'dash') && myPredicted()) continue;
+      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing' || e[1] === 'dash' || e[1] === 'slide') && myPredicted()) continue;
       playEvent(e.slice(1));
     }
   }
@@ -1502,6 +1984,10 @@ const SFX = {
   stun: () => { tone(900, 0.4, 'triangle', 0.12, 300); },
   pop: () => tone(700, 0.08, 'sine', 0.1, 1100),
   dash: () => { noise(0.16, 0.05, 1400, 0.6, 0.02); tone(220, 0.1, 'sine', 0.03, 420); },
+  slide: () => { noise(0.35, 0.12, 700, 0.5, 0.05); },
+  tackle: () => { tone(160, 0.18, 'square', 0.12, 70); noise(0.12, 0.25, 1200); },
+  catch: () => { tone(420, 0.08, 'triangle', 0.18, 300); noise(0.05, 0.15, 2500); },
+  gkick: () => { tone(110, 0.25, 'sine', 0.4, 50); noise(0.12, 0.35, 1500, 0.6); },
   end: () => { tone(2100, 0.25, 'sine', 0.12); tone(2100, 0.25, 'sine', 0.12, 0, 0.3); tone(2100, 0.6, 'sine', 0.12, 0, 0.6); }
 };
 
@@ -1515,6 +2001,13 @@ function playEvent([type, x, y]) {
   if (type === 'bounce') burst(x, y + 12, 4, ['#c9b48a'], 90);
   if (type === 'dash') burst(x, y - 4, 8, ['#e8e2cf', '#c9b48a'], 120);
   if (type === 'stun') burst(x, y, 14, ['#ffd23f', '#fff'], 220);
+  if (type === 'slide') burst(x, y - 4, 10, ['#e8e2cf', '#c9b48a'], 150);
+  if (type === 'tackle') { burst(x, y, 14, ['#ffd23f', '#e8e2cf', '#fff'], 240); padRumble(0.7, 200); }
+  if (type === 'catch') burst(x, y, 8, ['#fff', '#7cffb2'], 120);
+  if (type === 'gkick') { burst(x, y, 16, ['#fff', '#7cffb2', '#ffd23f'], 280); padRumble(0.5, 140); }
+  if (type === 'fire') padRumble(0.6, 160);
+  if (type === 'stun') padRumble(0.8, 260);
+  if (type === 'goal') padRumble(1, 450);
   if (type === 'goal') { burst(x, y, 70, ['#ffd23f', '#2f7bff', '#ff4757', '#1fb86b', '#fff'], 520, true); cheer = 3; shake = 12; }
 }
 
@@ -1690,8 +2183,14 @@ function drawHair(L) {
 function isMine(p) { return net.role === 'guest' ? p.i === net.mySlot : p.ctrl.type === 'key'; }
 
 function drawPlayer(p) {
-  const T = TEAM[p.side], L = p.look, dir = p.side ? -1 : 1, b = G.ball;
-  const hx = p.x, hy = p.y - HEAD_OFF, f = footPos(p);
+  const T = TEAM[p.side], L = p.look, lean = slideLean(p) * SLIDE_TILT, dir = lean ? p.slideDir : p.side ? -1 : 1, b = G.ball;
+  const hx = p.x, hy = p.y - HEAD_OFF;
+  let f = footPos(p);
+  if (p.gkAnim > 0) f = { x: p.x + dir * 40, y: p.y - 34, a: 1 };            // keeper kick: the leg swung up
+  if (lean) {   // the figure is drawn leaning back (rotated about the feet): put the boot in that frame
+    const c = Math.cos(lean * p.slideDir), s = Math.sin(lean * p.slideDir), dx = f.x - p.x, dy = f.y - p.y;
+    f = { x: p.x + dx * c - dy * s, y: p.y + dx * s + dy * c, a: p.slideT > 0 ? 0.9 : f.a };
+  }
   // sprint: speed lines trailing behind
   if (p.sprinting && Math.abs(p.vx) > 1) {
     const back = -Math.sign(p.vx);
@@ -1703,7 +2202,13 @@ function drawPlayer(p) {
   }
   // shadow
   const sh = clamp(1 - (GROUND - p.y) / 300, 0.3, 1);
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 3, 30 * sh, 7 * sh, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x - (lean ? p.slideDir * 26 : 0), GROUND + 3, (30 + (lean ? 18 : 0)) * sh, 7 * sh, 0, 0, 7); ctx.fill();
+  if (p.slideT > 0) {   // dust kicked up by a slide
+    ctx.fillStyle = 'rgba(232,226,207,.5)';
+    for (let k = 0; k < 3; k++) { const r = 5 + ((timeNow * 40 + k * 9) % 9); ctx.beginPath(); ctx.arc(p.x + p.slideDir * (20 - k * 16), GROUND - 4 - k * 3, r, 0, 7); ctx.fill(); }
+  }
+  ctx.save();
+  if (lean) { ctx.translate(p.x, p.y); ctx.rotate(-lean * p.slideDir); ctx.translate(-p.x, -p.y); }
   // back leg
   ctx.strokeStyle = L.skin; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(p.x - dir * 6, p.y - 16); ctx.lineTo(p.x - dir * 8, p.y - 6); ctx.stroke();
@@ -1769,6 +2274,7 @@ function drawPlayer(p) {
     ctx.strokeStyle = `rgba(255,170,0,${0.5 + 0.4 * Math.sin(timeNow * 10)})`; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(hx, hy, HEAD_R + 6, 0, 7); ctx.stroke();
   }
+  ctx.restore();   // end of the (maybe leaning) figure
   // name, power bar and "this is you" marker (team games and online)
   const tagged = G.n > 1 || mode === 'online';
   if (tagged) {
@@ -1798,6 +2304,38 @@ function drawPlayer(p) {
     ctx.font = '30px Segoe UI Emoji, Apple Color Emoji, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(EMOJI[p.emote], 0, 0); ctx.restore(); ctx.textBaseline = 'alphabetic';
   }
+}
+
+// A keeper holding the ball: gloves on it, the arc arrow, the power gauge and the time left.
+// The dotted landing line shows on the keeper's own screen (and in local and vs-CPU games).
+function drawKeeper(p) {
+  const b = G.ball, dir = p.side ? -1 : 1, T = TEAM[p.side];
+  ctx.fillStyle = '#f4f4f4'; ctx.strokeStyle = T.dark; ctx.lineWidth = 2;
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(b.x - dir * 4, b.y + s * 11, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (mode === 'replay' || typeof p.gkAng !== 'number') return;
+  const a = p.gkAng * Math.PI / 180, ux = dir * Math.cos(a), uy = -Math.sin(a);
+  if (isMine(p) || mode === 'local' || mode === 'tas') {
+    const res = predictBall(gkLaunch(p), 2.4), fire = p.meter >= 100;
+    drawPath(res, fire ? (p.gkCharge ? '#ff8c1a' : 'rgba(255,140,26,.6)') : p.gkCharge ? '#7cffb2' : 'rgba(124,255,178,.55)', true);
+    const end = res.pts[res.pts.length - 1];
+    if (end && res.goal < 0) { ctx.strokeStyle = '#7cffb2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(end[0], GROUND + 2, 12, 4, 0, 0, 7); ctx.stroke(); }
+  }
+  // arrow: its length grows with the power
+  const len = 34 + 46 * (p.gkCharge ? p.gkPow : 0.35), x0 = b.x + ux * 18, y0 = b.y + uy * 18, x1 = x0 + ux * len, y1 = y0 + uy * len;
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.strokeStyle = p.meter >= 100 ? `hsl(${40 - 35 * (p.gkCharge ? p.gkPow : 0)},100%,55%)` : p.gkCharge ? `hsl(${120 - 120 * p.gkPow},90%,58%)` : '#fff'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle; ctx.beginPath();
+  ctx.moveTo(x1 + ux * 10, y1 + uy * 10); ctx.lineTo(x1 - uy * 7, y1 + ux * 7); ctx.lineTo(x1 + uy * 7, y1 - ux * 7); ctx.fill();
+  // power gauge and the time left before it kicks itself
+  const gx = p.x - dir * 44, gy = p.y - 118;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; rrect(gx - 6, gy, 12, 64, 4); ctx.fill();
+  const ph = 60 * p.gkPow;
+  ctx.fillStyle = `hsl(${120 - 120 * p.gkPow},90%,55%)`; ctx.fillRect(gx - 4, gy + 62 - ph, 8, ph);
+  const left = clamp(1 - p.holdT / GK_HOLD, 0, 1);
+  ctx.strokeStyle = left < 0.3 ? '#ff4757' : '#ffd23f'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(gx, gy - 12, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
 }
 
 function drawBall() {
@@ -1863,7 +2401,7 @@ function drawHUD() {
       txt = `● HOSTING · room ${net.room ? net.room.code : ''} · ${gs.length + 1} online${worst ? ` · worst ping ${Math.round(worst)} ms` : ''}`;
     } else {
       const ping = net.rtt ? ` · ${Math.round(net.rtt)} ms` : '';
-      txt = `● ONLINE (${net.link && net.link.kind === 'relay' ? 'RELAY' : 'DIRECT'}${ping}) · room ${net.code}`;
+      txt = `● ONLINE (${net.link ? { relay: 'RELAY', lan: 'LAN', direct: 'DIRECT' }[net.link.kind] : 'DIRECT'}${ping}) · room ${net.code}`;
     }
     ctx.fillText(txt, 12, H - 10);
   }
@@ -1956,6 +2494,7 @@ function render() {
     for (const p of G.p) if (!isMine(p)) drawPlayer(p);
     for (const p of G.p) if (isMine(p)) drawPlayer(p);
     drawBall();
+    for (const p of G.p) if (p.hold) drawKeeper(p);
   }
   drawGoalFront(0, fw); drawGoalFront(1, fw);
   if (G) {
@@ -2033,13 +2572,14 @@ function recStart() {
   if (!me) return;
   rec = { me: me.i, cpu: 1 - me.i, steps: 0, playSteps: 0, keys: [], state: [], goals: [], started: new Date().toISOString() };
 }
-const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0);
+const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0) |
+  (p.slideT > 0 ? 32 : 0) | (p.hold ? 64 : 0);
 const recPl = p => [p.x, p.y, p.vx, p.vy, recFlags(p), p.meter, p.stam, p.kickT * 1000];
 // After every physics step.
 function recStep() {
   if (!rec || !G) return;
   const g = G, me = g.p[rec.me], cpu = g.p[rec.cpu], k = me.input;
-  rec.keys.push(k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4);
+  rec.keys.push(packKeys(k));
   if (rec.steps % 2 === 0) {
     const b = g.ball;
     for (const v of [b.x, b.y, b.vx, b.vy, b.fire > 0 ? 1 : 0, ...recPl(me), ...recPl(cpu), REC_PHASES.indexOf(g.phase), g.time * 10])
@@ -2066,8 +2606,8 @@ function recFinish() {
 async function recDownload() {
   const all = await recAll();
   const file = { format: 'bighead-kickoff-recordings', v: REC_V,
-    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16 },
-    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16 }, matches: all };
+    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16, slide: 32, keeper: 64 },
+    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16, sliding: 32, holdingBall: 64 }, matches: all };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
   a.download = `bighead-plays-${new Date().toISOString().slice(0, 10)}.json`;
@@ -2106,9 +2646,12 @@ const RP_V = 1, RP_HZ = 30, RP_KEEP = 20, RP_MIN = 10;
 const RP_GF = 7;    // per frame: score blue, score red, clock x10, phase, golden goal, banner, banner time x100
 const RP_BF = 6;    // ball: x, y, vx, vy, fire x100, spin x1000
 const RP_PF = 11;   // per player: x, y, vx, vy, kick ms, flags, power, stamina, emote+1, emote time x10, keys
+// flags: 1 on the ground, 2 stunned, 4 sprinting, 8 sliding, 16 holding the ball (keeper)
 const RP_PHASES = ['ready', 'play', 'goal', 'over'];
 const RP_BANNERS = ['', 'READY', 'GO!', 'GOAL!', 'GOLDEN GOAL', 'FULL TIME'];
-const RP_KEYS = [['l', 1, '◀'], ['r', 2, '▶'], ['j', 4, '▲'], ['k', 8, 'K'], ['s', 16, '⇧']];
+const RP_KEYS = [['l', 1, '◀'], ['r', 2, '▶'], ['j', 4, '▲'], ['k', 8, 'K'], ['s', 16, '⇧'], ['d', 32, '↘', 'slide'], ['g', 64, 'GK', 'gk']];
+// The key caps to show: slide and keeper only when the match has them on.
+const capKeys = () => RP_KEYS.filter(k => !k[3] || (G && G.settings[k[3]]));
 let rp = null;                        // the match being recorded
 let lastReplay = null;                // the last saved replay (for "Watch replay" on the full-time screen)
 
@@ -2152,13 +2695,14 @@ function rpStart() {
 }
 // Keys a player held. On a computer that runs the match they're known; a guest works them out.
 function rpKeysOf(p) {
-  if (!rp.guest) { const k = p.input || ZERO_IN; return k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4; }
+  if (!rp.guest) return packKeys(p.input || ZERO_IN);
   const dir = p.side ? -1 : 1;
   let k = 0;
   if (p.vx < -20) k |= 1; else if (p.vx > 20) k |= 2;
   if (p.vy < -JUMP * 0.5 && (p.rpVy === undefined || p.vy < p.rpVy - 150)) k |= 4;   // a jump just started
   if (p.kickT > KICK_T - 0.06) k |= 8;
   if (p.sprinting) k |= 16;
+  if (p.slideT > SLIDE_T - 0.06) k |= 32;
   p.rpVy = p.vy;
   return k;
 }
@@ -2175,7 +2719,7 @@ function rpStep(dt) {
   d.push(g.score[0], g.score[1], g.time * 10, RP_PHASES.indexOf(g.phase), g.golden ? 1 : 0, bi, Math.max(0, g.bannerT) * 100,
     b.x, b.y, b.vx, b.vy, Math.max(0, b.fire) * 100, (b.spin % (Math.PI * 2)) * 1000);
   for (const p of g.p) {
-    d.push(p.x, p.y, p.vx, p.vy, p.kickT * 1000, (p.onGround ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.sprinting ? 4 : 0),
+    d.push(p.x, p.y, p.vx, p.vy, p.kickT * 1000, (p.onGround ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.slideT > 0 ? 8 : 0) | (p.hold ? 16 : 0),
       p.meter, p.stam, (p.emoteT > 0 ? p.emote + 1 : 0), Math.max(0, p.emoteT) * 10, rp.acc[p.i]);
     rp.acc[p.i] = 0;
   }
@@ -2191,7 +2735,7 @@ function rpFinish() {
   const r = rp; rp = null;
   if (!r || !G || r.playFrames < RP_HZ * RP_MIN) return;
   const g = G, n = g.n;
-  const title = mode === 'cpu' ? `${n}v${n} vs CPU (${DIFF_NAMES[g.settings.diff]})` : mode === 'local' ? `${n}v${n} local` : `${n}v${n} online${r.guest ? '' : ' (host)'}`;
+  const title = g.ranked ? `Ranked vs ${rankBotLabel(g.ranked.opp)}` : mode === 'cpu' ? `${n}v${n} vs CPU (${DIFF_NAMES[g.settings.diff]})` : mode === 'local' ? `${n}v${n} local` : `${n}v${n} online${r.guest ? '' : ' (host)'}`;
   const m = { v: RP_V, game: VERSION, date: r.started, title, mode: r.mode, n, fieldW: FW, settings: { ...g.settings }, hz: RP_HZ,
     players: g.p.map(p => ({ name: p.name, side: p.side, slot: p.slot, local: r.local.includes(p.i), bot: p.ctrl.type === 'ai' })),
     frames: r.frames, data: b64enc(new Uint8Array(new Int16Array(r.data.map(v => clamp(Math.round(v), -32768, 32767))).buffer)),
@@ -2216,10 +2760,11 @@ function rvOpen(m) {
   FW = m.fieldW; world = getWorld(FW);
   const n = m.n;
   G = { settings: { ...DEFAULTS, ...m.settings }, n, matchId: 0, events: [], winner: -1, chaser: [-1, -1],
-    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0, holder: -1 },
     p: m.players.map((q, i) => {
       const team = q.side, k = q.slot;
       return { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true, kickT: 0, meter: 0, stam: 100, stun: 0,
+        slideT: 0, slideDir: 1, slideRec: 0, hold: 0, gkAnim: 0,
         sprinting: false, emote: -1, emoteT: 0, keys: 0, name: q.name, ctrl: { type: q.local ? 'key' : 'ai' },
         look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length] };
     }),
@@ -2253,6 +2798,7 @@ function rvApply() {
     const o = RP_GF + RP_BF + i * RP_PF, fl = rvAt(f0, o + 5);
     p.x = lerp(o, 200); p.y = lerp(o + 1, 200); p.vx = rvAt(f0, o + 2); p.vy = rvAt(f0, o + 3);
     p.kickT = lerp(o + 4, 300) / 1000; p.onGround = !!(fl & 1); p.stun = fl & 2 ? 1 : 0; p.sprinting = !!(fl & 4);
+    p.slideT = fl & 8 ? 1 : 0; if (p.slideT) p.slideDir = p.vx < 0 ? -1 : 1; p.hold = fl & 16 ? 1 : 0;
     p.meter = rvAt(f0, o + 6); p.stam = rvAt(f0, o + 7); p.emote = rvAt(f0, o + 8) - 1; p.emoteT = lerp(o + 9, 20) / 10;
     p.keys = rvAt(f0, o + 10);
   });
@@ -2445,13 +2991,17 @@ function rvDrawWorld() {
     ctx.globalAlpha = 1;
   }
 }
-function drawKeyCaps(x, y, bits, s = 1) {
-  RP_KEYS.forEach(([, bit, label], i) => {
+// Returns the x where the caps end. maxW: shrink them to fit that width.
+function drawKeyCaps(x, y, bits, s = 1, maxW = Infinity) {
+  const list = capKeys();
+  s = Math.min(s, maxW / (list.length * 21));
+  list.forEach(([, bit, label], i) => {
     const on = bits & bit, kx = x + i * 21 * s;
     ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,.16)'; rrect(kx, y, 18 * s, 18 * s, 4 * s); ctx.fill();
     ctx.fillStyle = on ? '#2a1a00' : 'rgba(255,255,255,.55)';
-    ctx.font = `800 ${11 * s}px Segoe UI`; ctx.textAlign = 'center'; ctx.fillText(label, kx + 9 * s, y + 13 * s);
+    ctx.font = `800 ${(label.length > 1 ? 8 : 11) * s}px Segoe UI`; ctx.textAlign = 'center'; ctx.fillText(label, kx + 9 * s, y + 13 * s);
   });
+  return x + list.length * 21 * s;
 }
 function rvDrawScreen() {
   if (!rv.m) return;
@@ -2464,7 +3014,7 @@ function rvDrawScreen() {
   if (!rv.show.keys) return;
   // keys held by each player
   const rows = G.p.length, top = 46;
-  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(8, top - 8, 214, rows * 22 + 10, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(8, top - 8, 110 + capKeys().length * 20, rows * 22 + 10, 10); ctx.fill();
   G.p.forEach((p, i) => {
     const y = top + i * 22;
     ctx.fillStyle = TEAM[p.side].main; ctx.beginPath(); ctx.arc(20, y + 9, 5, 0, 7); ctx.fill();
@@ -2579,7 +3129,7 @@ try { Object.assign(prefs, JSON.parse(localStorage.getItem('bhk-prefs') || '{}')
 prefs.path = [0, 1, 2].includes(prefs.path) ? prefs.path : 0;
 function setPref(k, v) { prefs[k] = v; try { localStorage.setItem('bhk-prefs', JSON.stringify(prefs)); } catch (e) {} }
 function predictBall(b0, secs) {
-  const b = { x: b0.x, y: b0.y, vx: b0.vx, vy: b0.vy, r: b0.r, fire: b0.fire };
+  const b = { x: b0.x, y: b0.y, vx: b0.vx, vy: b0.vy, r: b0.r, fire: b0.fire, fast: b0.fast };
   const pts = [], dt = STEP;
   let goal = -1, bounces = [];
   for (let i = 0, n = Math.round(secs / dt); i < n; i++) {
@@ -2599,8 +3149,8 @@ function predictBall(b0, secs) {
     if (b.x + b.r > FW) { b.x = FW - b.r; b.vx = -Math.abs(b.vx) * 0.7; }
     collideRect(b, 0, GOAL_TOP, GOAL_W, BAR, 1, true);
     collideRect(b, FW - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1, true);
-    const sp = Math.hypot(b.vx, b.vy);
-    if (sp > BALL_MAX) { b.vx *= BALL_MAX / sp; b.vy *= BALL_MAX / sp; }
+    const sp = Math.hypot(b.vx, b.vy), cap = ballCap(b);
+    if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
     if (i % 2 === 0) pts.push([b.x, b.y]);
     if (b.y > GOAL_TOP + BAR + 2 && (b.x < GOAL_W - b.r * 0.5 || b.x > FW - GOAL_W + b.r * 0.5)) { goal = b.x < FW / 2 ? 0 : 1; pts.push([b.x, b.y]); break; }
     if (sp < 15 && b.y >= GROUND - b.r - 0.5) break;   // it has stopped
@@ -2627,7 +3177,7 @@ function drawPath(res, color, dotted) {
   }
 }
 function drawBallPath() {
-  if (!prefs.path || !G || G.phase === 'over' || G.phase === 'ready') return;
+  if (!prefs.path || !G || G.ranked || G.phase === 'over' || G.phase === 'ready') return;
   const b = G.ball;
   drawPath(predictBall(b, 1.6), '#ffffff', false);
   if (prefs.path < 2) return;
@@ -2658,9 +3208,10 @@ const TAS_LATCH = [['l', '◀', 'Left'], ['r', '▶', 'Right'], ['j', '▲', 'Ju
 const tas = { states: [], inps: [], evs: [], base: 0, c: 0, playing: false, speed: 0.5, acc: 0, pdt: 0,
   latch: { ...ZERO_IN }, force: null, follow: false, slots: [null, null, null, null], ver: 0,
   show: { path: true, kick: true, ghosts: true, info: true }, pred: null, predKey: '', barKey: '' };
-const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4;
+const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4 | (k.d | 0) << 5 | (k.g | 0) << 6;
+const unpackKeys = k => ({ l: k & 1, r: k >> 1 & 1, j: k >> 2 & 1, k: k >> 3 & 1, s: k >> 4 & 1, d: k >> 5 & 1, g: k >> 6 & 1 });
 const tasClone = g => structuredClone(g);
-const tasLive = () => union(readSet(SET1), tas.latch);   // your keys: A D W Space/S Shift/E, plus latched ones
+const tasLive = () => union(union(readSet(SET1), union(pads.st['1'], pads.st['2'])), tas.latch);   // player 1's keys, any controller, plus latched ones
 const tasKeys = () => tas.force || tasLive();
 const tasFrameNo = () => tas.base + tas.c;
 
@@ -2770,7 +3321,7 @@ function tasValidState(g) {
 }
 function tasValidPart(s) {
   return s && Number.isInteger(s.base) && s.base >= 0 && typeof s.inps === 'string' && s.inps.length <= TAS_KEEP + 600 &&
-    /^[0-O]*$/.test(s.inps) && tasValidState(s.start);
+    /^[0-\u00af]*$/.test(s.inps) && tasValidState(s.start);
 }
 // Plays a part's frames again from its first state: the timeline (states, keys and sounds).
 function tasRebuild(s) {
@@ -2779,7 +3330,7 @@ function tasRebuild(s) {
   try {
     for (const ch of s.inps) {
       const k = ch.charCodeAt(0) - 48;
-      tas.force = { l: k & 1, r: k >> 1 & 1, j: k >> 2 & 1, k: k >> 3 & 1, s: k >> 4 & 1 };
+      tas.force = unpackKeys(k);
       for (let i = 0; i < TAS_STEPS; i++) { gatherInputs(STEP); update(STEP); }
       inps.push(k); evs.push(G.events); G.events = []; states.push(tasClone(G));
     }
@@ -2979,8 +3530,8 @@ function tasDrawScreen() {
   // keys held this frame
   let y = top + 8 + rows.length * 15;
   ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText('YOU', 16, y + 13);
-  if (me) drawKeyCaps(40, y, packKeys(tasLive()), 0.85);
-  if (op) { ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left'; ctx.fillText('CPU', 150, y + 13); drawKeyCaps(174, y, packKeys(op.input || ZERO_IN), 0.85); }
+  if (me) drawKeyCaps(40, y, packKeys(tasLive()), 0.85, 104);
+  if (op) { ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left'; ctx.fillText('CPU', 150, y + 13); drawKeyCaps(174, y, packKeys(op.input || ZERO_IN), 0.85, 100); }
   if (nxt.length) {
     ctx.font = '700 11px Segoe UI'; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'left';
     let txt = 'next: ' + nxt.join(' · ');
@@ -3008,7 +3559,7 @@ function tasBuildBar() {
     `<span class="seg rvSeg"><button id="tsSaveFile" title="Ctrl+S: download the whole run (every frame and the 4 savestates) as a file">💾 Save file</button>` +
     `<button id="tsOpenFile" title="Ctrl+O: open a run saved as a file">📂 Open file</button></span>` +
     `<span style="flex:1"></span><button class="rvBtn" id="tsExit" title="Esc">✕ Exit</button></div>` +
-    `<div class="rvHint">Your keys (A D W Space Shift) apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · Ctrl+S save file · Ctrl+O open file · R follow rec · P settings · Numbers on the path are frames from now</div>`;
+    `<div class="rvHint">Your keys (${ACTIONS.map(([a]) => SET1[a].length ? keyName(SET1[a][0]) : '–').join(' ')}) or a controller apply to the frames you advance · → / . next frame · ← / , back · Enter play/pause · [ ] speed · Shift+1–4 save · 1–4 load · Ctrl+S save file · Ctrl+O open file · R follow rec · P settings · Numbers on the path are frames from now</div>`;
   el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { tas.speed = +b.dataset.speed; tasBuildBar(); });
   el.querySelectorAll('[data-latch]').forEach(b => b.onclick = () => { const k = b.dataset.latch; tas.latch[k] = tas.latch[k] ? 0 : 1; tasBuildBar(); });
   el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const k = b.dataset.show; tas.show[k] = !tas.show[k]; tasBuildBar(); });
@@ -3046,6 +3597,7 @@ let simLast = performance.now(), acc = 0, overShown = false;
 function simTick() {
   const now = performance.now(), dt = Math.min(0.25, (now - simLast) / 1000); simLast = now;
   net.tick++;
+  pollPads();
   if (net.role === 'host' && net.room) hostNetTick();
   if (net.role === 'guest') guestNetTick();
   if (net.role === 'guest' && G && net.phase === 'match') guestPredict();
@@ -3082,6 +3634,8 @@ function simTick() {
 let last = performance.now();
 function loop(now) {
   const raw = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, raw); last = now; timeNow += dt;
+  pollPads();
+  if (!$('controls').hidden) ctlDrawTester();
   if (net.role === 'guest' && G) guestSmooth();
   if (net.role === 'guest' && G && net.phase === 'match') rpStep(dt);   // guests record what they see
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
@@ -3121,25 +3675,171 @@ function showOver() {
   $('overStatus').textContent = net.role === 'guest' ? 'Waiting for the host…'
     : g.recSaved ? `Match recorded (${recInfo.n} saved). Download them from the vs CPU setup screen.` : '';
   $('bOverBack').textContent = mode === 'online' ? 'Leave room' : 'Main menu';
+  const rr = g.ranked;
+  $('bAgain').textContent = rr ? 'Next ranked match' : 'Play again';
+  if (rr) {
+    $('bToLobby').hidden = false; $('bToLobby').textContent = '🏆 Ranked';
+    if (rr.after !== undefined) {
+      const t = rankTier(rr.after);
+      $('overStatus').innerHTML = `Rating ${rr.before} → <b>${rr.after}</b> <span class="${rr.delta >= 0 ? 'up' : 'down'}">(${rr.delta >= 0 ? '+' : '−'}${Math.abs(rr.delta)})</span> · ${t.name}`;
+    }
+  } else $('bToLobby').textContent = 'Back to lobby';
   $('over').hidden = false;
 }
 
+// ================= RANKED =================
+// A rating (Elo) from 1v1 matches against bots of known strength. Every bot's rating was measured
+// beforehand from thousands of bot-vs-bot matches (tools/elo), so only your rating moves. A bot's
+// level L is its skill between the fixed levels (0 Easy, 1 Normal, 2 Hard, 3 Expert), and above 3 the
+// share of the time it plays as Salvador (4 = Salvador himself).
+// RANK_GRID: [level, rating] pairs measured by tools/elo/fit.js (Normal is pinned at 1000).
+const RANK_GRID = [[0, 586], [0.5, 604], [0.75, 858], [1.125, 1071], [1.5, 1260], [2, 1493], [2.75, 1753], [3.075, 1865], [3.15, 1991], [3.2, 2031], [3.3, 2202], [3.4, 2275], [3.55, 2417], [3.7, 2432], [4, 2735]];
+const RANK_STEP = 100;                     // the ladder has a bot every 100 rating points
+const RANKED = { teamSize: 1, field: 'S', time: 120, diff: 3, p2Team: 1, sprint: 1, dbl: 1, jump: 1, slide: 0, gk: 0 };
+const RANK_PICKS = [[-200, 'Much easier'], [-100, 'Easier'], [0, 'Even'], [100, 'Harder'], [300, 'Much harder']];
+const RANK_START = 1000, RANK_FLOOR = 100, RANK_PLACEMENT = 5;
+const rankK = games => games < RANK_PLACEMENT ? 64 : games < 15 ? 40 : 24;
+const rankExp = (me, opp) => 1 / (1 + Math.pow(10, (opp - me) / 400));
+const rankLevelOf = r => {               // the level of a bot with rating r (straight lines between measured bots)
+  const g = RANK_GRID;
+  if (r <= g[0][1]) return g[0][0];
+  for (let i = 1; i < g.length; i++) if (r <= g[i][1]) return g[i - 1][0] + (g[i][0] - g[i - 1][0]) * (r - g[i - 1][1]) / (g[i][1] - g[i - 1][1]);
+  return g[g.length - 1][0];
+};
+const rankRatingOf = L => { const g = RANK_GRID; for (let i = 1; i < g.length; i++) if (L <= g[i][0]) return g[i - 1][1] + (g[i][1] - g[i - 1][1]) * (L - g[i - 1][0]) / (g[i][0] - g[i - 1][0]); return g[g.length - 1][1]; };
+const RANK_MIN = Math.ceil(RANK_GRID[0][1] / RANK_STEP) * RANK_STEP, RANK_TOP = RANK_GRID[RANK_GRID.length - 1][1];
+// The ladder: a bot every RANK_STEP points, with Salvador himself on top.
+const RANK_BOTS = [];
+for (let r = RANK_MIN; r < RANK_TOP - RANK_STEP / 2; r += RANK_STEP) RANK_BOTS.push(r);
+RANK_BOTS.push(RANK_TOP);
+const rankBotName = r => r >= RANK_TOP ? 'Salvador' : 'CPU ' + r;
+const rankBotLabel = r => r >= RANK_TOP ? `Salvador (${r})` : 'CPU ' + r;
+function rankBotStyle(r) {
+  const L = rankLevelOf(r);
+  if (L >= 3.999) return 'the full Salvador';
+  if (L > 3.001) return `Expert, playing as Salvador ${Math.round((L - 3) * 100)}% of the time`;
+  const i = Math.floor(L + 1e-6), f = L - i;
+  if (f < 0.06) return `plays like ${DIFF_NAMES[i]}`;
+  if (f > 0.94) return `plays like ${DIFF_NAMES[i + 1]}`;
+  return `between ${DIFF_NAMES[i]} and ${DIFF_NAMES[i + 1]}`;
+}
+// the ladder bot nearest a rating (clamped to the ladder)
+const rankBotNear = r => RANK_BOTS.reduce((a, b) => Math.abs(b - r) < Math.abs(a - r) ? b : a);
+// Tiers by which fixed CPU level you match.
+function rankTier(r) {
+  const at = L => rankRatingOf(L);
+  const t = [[at(4), 'Champion', '#ff6b3d', 'as good as Salvador or better'], [at(3.5), 'Diamond', '#7fd8ff', 'between Expert and Salvador'],
+    [at(3), 'Platinum', '#9ff0d6', 'about the Expert CPU'], [at(2), 'Gold', '#ffd23f', 'about the Hard CPU'],
+    [at(1), 'Silver', '#d6dde8', 'about the Normal CPU'], [-Infinity, 'Bronze', '#e09a5c', 'still finding your feet']];
+  const [, name, color, about] = t.find(x => r >= x[0] - 25);
+  return { name, color, about };
+}
+let rk = null;
+function rkLoad() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('bhk-ranked') || 'null'); } catch (e) {}
+  rk = d && typeof d === 'object' && Number.isFinite(d.r) ? d : { r: RANK_START, games: 0, w: 0, l: 0, best: RANK_START, hist: [], pick: 0 };
+  if (!Array.isArray(rk.hist)) rk.hist = [];
+  // a ranked match that was left (menu, closed tab) counts as a loss
+  if (rk.pending && !(G && G.ranked && !G.ranked.done)) { const p = rk.pending; delete rk.pending; rkApply(p.opp, 0, null, true); }
+}
+function rkSave() { try { localStorage.setItem('bhk-ranked', JSON.stringify(rk)); } catch (e) {} }
+// Score your result s (1 win, 0 loss) against a bot rated opp. Returns the change.
+function rkApply(opp, s, goals, left) {
+  const before = rk.r, K = rankK(rk.games);
+  rk.r = Math.max(RANK_FLOOR, Math.round(before + K * (s - rankExp(before, opp))));
+  rk.games++; if (s > 0.5) rk.w++; else rk.l++;
+  rk.best = Math.max(rk.best || 0, rk.r);
+  rk.hist.unshift({ t: Date.now(), opp, s, g: goals, d: rk.r - before, r: rk.r, left: !!left });
+  rk.hist.length = Math.min(rk.hist.length, 30);
+  rkSave();
+  return rk.r - before;
+}
+function openRanked() {
+  rkLoad();
+  const tier = rankTier(rk.r), place = rk.games < RANK_PLACEMENT;
+  $('rkNum').textContent = rk.r;
+  $('rkTier').textContent = tier.name + (place ? ' · placement' : ''); $('rkTier').style.color = tier.color;
+  $('rkSub').textContent = `${place ? `Placement: ${rk.games} of ${RANK_PLACEMENT} matches (your rating moves faster). ` : ''}You play ${tier.about}. ` +
+    `${rk.w}W ${rk.l}L · best ${rk.best}`;
+  const box = $('rkOpps'); box.innerHTML = '';
+  const seen = new Set();
+  for (const [off, label] of RANK_PICKS) {
+    const opp = rankBotNear(rk.r + off);
+    if (seen.has(opp)) continue;
+    seen.add(opp);
+    const e = rankExp(rk.r, opp), K = rankK(rk.games);
+    const b = document.createElement('button');
+    b.className = 'rkOpp' + (off === 0 ? ' green' : ' ghost');
+    const nm = document.createElement('div'); nm.className = 'rkName';
+    nm.innerHTML = `${label} · <b></b><small></small>`;
+    nm.querySelector('b').textContent = rankBotLabel(opp);
+    nm.querySelector('small').textContent = rankBotStyle(opp);
+    const od = document.createElement('div'); od.className = 'rkOdds';
+    od.innerHTML = `${Math.round(e * 100)}% to win<br><span class="up">+${Math.round(K * (1 - e))}</span> / <span class="down">−${Math.round(K * e)}</span>`;
+    b.append(nm, od);
+    b.onclick = () => { rk.pick = off; rkSave(); rkStart(opp); };
+    box.appendChild(b);
+  }
+  $('rkRules').textContent = 'Ranked matches are always 1v1 on the Classic field, 2:00, with sprint and double jump on, Normal jump height, and no slide tackle, keeper kick or ball path guide. Leaving a match before full time counts as a loss.';
+  const h = $('rkHist'); h.innerHTML = '';
+  $('rkHistLab').hidden = h.hidden = !rk.hist.length;
+  for (const m of rk.hist.slice(0, 12)) {
+    const row = document.createElement('div');
+    const a = document.createElement('span'), c = document.createElement('span');
+    a.textContent = `${m.s > 0.5 ? 'Won' : 'Lost'} vs ${rankBotLabel(m.opp)}${m.g ? ` ${m.g[0]}–${m.g[1]}` : m.left ? ' · left the match' : ''}`;
+    c.className = m.d >= 0 ? 'up' : 'down'; c.textContent = `${m.d >= 0 ? '+' : '−'}${Math.abs(m.d)} → ${m.r}`;
+    row.append(a, c); h.appendChild(row);
+  }
+  show('ranked');
+}
+function rkStart(opp) {
+  ac(); mode = 'cpu';
+  const s = sanitizeSettings(RANKED), slots = buildLocalSlots(s, 'cpu');
+  slots[1] = { ...slots[1], name: rankBotName(opp) };
+  newGame(s, slots);
+  G.ranked = { opp, before: rk.r, done: false };
+  const p = G.p[1], L = rankLevelOf(opp);
+  if (L > 3.001) { p.diff = SALVADOR; p.mix = L >= 3.999 ? 1 : L - 3; p.speedMul = salSpeed(); }
+  else { p.diff = Math.min(3, Math.floor(L)); p.sk = L; p.speedMul = skSpeed(L); }
+  rk.pending = { opp, t: Date.now() }; rkSave();
+  hideAll();
+}
+// at full time
+function rkFinish() {
+  const g = G, rr = g && g.ranked;
+  if (!rr || rr.done) return;
+  rr.done = true;
+  delete rk.pending;
+  rr.delta = rkApply(rr.opp, g.winner === 0 ? 1 : 0, [g.score[0], g.score[1]]);
+  rr.after = rk.r;
+}
+// left before full time (the menu): a loss
+function rkAbandon() {
+  const rr = G && G.ranked;
+  if (!rr || rr.done) return;
+  rr.done = true; delete rk.pending;
+  rkApply(rr.opp, 0, null, true);
+}
+
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'ranked', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
 
 // ---------- in-match settings (⚙ button or P) ----------
 // Offline the match pauses while it's open. Online it keeps running, and only the host can change
 // anything; guests see the current values.
-const liveEditable = () => mode === 'local' || mode === 'cpu' || mode === 'tas' || net.role === 'host';
-const livePaused = () => !$('live').hidden && (mode === 'local' || mode === 'cpu' || mode === 'tas');
+const liveEditable = () => !(G && G.ranked) && (mode === 'local' || mode === 'cpu' || mode === 'tas' || net.role === 'host');
+const livePaused = () => (!$('live').hidden || (ctl.from === 'live' && !$('controls').hidden)) && (mode === 'local' || mode === 'cpu' || mode === 'tas');
 function openLive() { if (!G || G.phase === 'over') return; $('live').hidden = false; renderLive(); }
 function closeLive() { $('live').hidden = true; }
 function renderLive() {
   if ($('live').hidden || !G) return;
   renderOpts($('liveOpts'), G.settings, LIVE_KEYS, liveEditable(), setLiveOption);
-  renderOpts($('livePrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderLive(); });
-  $('liveHint').textContent = net.role === 'guest' ? 'Only the host can change these.'
+  renderOpts($('livePrefs'), prefs, G.ranked ? [] : ['path'], true, (k, v) => { setPref(k, v); renderLive(); });
+  $('livePrefs').previousElementSibling.hidden = !!G.ranked;
+  $('liveHint').textContent = G.ranked ? 'Ranked match: the settings are fixed. The match is paused.'
+    : net.role === 'guest' ? 'Only the host can change these.'
     : mode === 'online' ? 'Changes apply to everyone straight away. The match keeps running.' : 'The match is paused.';
 }
 function setLiveOption(k, v) {
@@ -3150,11 +3850,183 @@ function setLiveOption(k, v) {
   settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings();
   renderLive();
 }
+// ---------- Controls screen: keys, controller buttons, stick sensitivity ----------
+const ctl = { tab: 'kb', set: '1', from: 'menu', msg: '' };
+const KEY_NAMES = { Space: 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'Shift', ShiftRight: 'Right Shift',
+  ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', MetaLeft: 'Win', MetaRight: 'Right Win',
+  NumpadEnter: 'Num Enter', Slash: '/', Backslash: '\\', Period: '.', Comma: ',', Semicolon: ';', Quote: "'",
+  BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', CapsLock: 'Caps Lock' };
+function keyName(c) {
+  if (KEY_NAMES[c]) return KEY_NAMES[c];
+  let m;
+  if ((m = /^Key([A-Z])$/.exec(c)) || (m = /^Digit(\d)$/.exec(c))) return m[1];
+  if ((m = /^Numpad(.+)$/.exec(c))) return 'Num ' + m[1];
+  return c.replace(/([a-z])([A-Z0-9])/g, '$1 $2');
+}
+const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-stick click', 'R-stick click', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'Home'];
+const PS_NAMES = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'PS'];
+const isPS = () => pads.raw.some(g => /054c|playstation|dualshock|dualsense/i.test(g.id));
+const btnName = i => (isPS() ? PS_NAMES : PAD_NAMES)[i] || 'Button ' + i;
+const padLabel = gp => gp.id.replace(/\s*\(.*$/, '').trim() || 'Controller';
+const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const actName = a => PAD_ACTIONS.find(x => x[0] === a)[1];
+
+function openControls(from) {
+  ctl.from = from; ctl.msg = ''; pads.cap = null;
+  show('controls'); renderControls();
+}
+function closeControls() {
+  pads.cap = null; renderKeysHelp();
+  if (ctl.from === 'live' && G && G.phase !== 'over') { $('controls').hidden = true; openLive(); }
+  else show('menu');
+}
+function ctlReset() {
+  const d = sanitizeControls(null);
+  if (ctl.tab === 'kb') { controls.kb = d.kb; ctl.msg = 'Keys set back to the defaults.'; }
+  else { for (const k in d) if (k !== 'kb') controls[k] = d[k]; ctl.msg = 'Controller set back to the defaults.'; }
+  SET1 = controls.kb['1']; SET2 = controls.kb['2'];
+  pads.cap = null; saveControls(); renderControls();
+}
+function ctlKey(e) {
+  const cap = pads.cap;
+  if (!cap) { if (e.code === 'Escape') { e.preventDefault(); closeControls(); } return; }
+  e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Escape') { pads.cap = null; ctl.msg = ''; renderControls(); return; }
+  if (e.code === 'Backspace' || e.code === 'Delete') { ctlBind(null); return; }
+  if (cap.kind !== 'kb') return;
+  if (RESERVED_KEYS[e.code]) { ctl.msg = `${keyName(e.code)} is kept for ${RESERVED_KEYS[e.code]}. Pick another key.`; renderControls(); return; }
+  ctlBind(e.code);
+}
+// Put key or button v (null clears) in the slot being changed. A key moves from wherever it was,
+// so one key never does two things.
+function ctlBind(v) {
+  const cap = pads.cap;
+  if (!cap) return;
+  const kb = cap.kind === 'kb', mine = kb ? controls.kb[cap.set] : controls.pad, notes = [];
+  const where = (set, a) => kb ? `player ${set} · ${actName(a)}` : actName(a);
+  if (v !== null) for (const set of kb ? ['1', '2'] : ['']) {
+    const m = kb ? controls.kb[set] : controls.pad;
+    for (const a in m) {
+      const i = m[a].indexOf(v);
+      if (i < 0 || (m === mine && a === cap.a)) continue;
+      m[a].splice(i, 1);
+      notes.push(`Moved from ${where(set, a)}${m[a].length ? '' : ', which has nothing now'}.`);
+    }
+  }
+  const list = mine[cap.a], j = v === null ? -1 : list.indexOf(v);
+  if (j >= 0) list.splice(j, 1);
+  if (v === null) { if (cap.slot < list.length) list.splice(cap.slot, 1); }
+  else if (cap.slot < list.length) list[cap.slot] = v; else list.push(v);
+  if (!list.length) notes.push(`${where(cap.set, cap.a)} has nothing now.`);
+  pads.cap = null; ctl.msg = notes.join(' '); saveControls(); renderControls();
+}
+function renderControls() {
+  const el = $('ctlBody'), cap = pads.cap, pad = ctl.tab === 'pad';
+  for (const b of $('ctlTabs').children) b.className = b.dataset.tab === ctl.tab ? 'on' : '';
+  const seg = (items, cur, attr) => `<div class="seg">${items.map(([v, t]) => `<button data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  const row = (a, list, name) => {
+    let h = `<div class="ctlRow"><div>${escHtml(actName(a))}</div>`;
+    for (let i = 0; i < SLOTS; i++) {
+      const on = cap && cap.a === a && cap.slot === i, v = list[i];
+      const t = on ? (pad ? 'Press a button…' : 'Press a key…') : v !== undefined ? escHtml(name(v)) : '–';
+      h += `<button class="kbox${on ? ' cap' : v === undefined ? ' empty' : ''}" data-a="${a}" data-slot="${i}">${t}</button>`;
+    }
+    return h + '</div>';
+  };
+  let h = '';
+  if (!pad) {
+    const m = controls.kb[ctl.set];
+    h += `<div class="opt"><div class="optl">Keys for</div>${seg([['1', 'Player 1 / solo'], ['2', 'Player 2']], ctl.set, 'set')}</div>`;
+    h += ACTIONS.map(([a]) => row(a, m[a], keyName)).join('');
+    h += `<div class="hint">Click a box, then press a key. <kbd>Backspace</kbd> clears it and <kbd>Esc</kbd> cancels. ` +
+      `<kbd>P</kbd>, <kbd>Esc</kbd> and the emote keys (<kbd>1</kbd>–<kbd>4</kbd>, <kbd>7</kbd>–<kbd>0</kbd>) stay as they are. ` +
+      `Playing solo or online, both players' keys move you.</div>`;
+  } else {
+    const list = pads.raw;
+    h += `<div class="padList">${list.length ? list.map((g, n) => `🎮 ${escHtml(padLabel(g))} · ${n < 2 ? `<b>player ${padSetOf(n)}</b>` : 'not used (two at most)'}` +
+      (g.mapping === 'standard' ? '' : ' · <span style="color:#ffb3b3">unknown layout: buttons may be numbered differently</span>')).join('<br>')
+      : 'No controller found. Connect one and press any button on it.'}</div>`;
+    h += `<div class="opt"><div class="optl">First controller</div>${seg([['1', 'Player 1'], ['2', 'Player 2']], controls.first, 'first')}</div>`;
+    h += `<div class="hint" style="margin-top:0">A second controller plays the other player. Solo and online, either one plays you.</div>`;
+    h += PAD_ACTIONS.map(([a]) => row(a, controls.pad[a], btnName)).join('');
+    h += `<div class="hint">Click a box, then press a button on the controller. <kbd>Backspace</kbd> clears it and <kbd>Esc</kbd> cancels. The left stick always moves you.</div>`;
+    const slider = (id, label, val, min, max, txt) =>
+      `<div class="opt"><div class="optl">${label}</div><input type="range" id="${id}" min="${min}" max="${max}" value="${val}"><div class="optv" id="${id}V">${txt}</div></div>`;
+    h += slider('ctlDead', 'Stick sensitivity', 100 - controls.dead, 10, 95, `runs at ${controls.dead}% tilt`);
+    h += `<div class="opt"><div class="optl">Stick up to jump</div>${seg([[0, 'Off'], [1, 'On']], controls.upJump, 'up')}</div>`;
+    if (controls.upJump) h += slider('ctlUp', 'Up-tilt sensitivity', 100 - controls.upDead, 5, 80, `jumps at ${controls.upDead}% tilt`);
+    h += slider('ctlTrig', 'Trigger sensitivity', 100 - controls.trig, 5, 95, `presses at ${controls.trig}% pull`);
+    h += `<div class="opt"><div class="optl">Vibration</div>${seg([[0, 'Off'], [1, 'Low'], [2, 'High']], controls.rumble, 'rumble')}</div>`;
+    h += `<canvas id="ctlTest" width="330" height="120"></canvas>`;
+  }
+  el.innerHTML = h;
+  $('ctlMsg').textContent = ctl.msg;
+  el.querySelectorAll('.kbox').forEach(b => b.onclick = () => {
+    const a = b.dataset.a, slot = +b.dataset.slot;
+    pads.cap = cap && cap.a === a && cap.slot === slot ? null : { kind: pad ? 'pad' : 'kb', set: ctl.set, a, slot };
+    ctl.msg = ''; b.blur(); renderControls();
+  });
+  el.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { ctl.set = b.dataset.set; pads.cap = null; renderControls(); });
+  el.querySelectorAll('[data-first]').forEach(b => b.onclick = () => { controls.first = b.dataset.first; saveControls(); renderControls(); });
+  el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { controls.upJump = +b.dataset.up; saveControls(); renderControls(); });
+  el.querySelectorAll('[data-rumble]').forEach(b => b.onclick = () => {
+    controls.rumble = +b.dataset.rumble; saveControls(); renderControls();
+    padRumble(1, 300);   // feel it
+  });
+  const hook = (id, key, txt) => { const r = $(id); if (!r) return;
+    r.oninput = () => { controls[key] = 100 - +r.value; $(id + 'V').textContent = txt(controls[key]); };
+    r.onchange = saveControls; };
+  hook('ctlDead', 'dead', v => `runs at ${v}% tilt`);
+  hook('ctlUp', 'upDead', v => `jumps at ${v}% tilt`);
+  hook('ctlTrig', 'trig', v => `presses at ${v}% pull`);
+}
+// Live view of the first controller on the Controls screen: the stick, where it starts to count,
+// and what the game reads.
+function ctlDrawTester() {
+  const c = $('ctlTest');
+  if (!c) return;
+  const x = c.getContext('2d'), gp = pads.raw[0];
+  x.clearRect(0, 0, c.width, c.height);
+  const cx = 60, cy = 60, R = 48;
+  x.strokeStyle = '#5b6894'; x.lineWidth = 2;
+  x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = 'rgba(59,108,255,.18)';                      // the band where sideways tilt does nothing
+  const d = controls.dead / 100 * R;
+  x.fillRect(cx - d, cy - R, d * 2, R * 2);
+  if (controls.upJump) { x.strokeStyle = '#1fb86b'; x.beginPath(); x.moveTo(cx - R, cy - controls.upDead / 100 * R); x.lineTo(cx + R, cy - controls.upDead / 100 * R); x.stroke(); }
+  const ax = gp ? gp.axes[0] || 0 : 0, ay = gp ? gp.axes[1] || 0 : 0;
+  x.fillStyle = gp ? '#ffd23f' : '#5b6894';
+  x.beginPath(); x.arc(cx + clamp(ax, -1, 1) * R, cy + clamp(ay, -1, 1) * R, 8, 0, Math.PI * 2); x.fill();
+  const st = gp ? pads.st[padSetOf(0)] : ZERO_IN;
+  x.font = '700 14px Segoe UI, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 12px Segoe UI, system-ui, sans-serif';
+  [['l', '◀'], ['r', '▶'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint'], ['d', 'Slide'], ['g', 'Keeper']].forEach(([k, t], i) => {
+    const bx = 130 + (i % 4) * 50, by = 18 + Math.floor(i / 4) * 38;
+    x.fillStyle = st[k] ? '#1fb86b' : '#323b5c';
+    x.beginPath(); x.roundRect ? x.roundRect(bx, by, 46, 30, 8) : x.rect(bx, by, 46, 30); x.fill();
+    x.fillStyle = st[k] ? '#fff' : '#8e98bd'; x.fillText(t, bx + 23, by + 15);
+  });
+  x.font = '12px Segoe UI, system-ui, sans-serif'; x.fillStyle = '#8e98bd'; x.textAlign = 'left';
+  x.fillText(gp ? `Stick ${Math.round(ax * 100)}%, ${Math.round(-ay * 100)}% up` : 'Connect a controller to test it here', 130, 108);
+}
+// The key list on the main menu, from the current keys.
+function renderKeysHelp() {
+  const k = list => list.length ? list.map(c => `<kbd>${escHtml(keyName(c))}</kbd>`).join(' or ') : '<i>none</i>';
+  const set = s => `${k(s.l)} ${k(s.r)} move · ${k(s.j)} jump · ${k(s.k)} kick · ${k(s.s)} sprint · ${k(s.d)} slide · ${k(s.g)} keeper`;
+  const b = list => list.length ? list.map(i => `<kbd>${escHtml(btnName(i))}</kbd>`).join(' or ') : '<i>none</i>';
+  const p = controls.pad;
+  $('helpP1').innerHTML = `<b>Player 1 / solo:</b> ${set(SET1)} · <kbd>1</kbd>–<kbd>4</kbd> emotes`;
+  $('helpP2').innerHTML = `<b>Player 2:</b> ${set(SET2)} · <kbd>7</kbd>–<kbd>0</kbd> emotes`;
+  $('helpPad').innerHTML = `<b>Controller:</b> left stick or ${b(p.l)} ${b(p.r)} move · ${b(p.j)} jump · ${b(p.k)} kick · ${b(p.s)} sprint · ${b(p.d)} slide · ${b(p.g)} keeper · ${b(p.pause)} pause`;
+}
+
 function updateGear() {
-  const show = !!G && mode !== 'replay' && ['menu', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays'].every(id => $(id).hidden);
+  const show = !!G && mode !== 'replay' && ['menu', 'ranked', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls'].every(id => $(id).hidden);
   if ($('gear').hidden === show) $('gear').hidden = !show;
 }
 function toMenu() {
+  rkAbandon();
   recFinish();
   if (rp) rpFinish();
   if (mode === 'tas') tasClose();
@@ -3176,6 +4048,8 @@ const OPTS = {
   sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
   dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
   jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
+  slide: { label: 'Slide tackle', values: [1, 0], text: v => v ? 'On' : 'Off' },
+  gk: { label: 'Keeper kick', values: [1, 0], text: v => v ? 'On' : 'Off' },
   path: { label: 'Ball path', values: [0, 1, 2], text: v => ['Off', 'Path', 'Path + my kick'][v] },
   p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
     current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
@@ -3209,7 +4083,7 @@ function renderSetup() {
   const s = settings, n = s.teamSize, local = setupMode === 'local';
   const list = ['teamSize', 'field', 'time'];
   if (!local || n > 1) list.push('diff');
-  list.push('sprint', 'dbl', 'jump');
+  list.push('sprint', 'dbl', 'jump', 'slide', 'gk');
   if (local) list.push('p2Team');
   renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
   renderOpts($('setupPrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderSetup(); });
@@ -3237,9 +4111,10 @@ function renderLobby() {
   $('lobbyCode').textContent = host ? (r.ready ? r.code : '·····') : net.code;
   $('lobbyHint').textContent = host
     ? (r.ready ? `Share the room code. ${r.guests.size ? `${r.guests.size} friend${r.guests.size > 1 ? 's' : ''} connected.` : 'Bots play any empty spots.'}` : 'Creating your room…')
+      + (r.lan && lanAddress() ? `\nSame WiFi: friends open ${lanAddress()} and join with the code.` : '')
     : 'Waiting for the host to start the match…';
   if (!s || !slots) return;
-  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump'], host, hostSetOption);
+  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump', 'slide', 'gk'], host, hostSetOption);
   const n = s.teamSize;
   for (const t of [0, 1]) {
     const ul = $(t ? 'teamB' : 'teamA');
@@ -3259,10 +4134,24 @@ function renderLobby() {
 }
 
 $('ver').textContent = 'v' + VERSION;
+renderKeysHelp();
+$('bControls').onclick = () => openControls('menu');
+$('bLiveCtl').onclick = () => openControls('live');
+$('bCtlDone').onclick = closeControls;
+$('bCtlReset').onclick = ctlReset;
+for (const b of $('ctlTabs').children) b.onclick = () => { ctl.tab = b.dataset.tab; ctl.msg = ''; pads.cap = null; renderControls(); };
+lanReady.then(i => { if (i) $('ver').textContent = 'v' + VERSION + ' · LAN server' + (lanAddress() ? ' · ' + lanAddress() : ''); });
 recRefresh();
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });
 $('bCpu').onclick = () => openSetup('cpu');
+$('bRanked').onclick = () => { ac(); openRanked(); };
+$('bRkReset').onclick = () => {
+  if (!confirm('Reset your ranked rating to ' + RANK_START + ' and clear your ranked history?')) return;
+  try { localStorage.removeItem('bhk-ranked'); } catch (e) {}
+  openRanked();
+};
+rkLoad();
 $('bLocal').onclick = () => openSetup('local');
 $('bStart').onclick = startMatch;
 $('bTas').onclick = startTas;
@@ -3297,9 +4186,10 @@ $('bJoinGo').onclick = joinGame;
 $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
 $('bSwitch').onclick = () => { if (net.role === 'host') switchTeam('host'); else if (net.role === 'guest') send({ t: 'team' }); };
 $('bLobbyStart').onclick = hostStartMatch;
-$('bToLobby').onclick = hostToLobby;
+$('bToLobby').onclick = () => { if (G && G.ranked) openRanked(); else hostToLobby(); };
 $('bAgain').onclick = () => {
   if (net.role === 'host') { const r = net.room; r.matchId++; newGame(r.settings, r.slots, r.matchId); hideAll(); }
+  else if (G && G.ranked) { rkLoad(); rkStart(rankBotNear(rk.r + (rk.pick || 0))); }
   else if (G) { newGame(G.settings, buildLocalSlots(G.settings, mode)); hideAll(); }
 };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = toMenu);
