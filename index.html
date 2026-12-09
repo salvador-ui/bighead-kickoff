@@ -271,6 +271,8 @@ const GK_ANG = [8, 80], GK_SPEED = [380, 1100];
 // over the usual top speed while it burns.
 const GK_FIRE_SPEED = [1100, 1500];
 const ballCap = b => b.fire > 0 && b.fast ? GK_FIRE_SPEED[1] : BALL_MAX;
+// A fire keeper kick goes through the first opponent it hits (stunning him) instead of stopping.
+const GK_PIERCE = 1;
 // Settings the host can change in the middle of a match (the rest only in the lobby).
 const LIVE_KEYS = ['sprint', 'dbl', 'jump', 'slide', 'gk'];
 const SUBTITLE = 'Big-head street soccer · 1v1 up to 5v5';
@@ -383,7 +385,7 @@ function kickoff() {
     p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
     p.slideT = p.slideRec = p.slideCD = 0; p.hold = 0; p.gkCharge = 0; p.gkCD = 0; p.gkAnim = 0;
   }
-  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1, holder: -1, fast: 0 });
+  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1, holder: -1, fast: 0, pierce: 0, ghost: -1, ghostT: 0 });
   g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
 }
@@ -534,7 +536,7 @@ function stepKeeper(p, dt) {
 }
 function gkKick(p) {
   const b = G.ball, l = gkLaunch(p);
-  Object.assign(b, { x: l.x, y: l.y, vx: l.vx, vy: l.vy, fire: l.fire, fast: l.fast, holder: -1 });
+  Object.assign(b, { x: l.x, y: l.y, vx: l.vx, vy: l.vy, fire: l.fire, fast: l.fast, holder: -1, pierce: l.fire ? GK_PIERCE : 0, ghost: -1, ghostT: 0 });
   p.hold = 0; p.gkCharge = 0; p.gkCD = GK_CD; p.gkAnim = 0.28; p.kickHit = true;
   p.gkPrev = p.input && p.input.g ? 1 : 0;
   if (l.fire) { p.meter = 0; b.fireOwner = p.side; ev('fire', b.x, b.y); shake = 10; }
@@ -621,9 +623,21 @@ function stepBall(dt) {
   collideRect(b, 0, GOAL_TOP, GOAL_W, BAR, 1);
   collideRect(b, FW - GOAL_W, GOAL_TOP, GOAL_W, BAR, -1);
 
+  if (b.ghostT > 0) { b.ghostT -= dt; if (b.ghostT <= 0) b.ghost = -1; }
   for (const p of g.p) {
     const dir = p.side ? -1 : 1;
     const f = footPos(p);
+    // a fire keeper kick passing through the opponent it already went through
+    if (p.i === b.ghost && b.ghostT > 0) continue;
+    if (b.fast && b.pierce > 0 && b.fire > 0 && p.side !== b.fireOwner) {
+      const [qx, qy] = upright(p, HEAD_OFF), [wx, wy] = upright(p, 33);
+      if (Math.hypot(b.x - qx, b.y - qy) < HEAD_R + b.r || Math.hypot(b.x - wx, b.y - wy) < BODY_R + b.r ||
+          Math.hypot(b.x - f.x, b.y - f.y) < FOOT_R + b.r + (f.a > 0.25 ? 12 : 0)) {
+        p.stun = 1.1; p.kickT = 0; b.pierce--; b.ghost = p.i; b.ghostT = 0.3;
+        ev('stun', p.x, p.y - HEAD_OFF); shake = 12;
+        continue;
+      }
+    }
     // a fire shot that hits an opponent stuns them
     const hitFire = () => {
       if (b.fire > 0 && b.fireOwner !== p.side) {
