@@ -129,6 +129,19 @@ The physics constants were tuned by measuring frame-by-frame footage of arcade h
 
 The simulation runs at a fixed 120 Hz timestep on its own timer, so a match keeps running even when the host's window is in the background. All the tunable values are at the top of the script.
 
+## Playing on the same WiFi (LAN)
+
+Opening `index.html` directly works for online play, but on the same WiFi it often ends up on the internet **relay**: browsers hide each computer's WiFi address from the other, and many routers and firewalls then stop the direct connection. Everything then goes out to a public server and back, which is enough lag to make headers and fire shots miss.
+
+For the lowest lag, the host runs the LAN server, which needs Python:
+
+1. On the host's computer, double-click **`Start LAN server.bat`** (or run `python lan.py`). It opens the game at `http://localhost:8830` and prints the address for friends, such as `http://192.168.1.20:8830`. Leave its window open while you play.
+2. The first time, Windows asks whether Python may use the network: allow it on **private networks**. Your WiFi must be set to *Private* in Windows (Settings → Network & internet → Wi-Fi → your network).
+3. The host clicks *Host online*. The lobby shows the address for friends too.
+4. Friends on the same WiFi open that address in their browser (no file needed: they get the host's copy, so everyone has the same version), click *Join online* and type the room code.
+
+The HUD shows `● ONLINE (LAN · 2 ms)`. Messages go between the browsers through the host's computer over the WiFi, in a few milliseconds, and it works without the internet. Friends who aren't on the WiFi can still join the same room the usual way. Use `python lan.py 8831` for another port.
+
 ## How online play works
 
 Everyone needs the file and an internet connection. Nothing else is needed: no accounts, port forwarding or shared network.
@@ -139,12 +152,14 @@ Everyone needs the file and an internet connection. Nothing else is needed: no a
 - The host runs the actual match and sends everyone a snapshot of the game many times a second. A snapshot holds the ball, every player, the score, the timer and the sound/effect events.
 - Guests send only their key presses, and draw whatever the host sends. Each computer has its own camera.
 
-Each guest connects in one of two ways. The HUD shows which one is in use and the ping.
+Each guest connects in one of three ways. The HUD shows which one is in use and the ping.
 
 1. **Direct (WebRTC, through [PeerJS](https://peerjs.com/))**: the browsers connect straight to each other, with the lowest lag (60 snapshots/s with one or two guests). Many home routers and almost all mobile networks block this, though. The free public relay (TURN) servers that used to work around that have shut down.
 2. **Relay (fallback)**: if the direct connection hasn't opened within about 6 seconds, the guest switches automatically to a free public MQTT broker ([HiveMQ](https://www.hivemq.com/mqtt/public-mqtt-broker/), with test.mosquitto.org and EMQX as backups). The broker is reached over secure WebSockets, the same kind of connection any website uses, so it works on any network that can open web pages. It adds roughly 25–40 ms each way.
 
-The host listens on both at once, so each guest connects whichever way works, and different guests can use different ways. Snapshots go out 30 times a second when there are more than two guests or anyone is on the relay.
+3. **LAN**: only when the game was opened from the host's LAN server (see above). The guest tries it first, through the server's WebSocket, at full snapshot rate.
+
+The host listens on all of them at once, so each guest connects whichever way works, and different guests can use different ways. Snapshots go out 30 times a second when there are more than two guests or anyone is on the relay.
 
 On a direct connection, snapshots, inputs and pings go over a separate WebRTC channel that never resends lost packets or holds newer ones back. This avoids stutter when WiFi drops a packet. Every message has a sequence number, so late or out-of-order ones are ignored. Sound and goal events are repeated in the snapshots for half a second, so a lost packet can't drop one. Guests send their keys the moment they change. The host's lobby shows each guest's ping.
 

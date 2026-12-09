@@ -23,6 +23,10 @@ With both settings off, matches play out exactly as in v4.4.0, so Salvador and h
   - which player the first controller plays as;
   - a live tester for the stick and buttons.
 - The key list on the main menu and the TAS bar show your own keys.
+## v4.3.1 (2026-12-09)
+
+### New
+- **LAN mode for playing on the same WiFi.** Run **`Start LAN server.bat`** (or `python lan.py`) on the host's computer. Friends on the WiFi open the address it shows, such as `http://192.168.1.20:8830`, and join with the room code. The game then talks through the host's computer over the WiFi (`● ONLINE (LAN · 2 ms)`) instead of falling back to the internet relay, and it works without the internet. Friends load the host's copy of the game, so everyone plays the same version. The lobby and the main menu show the address to share.
 
 ## v4.3.0 (2026-12-07)
 
