@@ -1,5 +1,21 @@
 # Changelog
 
+## v5.0.0 (2026-12-09)
+
+Everything from the separate 4.x branches in one version: LAN mode (v4.3.1), controller support (v4.4.0), and the slide tackle and keeper kick (v4.5.0), plus a ranked mode.
+
+### New
+- **🏆 Ranked** (main menu): a rating (Elo) that shows how good you are. You play 1v1 against a ladder of 22 bots, one every 100 points from **CPU 600** up to **Salvador (2735)**. Each bot's rating was measured from about 2,300 bot-vs-bot matches, so only your rating moves.
+  - Before each match you pick an opponent: much easier (−200), easier (−100), even, harder (+100) or much harder (+300). Each one shows your chance to win and how many points you win or lose. Beating a stronger bot gives more.
+  - You start at 1000 (the Normal CPU). Your first 5 matches are placement matches, and your rating moves faster in them.
+  - Tiers by the CPU you match: Bronze, Silver (Normal), Gold (Hard), Platinum (Expert), Diamond (between Expert and Salvador), Champion (Salvador).
+  - Ranked matches always use the same settings: 1v1, Classic field, 2:00, sprint and double jump on, Normal jumps, no slide tackle, keeper kick or ball path guide. They can't be changed mid-match. Leaving before full time (or closing the tab) counts as a loss.
+  - The full-time screen shows your new rating, and the Ranked screen shows your last matches. Your rating is kept in your browser.
+- **Bots between the levels.** Ranked bots can sit anywhere between Easy, Normal, Hard and Expert. Above Expert they play as Salvador part of the time. The tools that measured them are in `tools/elo`.
+
+### Fixed
+- The Salvador training tools load the game again (the LAN code needed `location`, which Node doesn't have).
+
 ## v4.5.0 (2026-12-09)
 
 ### New

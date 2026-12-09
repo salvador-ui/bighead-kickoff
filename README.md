@@ -9,6 +9,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 ## Modes
 
 - **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert or Salvador (see below).
+- **🏆 Ranked**: 1v1 against bots of measured strength, for a rating that shows how good you are (see below).
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
 
@@ -31,6 +32,25 @@ Sprint, double jump, jump height, slide tackle and keeper kick can also be chang
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
 In team games, bots take roles instead of all chasing the ball. Each team sends one player to the ball, keeps one bot in goal and spreads the others between goal and ball. A bot carries the ball forward and shoots once it's in range or an opponent closes in.
+
+## Ranked
+
+Ranked gives you a rating (Elo) from 1v1 matches against a ladder of bots: one every 100 points, from **CPU 600** up to **Salvador (2735)**. The bots' ratings were measured beforehand from about 2,300 bot-vs-bot matches, so only your rating moves. Normal is pinned at 1000; Hard comes out at about 1490, Expert about 1840 and Salvador 2735.
+
+| Rating | Tier | Plays about like |
+|---|---|---|
+| under 1000 | Bronze | Easy to Normal |
+| 1000 | Silver | Normal |
+| about 1490 | Gold | Hard |
+| about 1840 | Platinum | Expert |
+| about 2370 | Diamond | between Expert and Salvador |
+| 2735 | Champion | Salvador |
+
+Before each match you pick an opponent: much easier (−200), easier, even, harder or much harder (+300). Each shows your chance to win, and what you win or lose: with K points at stake, a win gives K × (1 − chance) and a loss costs K × chance. K is 64 in your 5 placement matches, 40 up to your 15th, then 24. You start at 1000.
+
+Ranked matches always use the same settings (1v1, Classic field, 2:00, sprint and double jump on, Normal jumps, no slide tackle, keeper kick or ball path guide), so ratings stay comparable. Leaving before full time counts as a loss.
+
+The bots between levels interpolate every CPU tuning value (reaction time, how far ahead they read the ball, kick chance, speed, sprinting, hesitation) between Easy, Normal, Hard and Expert. Above Expert they play as Salvador part of the time, in stretches of 1 to 2.5 seconds. A faster, quicker Expert hardly gets stronger, and even a Salvador at 0.62× speed beats Expert, so mixing in Salvador is what fills the gap. How they were measured: [tools/elo](tools/elo/README.md).
 
 ## Salvador: a CPU trained on a real player
 
