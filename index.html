@@ -105,7 +105,8 @@
       <span id="helpP2"></span><br>
       <span id="helpPad"></span><br>
       <b>Sprint</b> gives a short burst of speed and uses the blue stamina bar, which refills after a moment.<br>
-      <kbd>P</kbd> or the ⚙ button: change sprint, double jump and jump height during a match.<br>
+      <b>Slide tackle</b> and <b>keeper kick</b> are match settings (off unless the host turns them on). A slide knocks the ball away and stuns an opponent it reaches on the ground; jump to dodge one. With the ball in your own box and close to you, the keeper key catches it: nobody can take it while you hold it. ◀ ▶ tilt the arc, hold the keeper key (or kick) to charge, let go to kick.<br>
+      <kbd>P</kbd> or the ⚙ button: change sprint, double jump, jump height, slide tackle and keeper kick during a match.<br>
       Touch the ball to charge your <b>power meter</b>. When it's full, your next kick is a <b>fire shot</b> that stuns any opponent it hits.<br>
       Play 1v1 up to 5v5. Bots fill any empty spots, and bigger fields scroll to follow the action.<br>
       <kbd>Esc</kbd> back to the menu
@@ -212,7 +213,7 @@
 
 <script>
 "use strict";
-const VERSION = '4.4.0';
+const VERSION = '4.5.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -246,21 +247,33 @@ const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
 const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Salvador'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Salvador'];
 const SALVADOR = 4;             // the CPU trained on salvador's own matches (see SALVADOR below)
-const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0 });
+const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0, d: 0, g: 0 });   // d: slide tackle, g: keeper
 // Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
 // refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
 const SPRINT_MUL = 1.45, SPRINT_DRAIN = 85, SPRINT_REGEN = 32, SPRINT_PAUSE = 0.6, SPRINT_MIN = 20;
 // Jump height setting: multiplies how high a jump goes (launch speed scales with its square root).
 const JUMP_H = [0.6, 1, 1.5, 2.2], JUMP_NAMES = ['Low', 'Normal', 'High', 'Moon'];
 const DOUBLE_JUMP = 0.9;        // a double jump launches at 90% of a normal jump
+// Slide tackle (a host setting): a feet-first slide along the ground. It pokes the ball away and
+// stuns an opponent on the ground it reaches (jumping dodges it). Then a moment to get up, and a
+// short wait before the next one.
+const SLIDE_T = 0.42, SLIDE_V = 590, SLIDE_V_END = 220, SLIDE_REC = 0.24, SLIDE_CD = 1.15;
+const SLIDE_TILT = 1.0;         // how far back the slider leans (radians)
+const TACKLE_STUN = 0.95;
+// Keeper kick (a host setting): with the ball in your own box and close to you, press the keeper key
+// to catch it. Nobody can touch it or push you while you hold it. Left / right tilt the arc; hold the
+// keeper key (or kick) to charge, let go to kick. After GK_HOLD seconds it kicks itself.
+const GK_BOX = 190;             // how far out from the goal line the box goes
+const GK_HOLD = 5, GK_CD = 1.6, GK_TURN = 75, GK_SWEEP = 1.1;
+const GK_ANG = [8, 80], GK_SPEED = [380, 1100];
 // Settings the host can change in the middle of a match (the rest only in the lobby).
-const LIVE_KEYS = ['sprint', 'dbl', 'jump'];
+const LIVE_KEYS = ['sprint', 'dbl', 'jump', 'slide', 'gk'];
 const SUBTITLE = 'Big-head street soccer · 1v1 up to 5v5';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ================= SETTINGS =================
-const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1, sprint: 1, dbl: 0, jump: 1 };
+const DEFAULTS = { teamSize: 1, field: 'auto', time: 90, diff: 1, p2Team: 1, sprint: 1, dbl: 0, jump: 1, slide: 0, gk: 0 };
 const TIMES = [60, 90, 120, 180, 300];
 function sanitizeSettings(s) {
   const o = { ...DEFAULTS, ...(s && typeof s === 'object' ? s : {}) };
@@ -272,7 +285,9 @@ function sanitizeSettings(s) {
   o.sprint = o.sprint === 0 ? 0 : 1;
   o.dbl = o.dbl === 1 ? 1 : 0;
   o.jump = clamp(o.jump | 0, 0, JUMP_H.length - 1);
-  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team, sprint: o.sprint, dbl: o.dbl, jump: o.jump };
+  o.slide = o.slide === 1 ? 1 : 0;
+  o.gk = o.gk === 1 ? 1 : 0;
+  return { teamSize: o.teamSize, field: o.field, time: o.time, diff: o.diff, p2Team: o.p2Team, sprint: o.sprint, dbl: o.dbl, jump: o.jump, slide: o.slide, gk: o.gk };
 }
 let settings = sanitizeSettings(null);
 try { settings = sanitizeSettings(JSON.parse(localStorage.getItem('bhk-settings') || 'null')); } catch (e) {}
@@ -324,6 +339,8 @@ function makePlayer(i, n, slot, diff) {
   const p = { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true,
     kickT: 0, kickHit: false, prevK: 0, meter: 0, emote: -1, emoteT: 0, stun: 0, touchCD: 0,
     stam: 100, sprinting: false, stamWait: 0, diff, prevJ: 0, airJumps: 0,
+    slideT: 0, slideDir: 1, slideRec: 0, slideCD: 0, slideHit: false, prevD: 0,
+    hold: 0, holdT: 0, gkAng: 40, gkPow: 0, gkUp: 1, gkCharge: 0, gkPrev: 0, gkCD: 0, gkAnim: 0,
     input: { ...ZERO_IN }, speedMul: 1, aiTimer: 0, aiPlan: { ...ZERO_IN }, role: 'chase', zone: 0, zones: 0, dribble: false,
     look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length], name: '', ctrl: { type: 'ai' }, id: '' };
   setSlot(p, slot, diff);
@@ -341,7 +358,7 @@ function newGame(s, slots, matchId = 0) {
   const n = s.teamSize;
   FW = fieldWidth(s); world = getWorld(FW);
   G = { settings: { ...s }, n, matchId,
-    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0, holder: -1 },
     p: slots.map((sl, i) => makePlayer(i, n, sl, s.diff)), score: [0, 0], time: s.time, phase: 'ready', phaseT: 1.3,
     golden: false, banner: '', bannerT: 0, winner: -1, events: [], chaser: [-1, -1] };
   particles = []; trail = []; cam.snap = true; overShown = false; $('over').hidden = true;
@@ -359,8 +376,9 @@ function kickoff() {
   for (const p of g.p) {
     p.x = kickoffX(p); p.y = GROUND; p.vx = p.vy = 0; p.kickT = 0; p.stun = 0; p.onGround = true;
     p.stam = 100; p.sprinting = false; p.stamWait = 0; p.airJumps = 0;
+    p.slideT = p.slideRec = p.slideCD = 0; p.hold = 0; p.gkCharge = 0; p.gkCD = 0; p.gkAnim = 0;
   }
-  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1 });
+  Object.assign(g.ball, { x: FW / 2, y: 130, vx: (rand() - 0.5) * 80, vy: 0, fire: 0, fireOwner: -1, holder: -1 });
   g.phase = 'ready'; g.phaseT = 1.3; g.chaser = [-1, -1];
   setBanner(g.golden ? 'GOLDEN GOAL' : 'READY', 1.3);
 }
@@ -387,10 +405,27 @@ function ev(type, x, y, who) {
 
 // ================= PHYSICS =================
 function footPos(p) {
+  if (p.slideT > 0) return { x: p.x + p.slideDir * 34, y: p.y - 8, a: 0 };   // sliding: boot out in front
   const dir = p.side ? -1 : 1;
   const ph = p.kickT > 0 ? 1 - p.kickT / KICK_T : 0;
   const a = Math.sin(ph * Math.PI);
   return { x: p.x + dir * (12 + 32 * a), y: p.y - 8 - 28 * a, a };
+}
+
+// How far a slide leans the player back: 1 while sliding, easing to 0 while getting up.
+const slideLean = p => p.slideT > 0 ? 1 : p.slideRec > 0 ? p.slideRec / SLIDE_REC : 0;
+// A point `h` above the feet (the head, the body), leaned back by a slide (pivoting on the feet).
+function upright(p, h) {
+  const t = slideLean(p);
+  if (!t) return [p.x, p.y - h];
+  const a = SLIDE_TILT * t;
+  return [p.x - p.slideDir * h * Math.sin(a), p.y - h * Math.cos(a)];
+}
+// Keeper kick: where a held ball sits, and how it leaves at the keeper's arc and power.
+const gkBallPos = p => [p.x + (p.side ? -34 : 34), p.y - 50];
+function gkLaunch(p) {
+  const [x, y] = gkBallPos(p), a = p.gkAng * Math.PI / 180, sp = GK_SPEED[0] + (GK_SPEED[1] - GK_SPEED[0]) * p.gkPow;
+  return { x, y, vx: (p.side ? -1 : 1) * sp * Math.cos(a), vy: -sp * Math.sin(a), r: BALL_R, fire: 0 };
 }
 
 function collideCircle(b, cx, cy, cr, pvx, pvy, bounce) {
@@ -422,24 +457,97 @@ function touch(p) {
 function stepPlayers(dt) {
   const g = G;
   for (const p of g.p) stepPlayer(p, dt);
-  // opponents push each other apart (teammates can run through each other)
+  if (g.settings.gk || g.ball.holder >= 0) for (const p of g.p) stepKeeper(p, dt);
+  // opponents push each other apart (teammates can run through each other). A slider goes
+  // through, and a keeper holding the ball doesn't budge.
   const ps = g.p, minD = HEAD_R * 2 - 4;
   for (let a = 0; a < ps.length; a++) for (let c = a + 1; c < ps.length; c++) {
     const A = ps[a], B = ps[c];
-    if (A.side === B.side) continue;
+    if (A.side === B.side || A.slideT > 0 || B.slideT > 0) continue;
     const dx = B.x - A.x;
     if (Math.abs(dx) < minD && Math.abs(B.y - A.y) < 70) {
       const o = (minD - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1);
-      A.x = clamp(A.x - o, 28, FW - 28); B.x = clamp(B.x + o, 28, FW - 28);
+      if (A.hold) B.x = clamp(B.x + 2 * o, 28, FW - 28);
+      else if (B.hold) A.x = clamp(A.x - 2 * o, 28, FW - 28);
+      else { A.x = clamp(A.x - o, 28, FW - 28); B.x = clamp(B.x + o, 28, FW - 28); }
     }
   }
+  // slide tackles: the boot reaches an opponent who is on the ground
+  if (g.settings.slide) for (const p of ps) {
+    if (p.slideT <= 0) continue;
+    const fx = p.x + p.slideDir * 30;
+    for (const o of ps) {
+      if (o.side === p.side || o.stun > 0 || o.hold || o.y < GROUND - 34) continue;
+      if (Math.abs(o.x - fx) < 30 && (o.x - p.x) * p.slideDir > -12) {
+        o.stun = TACKLE_STUN; o.kickT = 0; o.sprinting = false; o.slideT = 0;
+        ev('tackle', o.x, o.y - 30); shake = Math.max(shake, 6);
+      }
+    }
+  }
+}
+// Keeper kick, for one player: catch, aim, charge and kick (see GK_BOX).
+function canCatch(p) {
+  const b = G.ball, dir = p.side ? -1 : 1, line = p.side ? FW - GOAL_W : GOAL_W;
+  return b.holder < 0 && b.fire <= 0 && p.stun <= 0 && p.slideT <= 0 && p.gkCD <= 0 && G.phase === 'play' &&
+    (b.x - line) * dir < GK_BOX && Math.abs(b.x - p.x) < 64 && b.y > p.y - HEAD_OFF - HEAD_R - 34 && b.y < p.y + 4;
+}
+function stepKeeper(p, dt) {
+  const g = G, b = g.ball, dir = p.side ? -1 : 1, inp = p.stun > 0 ? ZERO_IN : p.input;
+  if (!p.hold) {
+    if (inp.g && !p.gkPrev && g.settings.gk && canCatch(p)) {
+      const line = p.side ? FW - GOAL_W : GOAL_W;
+      if ((p.x - line) * dir < 8) p.x = line + dir * 8;     // step out of the goal mouth so the ball stays in play
+      Object.assign(p, { hold: 1, holdT: 0, gkAng: 40, gkPow: 0, gkUp: 1, gkCharge: 0, kickT: 0, sprinting: false });
+      p.gkPrev = inp.g || inp.k ? 1 : 0;
+      b.holder = p.i; b.vx = b.vy = 0; b.fire = 0;
+      [b.x, b.y] = gkBallPos(p);
+      touch(p); ev('catch', b.x, b.y, p.i);
+      return;
+    }
+    p.gkPrev = inp.g ? 1 : 0;
+    return;
+  }
+  if (!g.settings.gk || p.stun > 0 || g.phase !== 'play' || b.holder !== p.i) {   // let go of it
+    p.hold = 0; p.gkCharge = 0;
+    if (b.holder === p.i) { b.holder = -1; b.vx = dir * 80; b.vy = -120; }
+    return;
+  }
+  p.holdT += dt;
+  // left / right tilt the arc: towards the other goal flattens it, away raises it
+  p.gkAng = clamp(p.gkAng - (inp.r - inp.l) * dir * GK_TURN * dt, GK_ANG[0], GK_ANG[1]);
+  // a fresh press of the keeper key (or kick) starts the charge; the power sweeps up and down until you let go
+  const press = inp.g || inp.k ? 1 : 0;
+  if (press && !p.gkPrev && !p.gkCharge) { p.gkCharge = 1; p.gkPow = 0; p.gkUp = 1; }
+  p.gkPrev = press;
+  if (p.gkCharge) {
+    if (!press) { gkKick(p); return; }
+    p.gkPow += (p.gkUp ? 1 : -1) * dt / GK_SWEEP;
+    if (p.gkPow >= 1) { p.gkPow = 1; p.gkUp = 0; } else if (p.gkPow <= 0) { p.gkPow = 0; p.gkUp = 1; }
+  }
+  if (p.holdT >= GK_HOLD) { if (!p.gkCharge) p.gkPow = 0.6; gkKick(p); }
+}
+function gkKick(p) {
+  const b = G.ball, l = gkLaunch(p);
+  Object.assign(b, { x: l.x, y: l.y, vx: l.vx, vy: l.vy, fire: 0, holder: -1 });
+  p.hold = 0; p.gkCharge = 0; p.gkCD = GK_CD; p.gkAnim = 0.28; p.kickHit = true;
+  p.gkPrev = p.input && p.input.g ? 1 : 0;
+  ev('gkick', b.x, b.y, p.i); shake = Math.max(shake, 5);
 }
 // One player's movement, jump and kick swing. Online guests also run this for their own player.
 function stepPlayer(p, dt) {
   const g = G;
   const inp = p.stun > 0 ? ZERO_IN : p.input;
+  // slide tackle: a fresh press on the ground, towards where you're running (or the other goal)
+  if (g.settings.slide && inp.d && !p.prevD && p.onGround && !p.hold && p.slideT <= 0 && p.slideRec <= 0 && p.slideCD <= 0 && p.kickT <= 0) {
+    p.slideDir = inp.r !== inp.l ? (inp.r ? 1 : -1) : (p.side ? -1 : 1);
+    p.slideT = SLIDE_T; p.slideCD = SLIDE_CD; p.slideHit = false;
+    ev('slide', p.x, p.y, p.i);
+  }
+  p.prevD = inp.d ? 1 : 0;
+  // sliding, getting up, or holding the ball as keeper: no running, jumping or kicking
+  const busy = p.slideT > 0 || p.slideRec > 0 || p.hold;
   // sprint: needs a little stamina to start, then runs until the bar is empty or the key is let go
-  const moving = inp.r !== inp.l;
+  const moving = !busy && inp.r !== inp.l;
   if (g.settings.sprint && inp.s && moving && p.stam > (p.sprinting ? 0 : SPRINT_MIN)) {
     if (!p.sprinting) ev('dash', p.x, p.y, p.i);
     p.sprinting = true; p.stam = Math.max(0, p.stam - SPRINT_DRAIN * dt); p.stamWait = SPRINT_PAUSE;
@@ -447,9 +555,12 @@ function stepPlayer(p, dt) {
     p.sprinting = false;
     if (p.stamWait > 0) p.stamWait -= dt; else p.stam = Math.min(100, p.stam + SPRINT_REGEN * dt);
   }
-  p.vx = (inp.r - inp.l) * MOVE * p.speedMul * (p.sprinting ? SPRINT_MUL : 1);
+  if (p.slideT > 0) p.vx = p.slideDir * p.speedMul * (SLIDE_V_END + (SLIDE_V - SLIDE_V_END) * p.slideT / SLIDE_T);
+  else if (busy) p.vx = 0;
+  else p.vx = (inp.r - inp.l) * MOVE * p.speedMul * (p.sprinting ? SPRINT_MUL : 1);
   const jv = JUMP * Math.sqrt(JUMP_H[g.settings.jump] || 1);
-  if (inp.j && p.onGround) { p.vy = -jv; p.onGround = false; ev('jump', p.x, p.y, p.i); }
+  if (busy) { /* no jumps */ }
+  else if (inp.j && p.onGround) { p.vy = -jv; p.onGround = false; ev('jump', p.x, p.y, p.i); }
   else if (g.settings.dbl && inp.j && !p.prevJ && !p.onGround && p.airJumps < 1) {   // double jump: a fresh press in the air
     p.vy = -jv * DOUBLE_JUMP; p.airJumps++; ev('jump', p.x, p.y, p.i);
   }
@@ -464,9 +575,14 @@ function stepPlayer(p, dt) {
     p.y = GOAL_TOP + BAR + HEAD_OFF + HEAD_R; p.vy = 0;
   }
   p.x = clamp(p.x, 28, FW - 28);
-  if (inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y, p.i); }
+  if (!busy && inp.k && !p.prevK && p.kickT <= 0) { p.kickT = KICK_T; p.kickHit = false; ev('swing', p.x, p.y, p.i); }
   p.prevK = inp.k;
   if (p.kickT > 0) p.kickT = Math.max(0, p.kickT - dt);
+  if (p.slideT > 0) { p.slideT -= dt; if (p.slideT <= 0) { p.slideT = 0; p.slideRec = SLIDE_REC; } }
+  else if (p.slideRec > 0) p.slideRec = Math.max(0, p.slideRec - dt);
+  if (p.slideCD > 0) p.slideCD -= dt;
+  if (p.gkCD > 0) p.gkCD -= dt;
+  if (p.gkAnim > 0) p.gkAnim -= dt;
   if (p.stun > 0) p.stun -= dt;
   if (p.touchCD > 0) p.touchCD -= dt;
   if (g.phase === 'play') p.meter = Math.min(100, p.meter + dt * 2.5);
@@ -474,6 +590,11 @@ function stepPlayer(p, dt) {
 
 function stepBall(dt) {
   const g = G, b = g.ball;
+  if (b.holder >= 0) {               // in a keeper's hands: nobody else can touch it
+    const h = g.p.find(q => q.i === b.holder);
+    if (h && h.hold) { [b.x, b.y] = gkBallPos(h); b.vx = b.vy = 0; b.fire = 0; return; }
+    b.holder = -1;
+  }
   b.vy += BALL_GRAV * dt;
   if (b.fire <= 0) { const drag = 1 - AIR_DRAG * dt; b.vx *= drag; b.vy *= drag; }
   b.x += b.vx * dt; b.y += b.vy * dt;
@@ -501,6 +622,13 @@ function stepBall(dt) {
         p.stun = 1.1; b.fire = 0; ev('stun', p.x, p.y - HEAD_OFF); shake = 10;
       }
     };
+    // a slide's boot pokes the ball on along the ground
+    if (p.slideT > 0 && !p.slideHit && Math.hypot(b.x - f.x, b.y - f.y) < b.r + FOOT_R + 12) {
+      p.slideHit = true;
+      b.vx = p.slideDir * 430 + p.vx * 0.25; b.vy = Math.min(b.vy, -170);
+      ev('kick', b.x, b.y); touch(p);
+      continue;
+    }
     // active kick
     if (f.a > 0.25 && !p.kickHit && Math.hypot(b.x - f.x, b.y - f.y) < b.r + FOOT_R + 12) {
       p.kickHit = true;
@@ -513,7 +641,8 @@ function stepBall(dt) {
       b.vy = lift + Math.min(0, p.vy * 0.3);
       continue;
     }
-    let h = collideCircle(b, p.x, p.y - HEAD_OFF, HEAD_R, p.vx, p.vy, 0.75);
+    const [hx, hy] = upright(p, HEAD_OFF), [bx, by] = upright(p, 33);
+    let h = collideCircle(b, hx, hy, HEAD_R, p.vx, p.vy, 0.75);
     if (h) {
       hitFire();
       if (h.ny < -0.3) {
@@ -525,7 +654,7 @@ function stepBall(dt) {
       if (h.vn < -150) ev('head', b.x, b.y);
       touch(p);
     }
-    h = collideCircle(b, p.x, p.y - 33, BODY_R, p.vx, p.vy, 0.5);
+    h = collideCircle(b, bx, by, BODY_R, p.vx, p.vy, 0.5);
     if (h) { hitFire(); touch(p); }
     if (collideCircle(b, f.x, f.y, FOOT_R, p.vx, p.vy, 0.45)) touch(p);
   }
@@ -901,16 +1030,16 @@ function salTry(p, at) {
 
 // ================= INPUT =================
 // Keys and controller buttons are set on the Controls screen and kept in this browser.
-// Every input is still on/off (left, right, jump, kick, sprint), so replays, online play and
-// the CPU training data work the same whatever is used to play.
-const ACTIONS = [['l', 'Move left'], ['r', 'Move right'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint']];
+// Every input is still on/off (left, right, jump, kick, sprint, slide, keeper), so replays, online
+// play and the CPU training data work the same whatever is used to play.
+const ACTIONS = [['l', 'Move left'], ['r', 'Move right'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint'], ['d', 'Slide tackle'], ['g', 'Keeper catch / kick']];
 const KB_DEFAULT = {
-  '1': { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'] },
-  '2': { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'] }
+  '1': { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], k: ['Space', 'KeyS'], s: ['ShiftLeft', 'KeyE'], d: ['KeyQ'], g: ['KeyF'] },
+  '2': { l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], k: ['ArrowDown', 'Enter', 'NumpadEnter'], s: ['ShiftRight', 'Slash', 'Numpad0'], d: ['Period', 'Numpad1'], g: ['Quote', 'Numpad2'] }
 };
 // Buttons in the browser's standard layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back,
 // 9 Start, 10/11 stick presses, 12–15 d-pad up/down/left/right.
-const PAD_DEFAULT = { l: [14], r: [15], j: [0, 12], k: [2, 7], s: [5, 6], pause: [9] };
+const PAD_DEFAULT = { l: [14], r: [15], j: [0, 12], k: [2, 7], s: [5, 6], d: [1], g: [3], pause: [9] };
 const PAD_ACTIONS = [...ACTIONS, ['pause', 'Pause / settings']];
 const SLOTS = 3;                // keys or buttons per action
 // Keys the game keeps for itself: menu, match settings and emotes.
@@ -949,8 +1078,8 @@ try { controls = sanitizeControls(JSON.parse(localStorage.getItem('bhk-controls'
 function saveControls() { try { localStorage.setItem('bhk-controls', JSON.stringify(controls)); } catch (e) {} }
 let SET1 = controls.kb['1'], SET2 = controls.kb['2'];
 const held = list => +list.some(k => keys[k]);
-const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s) });
-const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s });
+const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s), d: held(s.d), g: held(s.g) });
+const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s, d: a.d | b.d, g: a.g | b.g });
 // What player 1 or 2 is pressing, on the keyboard or a controller.
 const readP = set => union(readSet(set === '1' ? SET1 : SET2), pads.st[set]);
 const readAll = () => union(readP('1'), readP('2'));
@@ -1059,9 +1188,52 @@ function gatherInputs(dt) {
     const c = p.ctrl;
     if (c.type === 'key') p.input = mode === 'tas' ? tasKeys() : c.set === '1' ? s1 : c.set === '2' ? s2 : union(s1, s2);
     else if (c.type === 'remote') { const g = net.room && net.room.guests.get(c.id); p.input = g ? g.input : ZERO_IN; }
-    else if (p.diff === SALVADOR) salThink(p, dt);
-    else aiThink(p, dt);
+    else { if (p.diff === SALVADOR) salThink(p, dt); else aiThink(p, dt); botExtras(p); }
   }
+}
+// Bots use the slide tackle and the keeper kick when the host turns them on.
+function botExtras(p) {
+  const g = G, s = g.settings;
+  if (!s.slide && !s.gk && !p.hold) return;
+  const b = g.ball, dir = p.side ? -1 : 1, inp = p.input = { ...p.input, d: 0, g: 0 };
+  if (p.hold) {
+    // pick an arc and a power once, tilt to the arc, then charge to the power and let go
+    if (!p.aiGk) p.aiGk = gkPlan(p);
+    const t = p.aiGk, da = t.ang - p.gkAng;
+    inp.l = inp.r = inp.j = inp.k = inp.s = 0;
+    if (!p.gkCharge && Math.abs(da) > 2) { if ((da > 0 ? -dir : dir) > 0) inp.r = 1; else inp.l = 1; }
+    else if (p.gkCharge) inp.g = p.gkUp && p.gkPow < t.pow ? 1 : 0;
+    else if (p.holdT > [1.3, 0.8, 0.5, 0.3, 0.3][p.diff]) inp.g = p.gkPrev ? 0 : 1;
+    return;
+  }
+  p.aiGk = null;
+  if (s.gk && canCatch(p) && rand() < [0.02, 0.06, 0.2, 1, 1][p.diff]) { inp.g = p.gkPrev ? 0 : 1; return; }
+  // slide at an opponent coming at me with the ball at his feet (never towards my own goal)
+  if (s.slide && p.diff > 0 && p.onGround && p.slideT <= 0 && p.slideRec <= 0 && p.slideCD <= 0 && p.kickT <= 0 && p.stun <= 0) {
+    for (const o of g.p) {
+      if (o.side === p.side || o.stun > 0 || o.hold || o.y < GROUND - 20) continue;
+      const dx = (o.x - p.x) * dir;
+      if (dx > 40 && dx < 125 && Math.abs(b.x - o.x) < 55 && b.y > GROUND - 70 && rand() < [0, 0.012, 0.03, 0.05, 0.05][p.diff]) {
+        inp.d = 1; inp.l = dir < 0 ? 1 : 0; inp.r = dir > 0 ? 1 : 0;
+        break;
+      }
+    }
+  }
+}
+// A bot keeper's kick. Easy and Normal pick a random arc and power. Hard and up try a few and take
+// the one that ends furthest up the field (or in the goal).
+function gkPlan(p) {
+  if (p.diff < 2) return { ang: 22 + rand() * 38, pow: 0.55 + rand() * 0.4 };
+  const dir = p.side ? -1 : 1, save = [p.gkAng, p.gkPow];
+  let best = null, bv = -Infinity;
+  for (const ang of [15, 25, 35, 45, 55]) for (const pow of [0.5, 0.65, 0.8, 0.95]) {
+    p.gkAng = ang; p.gkPow = pow;
+    const r = predictBall(gkLaunch(p), 2.5), end = r.pts[r.pts.length - 1] || [p.x, 0];
+    const v = r.goal === 1 - p.side ? 1e4 : r.goal === p.side ? -1e4 : (end[0] - p.x) * dir;
+    if (v > bv + 1) { bv = v; best = { ang, pow }; }
+  }
+  [p.gkAng, p.gkPow] = save;
+  return best;
 }
 
 // ================= NETWORK =================
@@ -1274,7 +1446,7 @@ function hostReceive(d, id, ch) {
   g.lastRx = performance.now();
   if (d.t === 'i' && d.k && typeof d.k === 'object') {
     if (typeof d.q === 'number') { if (d.q <= g.lastInSeq) return; g.lastInSeq = d.q; }   // late or out of order
-    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0, s: d.k.s ? 1 : 0 };
+    g.input = { l: d.k.l ? 1 : 0, r: d.k.r ? 1 : 0, j: d.k.j ? 1 : 0, k: d.k.k ? 1 : 0, s: d.k.s ? 1 : 0, d: d.k.d ? 1 : 0, g: d.k.g ? 1 : 0 };
   } else if (d.t === 'pi') { if (typeof d.c === 'number') hostSendTo(g, { t: 'po', c: d.c }); }
   else if (d.t === 'po') { if (typeof d.c === 'number') g.rtt = smoothRtt(g.rtt, d.c); }
   else if (d.t === 'e' && G && net.phase === 'match') {
@@ -1338,7 +1510,7 @@ function hostSetOption(key, val) {
   rosterChanged();
   renderLive();
 }
-const liveNotice = (k, v) => k === 'jump' ? `Jump height: ${JUMP_NAMES[v]}` : `${k === 'dbl' ? 'Double jump' : 'Sprint'} ${v ? 'on' : 'off'}`;
+const liveNotice = (k, v) => k === 'jump' ? `Jump height: ${JUMP_NAMES[v]}` : `${{ dbl: 'Double jump', slide: 'Slide tackle', gk: 'Keeper kick' }[k] || 'Sprint'} ${v ? 'on' : 'off'}`;
 function hostStartMatch() {
   const r = net.room;
   if (!r || !r.ready) return;
@@ -1485,7 +1657,7 @@ function guestSnap(d) {
   if (justArrived && Array.isArray(d.ev)) for (const e of d.ev) if (Array.isArray(e) && e[0] > net.lastEvId) net.lastEvId = e[0];
   if (G.matchId !== sm.matchId) { resetSmoothing(); sm.matchId = G.matchId; }
   const me = myPredicted(), saved = me && { x: me.x, y: me.y, vx: me.vx, vy: me.vy, kickT: me.kickT,
-    stam: me.stam, sprinting: me.sprinting, stamWait: me.stamWait };
+    stam: me.stam, sprinting: me.sprinting, stamWait: me.stamWait, slideT: me.slideT, slideDir: me.slideDir, slideRec: me.slideRec };
   applySnap(d);
   if (me) Object.assign(me, saved);            // own player: keep the prediction, correct it below
   bufferSnap(d);
@@ -1598,9 +1770,10 @@ function leaveOnline(msg) { toMenu(); if (msg) $('menuSub').textContent = msg; }
 const r1 = v => Math.round(v * 10) / 10;
 function snap() {
   const g = G, b = g.ball;
-  return { t: 's', q: ++net.snapSeq, m: g.matchId, ht: Math.round(performance.now()), b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner],
+  return { t: 's', q: ++net.snapSeq, m: g.matchId, ht: Math.round(performance.now()), b: [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.fire), r1(b.spin), b.fireOwner, b.holder],
     p: g.p.map(p => [r1(p.x), r1(p.y), r1(p.kickT * 1000) / 1000, r1(p.meter), p.emote, r1(p.emoteT), r1(p.stun), r1(p.vx), r1(p.vy),
-      Math.round(p.stam), p.sprinting ? 1 : 0]),
+      Math.round(p.stam), p.sprinting ? 1 : 0,
+      Math.round(p.slideT * 1000), p.slideDir, Math.round(p.slideRec * 1000), p.hold, Math.round(p.gkAng), Math.round(p.gkPow * 100), r1(p.holdT), p.gkCharge]),
     s: g.score, tm: r1(g.time), ph: g.phase, gd: g.golden, bn: g.banner, bt: r1(g.bannerT), w: g.winner,
     // Every event from the last half second, each with an id. A lost snapshot can't drop a
     // sound or goal effect, and guests play each id only once.
@@ -1608,12 +1781,16 @@ function snap() {
 }
 function applySnap(d) {
   const g = G, b = g.ball;
-  if (Array.isArray(d.b)) [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b;
+  if (Array.isArray(d.b)) { [b.x, b.y, b.vx, b.vy, b.fire, b.spin, b.fireOwner] = d.b; b.holder = typeof d.b[7] === 'number' ? d.b[7] : -1; }
   d.p.forEach((a, i) => {
     const p = g.p[i];
     if (!p || !Array.isArray(a)) return;
     [p.x, p.y, p.kickT, p.meter, p.emote, p.emoteT, p.stun, p.vx, p.vy] = a;
     p.stam = typeof a[9] === 'number' ? a[9] : 100; p.sprinting = !!a[10];
+    if (a.length > 18) {
+      p.slideT = a[11] / 1000; p.slideDir = a[12] < 0 ? -1 : 1; p.slideRec = a[13] / 1000;
+      p.hold = a[14] ? 1 : 0; p.gkAng = a[15]; p.gkPow = a[16] / 100; p.holdT = a[17]; p.gkCharge = a[18] ? 1 : 0;
+    }
   });
   if (Array.isArray(d.s)) g.score = d.s;
   g.time = d.tm; g.phase = d.ph; g.golden = d.gd; g.banner = d.bn; g.bannerT = d.bt; g.winner = d.w;
@@ -1621,7 +1798,7 @@ function applySnap(d) {
     if (Array.isArray(e) && typeof e[0] === 'number' && e[0] > net.lastEvId) {
       net.lastEvId = e[0];
       // own jump/swing: already played by the prediction
-      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing' || e[1] === 'dash') && myPredicted()) continue;
+      if (e[4] === net.mySlot && (e[1] === 'jump' || e[1] === 'swing' || e[1] === 'dash' || e[1] === 'slide') && myPredicted()) continue;
       playEvent(e.slice(1));
     }
   }
@@ -1667,6 +1844,10 @@ const SFX = {
   stun: () => { tone(900, 0.4, 'triangle', 0.12, 300); },
   pop: () => tone(700, 0.08, 'sine', 0.1, 1100),
   dash: () => { noise(0.16, 0.05, 1400, 0.6, 0.02); tone(220, 0.1, 'sine', 0.03, 420); },
+  slide: () => { noise(0.35, 0.12, 700, 0.5, 0.05); },
+  tackle: () => { tone(160, 0.18, 'square', 0.12, 70); noise(0.12, 0.25, 1200); },
+  catch: () => { tone(420, 0.08, 'triangle', 0.18, 300); noise(0.05, 0.15, 2500); },
+  gkick: () => { tone(110, 0.25, 'sine', 0.4, 50); noise(0.12, 0.35, 1500, 0.6); },
   end: () => { tone(2100, 0.25, 'sine', 0.12); tone(2100, 0.25, 'sine', 0.12, 0, 0.3); tone(2100, 0.6, 'sine', 0.12, 0, 0.6); }
 };
 
@@ -1680,6 +1861,10 @@ function playEvent([type, x, y]) {
   if (type === 'bounce') burst(x, y + 12, 4, ['#c9b48a'], 90);
   if (type === 'dash') burst(x, y - 4, 8, ['#e8e2cf', '#c9b48a'], 120);
   if (type === 'stun') burst(x, y, 14, ['#ffd23f', '#fff'], 220);
+  if (type === 'slide') burst(x, y - 4, 10, ['#e8e2cf', '#c9b48a'], 150);
+  if (type === 'tackle') { burst(x, y, 14, ['#ffd23f', '#e8e2cf', '#fff'], 240); padRumble(0.7, 200); }
+  if (type === 'catch') burst(x, y, 8, ['#fff', '#7cffb2'], 120);
+  if (type === 'gkick') { burst(x, y, 16, ['#fff', '#7cffb2', '#ffd23f'], 280); padRumble(0.5, 140); }
   if (type === 'fire') padRumble(0.6, 160);
   if (type === 'stun') padRumble(0.8, 260);
   if (type === 'goal') padRumble(1, 450);
@@ -1858,8 +2043,14 @@ function drawHair(L) {
 function isMine(p) { return net.role === 'guest' ? p.i === net.mySlot : p.ctrl.type === 'key'; }
 
 function drawPlayer(p) {
-  const T = TEAM[p.side], L = p.look, dir = p.side ? -1 : 1, b = G.ball;
-  const hx = p.x, hy = p.y - HEAD_OFF, f = footPos(p);
+  const T = TEAM[p.side], L = p.look, lean = slideLean(p) * SLIDE_TILT, dir = lean ? p.slideDir : p.side ? -1 : 1, b = G.ball;
+  const hx = p.x, hy = p.y - HEAD_OFF;
+  let f = footPos(p);
+  if (p.gkAnim > 0) f = { x: p.x + dir * 40, y: p.y - 34, a: 1 };            // keeper kick: the leg swung up
+  if (lean) {   // the figure is drawn leaning back (rotated about the feet): put the boot in that frame
+    const c = Math.cos(lean * p.slideDir), s = Math.sin(lean * p.slideDir), dx = f.x - p.x, dy = f.y - p.y;
+    f = { x: p.x + dx * c - dy * s, y: p.y + dx * s + dy * c, a: p.slideT > 0 ? 0.9 : f.a };
+  }
   // sprint: speed lines trailing behind
   if (p.sprinting && Math.abs(p.vx) > 1) {
     const back = -Math.sign(p.vx);
@@ -1871,7 +2062,13 @@ function drawPlayer(p) {
   }
   // shadow
   const sh = clamp(1 - (GROUND - p.y) / 300, 0.3, 1);
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 3, 30 * sh, 7 * sh, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x - (lean ? p.slideDir * 26 : 0), GROUND + 3, (30 + (lean ? 18 : 0)) * sh, 7 * sh, 0, 0, 7); ctx.fill();
+  if (p.slideT > 0) {   // dust kicked up by a slide
+    ctx.fillStyle = 'rgba(232,226,207,.5)';
+    for (let k = 0; k < 3; k++) { const r = 5 + ((timeNow * 40 + k * 9) % 9); ctx.beginPath(); ctx.arc(p.x + p.slideDir * (20 - k * 16), GROUND - 4 - k * 3, r, 0, 7); ctx.fill(); }
+  }
+  ctx.save();
+  if (lean) { ctx.translate(p.x, p.y); ctx.rotate(-lean * p.slideDir); ctx.translate(-p.x, -p.y); }
   // back leg
   ctx.strokeStyle = L.skin; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(p.x - dir * 6, p.y - 16); ctx.lineTo(p.x - dir * 8, p.y - 6); ctx.stroke();
@@ -1937,6 +2134,7 @@ function drawPlayer(p) {
     ctx.strokeStyle = `rgba(255,170,0,${0.5 + 0.4 * Math.sin(timeNow * 10)})`; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(hx, hy, HEAD_R + 6, 0, 7); ctx.stroke();
   }
+  ctx.restore();   // end of the (maybe leaning) figure
   // name, power bar and "this is you" marker (team games and online)
   const tagged = G.n > 1 || mode === 'online';
   if (tagged) {
@@ -1966,6 +2164,38 @@ function drawPlayer(p) {
     ctx.font = '30px Segoe UI Emoji, Apple Color Emoji, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(EMOJI[p.emote], 0, 0); ctx.restore(); ctx.textBaseline = 'alphabetic';
   }
+}
+
+// A keeper holding the ball: gloves on it, the arc arrow, the power gauge and the time left.
+// The dotted landing line shows on the keeper's own screen (and in local and vs-CPU games).
+function drawKeeper(p) {
+  const b = G.ball, dir = p.side ? -1 : 1, T = TEAM[p.side];
+  ctx.fillStyle = '#f4f4f4'; ctx.strokeStyle = T.dark; ctx.lineWidth = 2;
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(b.x - dir * 4, b.y + s * 11, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (mode === 'replay' || typeof p.gkAng !== 'number') return;
+  const a = p.gkAng * Math.PI / 180, ux = dir * Math.cos(a), uy = -Math.sin(a);
+  if (isMine(p) || mode === 'local' || mode === 'tas') {
+    const res = predictBall(gkLaunch(p), 2.4);
+    drawPath(res, p.gkCharge ? '#7cffb2' : 'rgba(124,255,178,.55)', true);
+    const end = res.pts[res.pts.length - 1];
+    if (end && res.goal < 0) { ctx.strokeStyle = '#7cffb2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(end[0], GROUND + 2, 12, 4, 0, 0, 7); ctx.stroke(); }
+  }
+  // arrow: its length grows with the power
+  const len = 34 + 46 * (p.gkCharge ? p.gkPow : 0.35), x0 = b.x + ux * 18, y0 = b.y + uy * 18, x1 = x0 + ux * len, y1 = y0 + uy * len;
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.strokeStyle = p.gkCharge ? `hsl(${120 - 120 * p.gkPow},90%,58%)` : '#fff'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle; ctx.beginPath();
+  ctx.moveTo(x1 + ux * 10, y1 + uy * 10); ctx.lineTo(x1 - uy * 7, y1 + ux * 7); ctx.lineTo(x1 + uy * 7, y1 - ux * 7); ctx.fill();
+  // power gauge and the time left before it kicks itself
+  const gx = p.x - dir * 44, gy = p.y - 118;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; rrect(gx - 6, gy, 12, 64, 4); ctx.fill();
+  const ph = 60 * p.gkPow;
+  ctx.fillStyle = `hsl(${120 - 120 * p.gkPow},90%,55%)`; ctx.fillRect(gx - 4, gy + 62 - ph, 8, ph);
+  const left = clamp(1 - p.holdT / GK_HOLD, 0, 1);
+  ctx.strokeStyle = left < 0.3 ? '#ff4757' : '#ffd23f'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(gx, gy - 12, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
 }
 
 function drawBall() {
@@ -2124,6 +2354,7 @@ function render() {
     for (const p of G.p) if (!isMine(p)) drawPlayer(p);
     for (const p of G.p) if (isMine(p)) drawPlayer(p);
     drawBall();
+    for (const p of G.p) if (p.hold) drawKeeper(p);
   }
   drawGoalFront(0, fw); drawGoalFront(1, fw);
   if (G) {
@@ -2201,13 +2432,14 @@ function recStart() {
   if (!me) return;
   rec = { me: me.i, cpu: 1 - me.i, steps: 0, playSteps: 0, keys: [], state: [], goals: [], started: new Date().toISOString() };
 }
-const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0);
+const recFlags = p => (p.onGround ? 1 : 0) | (p.kickT > 0 ? 2 : 0) | (p.stun > 0 ? 4 : 0) | (p.airJumps << 3) | (p.sprinting ? 16 : 0) |
+  (p.slideT > 0 ? 32 : 0) | (p.hold ? 64 : 0);
 const recPl = p => [p.x, p.y, p.vx, p.vy, recFlags(p), p.meter, p.stam, p.kickT * 1000];
 // After every physics step.
 function recStep() {
   if (!rec || !G) return;
   const g = G, me = g.p[rec.me], cpu = g.p[rec.cpu], k = me.input;
-  rec.keys.push(k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4);
+  rec.keys.push(packKeys(k));
   if (rec.steps % 2 === 0) {
     const b = g.ball;
     for (const v of [b.x, b.y, b.vx, b.vy, b.fire > 0 ? 1 : 0, ...recPl(me), ...recPl(cpu), REC_PHASES.indexOf(g.phase), g.time * 10])
@@ -2234,8 +2466,8 @@ function recFinish() {
 async function recDownload() {
   const all = await recAll();
   const file = { format: 'bighead-kickoff-recordings', v: REC_V,
-    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16 },
-    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16 }, matches: all };
+    keyBits: { left: 1, right: 2, jump: 4, kick: 8, sprint: 16, slide: 32, keeper: 64 },
+    flagBits: { onGround: 1, kicking: 2, stunned: 4, airJumps: 8, sprinting: 16, sliding: 32, holdingBall: 64 }, matches: all };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
   a.download = `bighead-plays-${new Date().toISOString().slice(0, 10)}.json`;
@@ -2274,9 +2506,12 @@ const RP_V = 1, RP_HZ = 30, RP_KEEP = 20, RP_MIN = 10;
 const RP_GF = 7;    // per frame: score blue, score red, clock x10, phase, golden goal, banner, banner time x100
 const RP_BF = 6;    // ball: x, y, vx, vy, fire x100, spin x1000
 const RP_PF = 11;   // per player: x, y, vx, vy, kick ms, flags, power, stamina, emote+1, emote time x10, keys
+// flags: 1 on the ground, 2 stunned, 4 sprinting, 8 sliding, 16 holding the ball (keeper)
 const RP_PHASES = ['ready', 'play', 'goal', 'over'];
 const RP_BANNERS = ['', 'READY', 'GO!', 'GOAL!', 'GOLDEN GOAL', 'FULL TIME'];
-const RP_KEYS = [['l', 1, '◀'], ['r', 2, '▶'], ['j', 4, '▲'], ['k', 8, 'K'], ['s', 16, '⇧']];
+const RP_KEYS = [['l', 1, '◀'], ['r', 2, '▶'], ['j', 4, '▲'], ['k', 8, 'K'], ['s', 16, '⇧'], ['d', 32, '↘', 'slide'], ['g', 64, 'GK', 'gk']];
+// The key caps to show: slide and keeper only when the match has them on.
+const capKeys = () => RP_KEYS.filter(k => !k[3] || (G && G.settings[k[3]]));
 let rp = null;                        // the match being recorded
 let lastReplay = null;                // the last saved replay (for "Watch replay" on the full-time screen)
 
@@ -2320,13 +2555,14 @@ function rpStart() {
 }
 // Keys a player held. On a computer that runs the match they're known; a guest works them out.
 function rpKeysOf(p) {
-  if (!rp.guest) { const k = p.input || ZERO_IN; return k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4; }
+  if (!rp.guest) return packKeys(p.input || ZERO_IN);
   const dir = p.side ? -1 : 1;
   let k = 0;
   if (p.vx < -20) k |= 1; else if (p.vx > 20) k |= 2;
   if (p.vy < -JUMP * 0.5 && (p.rpVy === undefined || p.vy < p.rpVy - 150)) k |= 4;   // a jump just started
   if (p.kickT > KICK_T - 0.06) k |= 8;
   if (p.sprinting) k |= 16;
+  if (p.slideT > SLIDE_T - 0.06) k |= 32;
   p.rpVy = p.vy;
   return k;
 }
@@ -2343,7 +2579,7 @@ function rpStep(dt) {
   d.push(g.score[0], g.score[1], g.time * 10, RP_PHASES.indexOf(g.phase), g.golden ? 1 : 0, bi, Math.max(0, g.bannerT) * 100,
     b.x, b.y, b.vx, b.vy, Math.max(0, b.fire) * 100, (b.spin % (Math.PI * 2)) * 1000);
   for (const p of g.p) {
-    d.push(p.x, p.y, p.vx, p.vy, p.kickT * 1000, (p.onGround ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.sprinting ? 4 : 0),
+    d.push(p.x, p.y, p.vx, p.vy, p.kickT * 1000, (p.onGround ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.slideT > 0 ? 8 : 0) | (p.hold ? 16 : 0),
       p.meter, p.stam, (p.emoteT > 0 ? p.emote + 1 : 0), Math.max(0, p.emoteT) * 10, rp.acc[p.i]);
     rp.acc[p.i] = 0;
   }
@@ -2384,10 +2620,11 @@ function rvOpen(m) {
   FW = m.fieldW; world = getWorld(FW);
   const n = m.n;
   G = { settings: { ...DEFAULTS, ...m.settings }, n, matchId: 0, events: [], winner: -1, chaser: [-1, -1],
-    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0 },
+    ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0, holder: -1 },
     p: m.players.map((q, i) => {
       const team = q.side, k = q.slot;
       return { i, side: team, slot: k, x: 0, y: GROUND, vx: 0, vy: 0, onGround: true, kickT: 0, meter: 0, stam: 100, stun: 0,
+        slideT: 0, slideDir: 1, slideRec: 0, hold: 0, gkAnim: 0,
         sprinting: false, emote: -1, emoteT: 0, keys: 0, name: q.name, ctrl: { type: q.local ? 'key' : 'ai' },
         look: LOOKS[team][k % LOOKS[team].length], num: NUMBERS[team][k % NUMBERS[team].length] };
     }),
@@ -2421,6 +2658,7 @@ function rvApply() {
     const o = RP_GF + RP_BF + i * RP_PF, fl = rvAt(f0, o + 5);
     p.x = lerp(o, 200); p.y = lerp(o + 1, 200); p.vx = rvAt(f0, o + 2); p.vy = rvAt(f0, o + 3);
     p.kickT = lerp(o + 4, 300) / 1000; p.onGround = !!(fl & 1); p.stun = fl & 2 ? 1 : 0; p.sprinting = !!(fl & 4);
+    p.slideT = fl & 8 ? 1 : 0; if (p.slideT) p.slideDir = p.vx < 0 ? -1 : 1; p.hold = fl & 16 ? 1 : 0;
     p.meter = rvAt(f0, o + 6); p.stam = rvAt(f0, o + 7); p.emote = rvAt(f0, o + 8) - 1; p.emoteT = lerp(o + 9, 20) / 10;
     p.keys = rvAt(f0, o + 10);
   });
@@ -2613,13 +2851,17 @@ function rvDrawWorld() {
     ctx.globalAlpha = 1;
   }
 }
-function drawKeyCaps(x, y, bits, s = 1) {
-  RP_KEYS.forEach(([, bit, label], i) => {
+// Returns the x where the caps end. maxW: shrink them to fit that width.
+function drawKeyCaps(x, y, bits, s = 1, maxW = Infinity) {
+  const list = capKeys();
+  s = Math.min(s, maxW / (list.length * 21));
+  list.forEach(([, bit, label], i) => {
     const on = bits & bit, kx = x + i * 21 * s;
     ctx.fillStyle = on ? '#ffd23f' : 'rgba(255,255,255,.16)'; rrect(kx, y, 18 * s, 18 * s, 4 * s); ctx.fill();
     ctx.fillStyle = on ? '#2a1a00' : 'rgba(255,255,255,.55)';
-    ctx.font = `800 ${11 * s}px Segoe UI`; ctx.textAlign = 'center'; ctx.fillText(label, kx + 9 * s, y + 13 * s);
+    ctx.font = `800 ${(label.length > 1 ? 8 : 11) * s}px Segoe UI`; ctx.textAlign = 'center'; ctx.fillText(label, kx + 9 * s, y + 13 * s);
   });
+  return x + list.length * 21 * s;
 }
 function rvDrawScreen() {
   if (!rv.m) return;
@@ -2632,7 +2874,7 @@ function rvDrawScreen() {
   if (!rv.show.keys) return;
   // keys held by each player
   const rows = G.p.length, top = 46;
-  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(8, top - 8, 214, rows * 22 + 10, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(8, top - 8, 110 + capKeys().length * 20, rows * 22 + 10, 10); ctx.fill();
   G.p.forEach((p, i) => {
     const y = top + i * 22;
     ctx.fillStyle = TEAM[p.side].main; ctx.beginPath(); ctx.arc(20, y + 9, 5, 0, 7); ctx.fill();
@@ -2826,7 +3068,8 @@ const TAS_LATCH = [['l', '◀', 'Left'], ['r', '▶', 'Right'], ['j', '▲', 'Ju
 const tas = { states: [], inps: [], evs: [], base: 0, c: 0, playing: false, speed: 0.5, acc: 0, pdt: 0,
   latch: { ...ZERO_IN }, force: null, follow: false, slots: [null, null, null, null], ver: 0,
   show: { path: true, kick: true, ghosts: true, info: true }, pred: null, predKey: '', barKey: '' };
-const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4;
+const packKeys = k => k.l | k.r << 1 | k.j << 2 | k.k << 3 | k.s << 4 | (k.d | 0) << 5 | (k.g | 0) << 6;
+const unpackKeys = k => ({ l: k & 1, r: k >> 1 & 1, j: k >> 2 & 1, k: k >> 3 & 1, s: k >> 4 & 1, d: k >> 5 & 1, g: k >> 6 & 1 });
 const tasClone = g => structuredClone(g);
 const tasLive = () => union(union(readSet(SET1), union(pads.st['1'], pads.st['2'])), tas.latch);   // player 1's keys, any controller, plus latched ones
 const tasKeys = () => tas.force || tasLive();
@@ -2938,7 +3181,7 @@ function tasValidState(g) {
 }
 function tasValidPart(s) {
   return s && Number.isInteger(s.base) && s.base >= 0 && typeof s.inps === 'string' && s.inps.length <= TAS_KEEP + 600 &&
-    /^[0-O]*$/.test(s.inps) && tasValidState(s.start);
+    /^[0-\u00af]*$/.test(s.inps) && tasValidState(s.start);
 }
 // Plays a part's frames again from its first state: the timeline (states, keys and sounds).
 function tasRebuild(s) {
@@ -2947,7 +3190,7 @@ function tasRebuild(s) {
   try {
     for (const ch of s.inps) {
       const k = ch.charCodeAt(0) - 48;
-      tas.force = { l: k & 1, r: k >> 1 & 1, j: k >> 2 & 1, k: k >> 3 & 1, s: k >> 4 & 1 };
+      tas.force = unpackKeys(k);
       for (let i = 0; i < TAS_STEPS; i++) { gatherInputs(STEP); update(STEP); }
       inps.push(k); evs.push(G.events); G.events = []; states.push(tasClone(G));
     }
@@ -3147,8 +3390,8 @@ function tasDrawScreen() {
   // keys held this frame
   let y = top + 8 + rows.length * 15;
   ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText('YOU', 16, y + 13);
-  if (me) drawKeyCaps(40, y, packKeys(tasLive()), 0.85);
-  if (op) { ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left'; ctx.fillText('CPU', 150, y + 13); drawKeyCaps(174, y, packKeys(op.input || ZERO_IN), 0.85); }
+  if (me) drawKeyCaps(40, y, packKeys(tasLive()), 0.85, 104);
+  if (op) { ctx.font = '700 10px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.textAlign = 'left'; ctx.fillText('CPU', 150, y + 13); drawKeyCaps(174, y, packKeys(op.input || ZERO_IN), 0.85, 100); }
   if (nxt.length) {
     ctx.font = '700 11px Segoe UI'; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'left';
     let txt = 'next: ' + nxt.join(' · ');
@@ -3471,11 +3714,12 @@ function ctlDrawTester() {
   x.beginPath(); x.arc(cx + clamp(ax, -1, 1) * R, cy + clamp(ay, -1, 1) * R, 8, 0, Math.PI * 2); x.fill();
   const st = gp ? pads.st[padSetOf(0)] : ZERO_IN;
   x.font = '700 14px Segoe UI, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  [['l', '◀'], ['r', '▶'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint']].forEach(([k, t], i) => {
-    const bx = 130 + (i % 3) * 66, by = 22 + Math.floor(i / 3) * 40;
+  x.font = '700 12px Segoe UI, system-ui, sans-serif';
+  [['l', '◀'], ['r', '▶'], ['j', 'Jump'], ['k', 'Kick'], ['s', 'Sprint'], ['d', 'Slide'], ['g', 'Keeper']].forEach(([k, t], i) => {
+    const bx = 130 + (i % 4) * 50, by = 18 + Math.floor(i / 4) * 38;
     x.fillStyle = st[k] ? '#1fb86b' : '#323b5c';
-    x.beginPath(); x.roundRect ? x.roundRect(bx, by, 58, 30, 8) : x.rect(bx, by, 58, 30); x.fill();
-    x.fillStyle = st[k] ? '#fff' : '#8e98bd'; x.fillText(t, bx + 29, by + 15);
+    x.beginPath(); x.roundRect ? x.roundRect(bx, by, 46, 30, 8) : x.rect(bx, by, 46, 30); x.fill();
+    x.fillStyle = st[k] ? '#fff' : '#8e98bd'; x.fillText(t, bx + 23, by + 15);
   });
   x.font = '12px Segoe UI, system-ui, sans-serif'; x.fillStyle = '#8e98bd'; x.textAlign = 'left';
   x.fillText(gp ? `Stick ${Math.round(ax * 100)}%, ${Math.round(-ay * 100)}% up` : 'Connect a controller to test it here', 130, 108);
@@ -3483,12 +3727,12 @@ function ctlDrawTester() {
 // The key list on the main menu, from the current keys.
 function renderKeysHelp() {
   const k = list => list.length ? list.map(c => `<kbd>${escHtml(keyName(c))}</kbd>`).join(' or ') : '<i>none</i>';
-  const set = s => `${k(s.l)} ${k(s.r)} move · ${k(s.j)} jump · ${k(s.k)} kick · ${k(s.s)} sprint`;
+  const set = s => `${k(s.l)} ${k(s.r)} move · ${k(s.j)} jump · ${k(s.k)} kick · ${k(s.s)} sprint · ${k(s.d)} slide · ${k(s.g)} keeper`;
   const b = list => list.length ? list.map(i => `<kbd>${escHtml(btnName(i))}</kbd>`).join(' or ') : '<i>none</i>';
   const p = controls.pad;
   $('helpP1').innerHTML = `<b>Player 1 / solo:</b> ${set(SET1)} · <kbd>1</kbd>–<kbd>4</kbd> emotes`;
   $('helpP2').innerHTML = `<b>Player 2:</b> ${set(SET2)} · <kbd>7</kbd>–<kbd>0</kbd> emotes`;
-  $('helpPad').innerHTML = `<b>Controller:</b> left stick or ${b(p.l)} ${b(p.r)} move · ${b(p.j)} jump · ${b(p.k)} kick · ${b(p.s)} sprint · ${b(p.pause)} pause`;
+  $('helpPad').innerHTML = `<b>Controller:</b> left stick or ${b(p.l)} ${b(p.r)} move · ${b(p.j)} jump · ${b(p.k)} kick · ${b(p.s)} sprint · ${b(p.d)} slide · ${b(p.g)} keeper · ${b(p.pause)} pause`;
 }
 
 function updateGear() {
@@ -3517,6 +3761,8 @@ const OPTS = {
   sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
   dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
   jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
+  slide: { label: 'Slide tackle', values: [1, 0], text: v => v ? 'On' : 'Off' },
+  gk: { label: 'Keeper kick', values: [1, 0], text: v => v ? 'On' : 'Off' },
   path: { label: 'Ball path', values: [0, 1, 2], text: v => ['Off', 'Path', 'Path + my kick'][v] },
   p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
     current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
@@ -3550,7 +3796,7 @@ function renderSetup() {
   const s = settings, n = s.teamSize, local = setupMode === 'local';
   const list = ['teamSize', 'field', 'time'];
   if (!local || n > 1) list.push('diff');
-  list.push('sprint', 'dbl', 'jump');
+  list.push('sprint', 'dbl', 'jump', 'slide', 'gk');
   if (local) list.push('p2Team');
   renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
   renderOpts($('setupPrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderSetup(); });
@@ -3580,7 +3826,7 @@ function renderLobby() {
     ? (r.ready ? `Share the room code. ${r.guests.size ? `${r.guests.size} friend${r.guests.size > 1 ? 's' : ''} connected.` : 'Bots play any empty spots.'}` : 'Creating your room…')
     : 'Waiting for the host to start the match…';
   if (!s || !slots) return;
-  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump'], host, hostSetOption);
+  renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump', 'slide', 'gk'], host, hostSetOption);
   const n = s.teamSize;
   for (const t of [0, 1]) {
     const ul = $(t ? 'teamB' : 'teamA');

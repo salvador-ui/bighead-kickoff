@@ -23,8 +23,10 @@ Before each match you choose:
 | Sprint | On / Off |
 | Double jump | On / Off |
 | Jump height | Low, Normal, High, Moon |
+| Slide tackle | On / Off (off by default) |
+| Keeper kick | On / Off (off by default) |
 
-Sprint, double jump and jump height can also be changed in the middle of a match: press `P` or the ⚙ button in the top-right corner. Online, only the host can change them, and the changes reach everyone at once. Offline, the match pauses while the panel is open.
+Sprint, double jump, jump height, slide tackle and keeper kick can also be changed in the middle of a match: press `P` or the ⚙ button in the top-right corner. Online, only the host can change them, and the changes reach everyone at once. Offline, the match pauses while the panel is open.
 
 Fields wider than the screen get a camera that follows the ball and your player. It zooms out when they're far apart. A minimap at the bottom shows everyone, and an arrow at the screen edge points to the ball when it's off screen.
 
@@ -83,16 +85,16 @@ The vs-CPU setup screen has a **Record my plays** switch (on by default). While 
 
 ## Controls
 
-| | Move | Jump | Kick | Sprint | Emotes |
-|---|---|---|---|---|---|
-| Player 1 / solo / online | `A` `D` | `W` | `Space` / `S` | `Shift` / `E` | `1`–`4` |
-| Player 2 (local) | `←` `→` | `↑` | `↓` / `Enter` | `Right Shift` / `/` / `Numpad 0` | `7`–`0` |
+| | Move | Jump | Kick | Sprint | Slide | Keeper | Emotes |
+|---|---|---|---|---|---|---|---|
+| Player 1 / solo / online | `A` `D` | `W` | `Space` / `S` | `Shift` / `E` | `Q` | `F` | `1`–`4` |
+| Player 2 (local) | `←` `→` | `↑` | `↓` / `Enter` | `Right Shift` / `/` / `Numpad 0` | `.` / `Numpad 1` | `'` / `Numpad 2` | `7`–`0` |
 
 Playing solo or online, either set of keys works. Press `P` for match settings, and `Esc` to go back to the menu or leave a room.
 
 ### Controllers and custom keys
 
-Plug in any controller the browser knows (Xbox, PlayStation, Switch Pro and most USB pads) and press a button on it. The left stick or the d-pad moves you, `A` jumps, `X` or `RT` kicks, `RB` or `LT` sprints, and `Start` pauses (or plays again after a match). The first controller plays as player 1 and a second one as player 2. Solo and online, either one plays you.
+Plug in any controller the browser knows (Xbox, PlayStation, Switch Pro and most USB pads) and press a button on it. The left stick or the d-pad moves you, `A` jumps, `X` or `RT` kicks, `RB` or `LT` sprints, `B` slides, `Y` is the keeper key, and `Start` pauses (or plays again after a match). The first controller plays as player 1 and a second one as player 2. Solo and online, either one plays you.
 
 **🎮 Controls** on the main menu (or in the ⚙ match settings) changes all of it, and is kept in your browser:
 - **Keyboard:** up to 3 keys for each action, for player 1 and player 2. Click a box and press a key. `Backspace` clears it and `Esc` cancels. A key you pick moves away from any other action it had. `P`, `Esc` and the emote keys stay as they are.
@@ -107,6 +109,10 @@ Plug in any controller the browser knows (Xbox, PlayStation, Switch Pro and most
 Every input is still on or off: tilting the stick further doesn't run faster. So replays, online play and the recordings used to train Salvador work the same whichever way you play.
 
 **Sprint** (hold while running) gives 45% more speed for about 1.2 seconds, and the blue stamina bar refills after a short pause. With **double jump** on, press jump again in the air.
+
+**Slide tackle** (when the host turns it on): press the slide key on the ground for a feet-first slide toward where you're running, or toward the other goal. It knocks the ball on along the ground and stuns any opponent it reaches on the ground for about a second. Jumping dodges it. You need a moment to get up afterwards, and about a second before the next slide.
+
+**Keeper kick** (when the host turns it on): with the ball in your own box (190 px out from the goal line) and close to you, press the keeper key to catch it. While you hold it nobody can take it or push you, and a fire shot can't be caught. `◀` `▶` tilt the arc (toward the other goal is flatter, away is higher). Then hold the keeper key or kick: the power sweeps up and down, and you let go to kick. A dotted line shows where the ball will land. After 5 seconds it kicks itself. The CPU uses both moves too when they're on.
 
 Touching the ball fills your **power meter**. When it's full, your next kick is a **fire shot** that stuns any opponent it hits. Headers send the ball on toward the other goal.
 

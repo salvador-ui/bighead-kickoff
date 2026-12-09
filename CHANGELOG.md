@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.5.0 (2026-12-09)
+
+### New
+- **Slide tackle** (a match setting, off by default). Press `Q` (player 2: `.` or `Numpad 1`, controller: `B`) on the ground for a feet-first slide. It pokes the ball on along the ground and stuns an opponent it reaches on the ground for about a second. Jumping dodges it. You need a moment to get up afterwards, and about a second before the next slide.
+- **Keeper kick** (a match setting, off by default). With the ball in your own box and close to you, press `F` (player 2: `'` or `Numpad 2`, controller: `Y`) to catch it. While you hold it nobody can take it or push you off it. `◀` `▶` tilt the arc, and you hold the keeper key (or kick) to charge and let go to kick. An arrow, a power gauge and a dotted landing line show where it's going. After 5 seconds it kicks itself. A fire shot can't be caught.
+- The host turns both on or off on the setup screen, in the online lobby, or mid-match with `P` / ⚙.
+- The CPU uses both moves when they're on: bots slide at an opponent dribbling at them, and catch and kick from their box (Hard and up pick the kick that goes furthest up the field).
+- Both keys can be changed on the Controls screen. Replays, TAS runs and the recordings keep them (key bits 32 and 64, and sliding / holding flags).
+
+With both settings off, matches play out exactly as in v4.4.0, so Salvador and his training data are unchanged.
+
 ## v4.4.0 (2026-12-07)
 
 ### New
