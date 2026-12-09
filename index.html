@@ -120,7 +120,7 @@
 <div class="overlay" id="lobby" hidden>
   <div class="panel">
     <h2 style="margin-bottom:2px">Room <span class="code" id="lobbyCode" style="font-size:34px;letter-spacing:6px">·····</span></h2>
-    <div class="sub" id="lobbyHint"></div>
+    <div class="sub" id="lobbyHint" style="white-space:pre-line"></div>
     <div id="lobbyOpts"></div>
     <div class="teams">
       <div class="team" style="border-color:#2f7bff"><h3 style="color:#8ab8ff">BLUE</h3><ul id="teamA"></ul></div>
@@ -187,7 +187,7 @@
 
 <script>
 "use strict";
-const VERSION = '4.3.0';
+const VERSION = '4.3.1';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -937,7 +937,9 @@ function gatherInputs(dt) {
 //    block it, and no free public relay (TURN) server is left to work around that.
 //  - relay:  a free public MQTT broker over secure WebSockets (wss://, the same as any website).
 //    A bit more lag, but it works on any network that can open web pages.
-// The host listens on both. Each guest tries direct first, then falls back to the relay.
+//  - lan:    the game's own LAN server (lan.py) on the host's computer, when the page was opened
+//    from it. Same WiFi only, a few ms of lag, and no internet needed.
+// The host listens on all of them. Each guest tries LAN, then direct, then the relay.
 function loadScript(urls, i = 0) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -1017,21 +1019,56 @@ function connectRelay(i) {
   });
 }
 
+// ---------- LAN ----------
+// When the page comes from lan.py, that server also passes messages between the players over a
+// WebSocket. Its client looks like an MQTT client (publish / subscribe / on('message') / end), so
+// the host and guest code treat it like one more relay.
+let lanInfo = null;                       // { ips: [...], port } when opened from the LAN server
+const lanReady = /^https?:$/.test(location.protocol)
+  ? fetch('/lan/info', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      .then(d => { if (d && d.lan) lanInfo = d; return lanInfo; }).catch(() => null)
+  : Promise.resolve(null);
+const lanAddress = () => lanInfo && lanInfo.ips.length ? `http://${lanInfo.ips[0]}:${lanInfo.port}` : '';
+function connectLan() {
+  return new Promise((res, rej) => {
+    let ws;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/lan/ws'); }
+    catch (e) { rej(e); return; }
+    const handlers = [];
+    const client = {
+      publish: (topic, m) => { if (ws.readyState === 1) ws.send(JSON.stringify({ p: topic, m })); },
+      subscribe: topic => { if (ws.readyState === 1) ws.send(JSON.stringify({ s: topic })); },
+      on: (ev, fn) => { if (ev === 'message') handlers.push(fn); else if (ev === 'close') ws.addEventListener('close', fn); },
+      end: () => { try { ws.close(); } catch (e) {} },
+    };
+    ws.onmessage = e => {
+      const t = String(e.data), i = t.indexOf('\n');
+      if (i > 0) for (const fn of handlers) fn(t.slice(0, i), t.slice(i + 1));
+    };
+    ws.onopen = () => res(client);
+    ws.onerror = () => rej(new Error('lan'));
+    setTimeout(() => { if (ws.readyState !== 1) { client.end(); rej(new Error('lan timeout')); } }, 3000);
+  });
+}
+
 // ---------- host ----------
-// guest record: { id, name, input, lastRx, lastInSeq, rtt, kind: 'direct' | 'relay', conn, link }
+// guest record: { id, name, input, lastRx, lastInSeq, rtt, kind: 'direct' | 'relay' | 'lan', conn, link }
+// 'relay' and 'lan' guests share one publish/subscribe connection each (r.relay, r.lan).
+const hostBus = (r, kind) => kind === 'lan' ? r.lan : r.relay;
 function hostSendTo(g, m) {
   const r = net.room; if (!r) return;
   if (g.kind === 'direct') { if (g.link) g.link.send(m); }
-  else if (r.relay) r.relay.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId, to: g.id }), { qos: 0 });
+  else { const bus = hostBus(r, g.kind); if (bus) bus.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId, to: g.id }), { qos: 0 }); }
 }
 function hostBroadcast(m) {
   const r = net.room; if (!r) return;
-  let relayed = false;
+  const sent = new Set();
   for (const g of r.guests.values()) {
     if (g.kind === 'direct') { if (g.link) g.link.send(m); }
-    else if (!relayed && r.relay) {      // one publish reaches every relay guest
-      relayed = true;
-      r.relay.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId }), { qos: 0 });
+    else if (!sent.has(g.kind)) {      // one publish reaches every guest on that relay
+      sent.add(g.kind);
+      const bus = hostBus(r, g.kind);
+      if (bus) bus.publish(TOPIC(r.code) + '/g', JSON.stringify({ ...m, from: r.myId }), { qos: 0 });
     }
   }
 }
@@ -1062,7 +1099,7 @@ function hostRoom() {
   closeNet();
   mode = 'online'; G = null;
   const sess = net.session, alive = () => sess === net.session;
-  const r = { code: genCode(), myId: genId(), settings: { ...settings }, slots: null, guests: new Map(), matchId: 0, relay: null, ready: false };
+  const r = { code: genCode(), myId: genId(), settings: { ...settings }, slots: null, guests: new Map(), matchId: 0, relay: null, lan: null, ready: false };
   r.slots = emptySlots(r.settings);
   r.slots[0] = { ctrl: { type: 'key', set: 'any' }, name: myName(), id: 'host' };
   net.room = r; net.role = 'host'; net.phase = 'lobby';
@@ -1071,6 +1108,20 @@ function hostRoom() {
     if (!alive() || r.ready) return;
     r.ready = true; setLobbyStatus(''); renderLobby();
   };
+  // LAN listener: friends on the same WiFi who opened the game from this computer's LAN server
+  lanReady.then(info => info && connectLan()).then(client => {
+    if (!client) return;
+    if (!alive()) { client.end(); return; }
+    net.cleanup.push(() => client.end());
+    r.lan = client;
+    client.subscribe(TOPIC(r.code) + '/h');
+    client.on('message', (topic, buf) => {
+      const d = parse(buf);
+      if (alive() && d && typeof d === 'object' && typeof d.from === 'string') hostReceive(d, d.from, { kind: 'lan' });
+    });
+    client.on('close', () => { if (alive() && r.lan === client) { r.lan = null; setLobbyStatus('The LAN server stopped. Friends on the WiFi can\'t join until you start it again.'); } });
+    markReady();
+  }).catch(() => {});
   // relay listener: works on any network
   loadMqtt().then(async () => {
     for (let i = 0; i < RELAYS.length; i++) {
@@ -1241,7 +1292,7 @@ async function joinGame() {
   const finish = (link, d) => {
     if (done || !live()) return;
     done = true;
-    if (link.kind === 'relay' && directPeer) { try { directPeer.destroy(); } catch (e) {} }
+    if (link.kind !== 'direct' && directPeer) { try { directPeer.destroy(); } catch (e) {} }
     mode = 'online'; net.role = 'guest'; net.link = link; net.myId = myId; net.code = code;
     net.hostId = typeof d.from === 'string' ? d.from : '';
     net.lastRx = performance.now();
@@ -1256,6 +1307,30 @@ async function joinGame() {
     }
     if (net.link === link) guestReceive(d);
   };
+
+  // 0) LAN: this page came from the host's LAN server (or another one on the WiFi)
+  if (await lanReady) {
+    status('Looking for the room on this WiFi…');
+    let client = null;
+    try { client = await connectLan(); } catch (e) {}
+    if (!live()) { if (client) client.end(); return; }
+    if (client) {
+      net.cleanup.push(() => client.end());
+      const link = relayLink(client, code, myId);
+      link.kind = 'lan';
+      client.subscribe(TOPIC(code) + '/g');
+      client.on('message', (topic, buf) => {
+        const d = parse(buf);
+        if (!d || typeof d !== 'object' || (d.to && d.to !== myId)) return;
+        if (done && net.hostId && d.from !== net.hostId) return;
+        onData(link, d);
+      });
+      client.on('close', () => { if (net.link === link) leaveOnline('Lost connection to the LAN server. Is it still running on the host\'s computer?'); });
+      for (let k = 0; k < 6 && !done && live(); k++) { link.send(hello); await sleep(250); }
+      if (done || !live()) return;
+      client.end();
+    }
+  }
 
   // 1) direct
   status('Step 1/2: trying a direct connection…');
@@ -1453,7 +1528,7 @@ function guestNetTick() {
   if (!net.link) return;
   // Direct: keys every tick (tiny, and a lost one is replaced 16 ms later).
   // Relay: on change, plus a refresh every 15 ticks, to go easy on the public broker.
-  sendGuestInput(net.link.kind === 'direct' || net.tick % 15 === 0);
+  sendGuestInput(net.link.kind !== 'relay' || net.tick % 15 === 0);
   if (net.tick % 60 === 0) send({ t: 'pi', c: performance.now() });   // ping; also keeps the lobby alive
   if (performance.now() - net.lastRx > LINK_TIMEOUT) leaveOnline('Lost connection to the host.');
 }
@@ -1894,7 +1969,7 @@ function drawHUD() {
       txt = `● HOSTING · room ${net.room ? net.room.code : ''} · ${gs.length + 1} online${worst ? ` · worst ping ${Math.round(worst)} ms` : ''}`;
     } else {
       const ping = net.rtt ? ` · ${Math.round(net.rtt)} ms` : '';
-      txt = `● ONLINE (${net.link && net.link.kind === 'relay' ? 'RELAY' : 'DIRECT'}${ping}) · room ${net.code}`;
+      txt = `● ONLINE (${net.link ? { relay: 'RELAY', lan: 'LAN', direct: 'DIRECT' }[net.link.kind] : 'DIRECT'}${ping}) · room ${net.code}`;
     }
     ctx.fillText(txt, 12, H - 10);
   }
@@ -3268,6 +3343,7 @@ function renderLobby() {
   $('lobbyCode').textContent = host ? (r.ready ? r.code : '·····') : net.code;
   $('lobbyHint').textContent = host
     ? (r.ready ? `Share the room code. ${r.guests.size ? `${r.guests.size} friend${r.guests.size > 1 ? 's' : ''} connected.` : 'Bots play any empty spots.'}` : 'Creating your room…')
+      + (r.lan && lanAddress() ? `\nSame WiFi: friends open ${lanAddress()} and join with the code.` : '')
     : 'Waiting for the host to start the match…';
   if (!s || !slots) return;
   renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump'], host, hostSetOption);
@@ -3290,6 +3366,7 @@ function renderLobby() {
 }
 
 $('ver').textContent = 'v' + VERSION;
+lanReady.then(i => { if (i) $('ver').textContent = 'v' + VERSION + ' · LAN server' + (lanAddress() ? ' · ' + lanAddress() : ''); });
 recRefresh();
 try { $('name').value = localStorage.getItem('bhk-name') || ''; } catch (e) {}
 $('name').addEventListener('input', () => { try { localStorage.setItem('bhk-name', $('name').value); } catch (e) {} });

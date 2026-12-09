@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.3.1 (2026-12-09)
+
+### New
+- **LAN mode for playing on the same WiFi.** Run **`Start LAN server.bat`** (or `python lan.py`) on the host's computer. Friends on the WiFi open the address it shows, such as `http://192.168.1.20:8830`, and join with the room code. The game then talks through the host's computer over the WiFi (`● ONLINE (LAN · 2 ms)`) instead of falling back to the internet relay, and it works without the internet. Friends load the host's copy of the game, so everyone plays the same version. The lobby and the main menu show the address to share.
+
 ## v4.3.0 (2026-12-07)
 
 Salvador scores far fewer own goals, most of all in 2v2 and on big fields, and he has learned from 31 of salvador's matches instead of 8. In salvador's 8 new replays, 5 of the 8 goals in the 2v2 matches and 8 of the 57 goals in the 1v1 matches came off Salvador himself.
