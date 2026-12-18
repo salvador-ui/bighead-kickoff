@@ -2,3 +2,8 @@
 # Salvador training: personal play data and trained outputs
 tools/salvador/data/
 tools/salvador/*.json
+
+# Account server: personal data (names, password hashes, match records)
+accounts.db
+accounts.db-wal
+accounts.db-shm

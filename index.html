@@ -32,6 +32,8 @@
   .optl{width:120px;font-size:13px;opacity:.85;flex:none}
   .seg{display:flex;gap:4px;flex:1}
   .seg button{flex:1;margin:0;padding:7px 2px;font-size:13px;border-radius:8px;background:#323b5c;box-shadow:0 3px 0 #22283f;min-width:0;white-space:nowrap}
+  .seg.many{flex-wrap:wrap;row-gap:7px;min-width:0}
+  .seg.many button{flex:1 0 auto;width:auto;min-width:22%;padding:7px 5px}
   .seg button.on{background:#3b6cff;box-shadow:0 3px 0 #2747b3}
   .seg button.on:disabled{opacity:.9}
   .hint{font-size:12.5px;opacity:.7;margin:8px 0 4px;line-height:1.5}
@@ -89,6 +91,10 @@
   .rkHist div{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #ffffff10} .rkHist div:last-child{border:0}
   .rkHist span:first-child{flex:1} .up{color:#5ee39a} .down{color:#ff7d84}
   #gear{position:fixed;top:12px;right:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
+  #flip{position:fixed;top:12px;left:12px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
+  #flip.on{background:#3b6cff;box-shadow:0 3px 0 #2747b3}
+  #perf{position:fixed;top:12px;right:66px;width:46px;height:46px;padding:0;margin:0;font-size:24px;line-height:46px;border-radius:50%;background:#3a4466;box-shadow:0 3px 0 #262d47;opacity:.85;z-index:5}
+  #perf.on{background:#1fb86b;box-shadow:0 3px 0 #13804a}
 </style>
 </head>
 <body>
@@ -106,6 +112,7 @@
     <button class="ghost" id="bLocal">Local multiplayer (same keyboard)</button>
     <button class="ghost" id="bReplays">📼 Replays</button>
     <button class="ghost" id="bControls">🎮 Controls (keys, controller, sensitivity)</button>
+    <button class="ghost" id="bAccount">👤 Account (rating & matches on your server)</button>
     <div class="row">
       <button id="bHost">Host online</button>
       <button id="bJoin" class="alt">Join online</button>
@@ -136,6 +143,30 @@
     <div class="label" id="rkHistLab">Last matches</div>
     <div class="rkHist" id="rkHist"></div>
     <div class="row"><button class="ghost" id="bRkReset">Reset rating</button><button class="ghost" data-back>Back</button></div>
+  </div>
+</div>
+
+<!-- ACCOUNT (optional: sync rating, hours and every match to your own server) -->
+<div class="overlay" id="account" hidden>
+  <div class="panel" style="width:min(560px,94vw)">
+    <h2>👤 Account</h2>
+    <div id="acctIn">
+      <div class="label">Server address</div>
+      <input id="acctUrl" placeholder="https://your-server.example/api">
+      <div class="label">Name</div>
+      <input id="acctName" maxlength="12" placeholder="Player">
+      <div class="label">Password</div>
+      <input id="acctPass" type="password" placeholder="At least 4 characters">
+      <div class="hint" id="acctErr"></div>
+      <div class="hint">Optional. An account on your own server keeps your rating, hours and a record of every match, so they survive a wiped browser (school computers) and follow you between computers. Nothing leaves your machine until you log in, and without a server the game works exactly as before. See ACCOUNTS.md for the server.</div>
+      <div class="row"><button class="green" id="bAcctIn">Log in</button><button class="alt" id="bAcctUp">Create account</button></div>
+      <div class="row"><button class="ghost" data-back>Back</button></div>
+    </div>
+    <div id="acctOut" hidden>
+      <div class="label" id="acctInfo"></div>
+      <div class="hint" id="acctSync"></div>
+      <div class="row"><button class="ghost" id="bAcctOut">Log out</button><button class="ghost" data-back>Back</button></div>
+    </div>
   </div>
 </div>
 
@@ -223,6 +254,8 @@
 
 <!-- IN-MATCH SETTINGS -->
 <button id="gear" title="Match settings (P)" hidden>⚙</button>
+<button id="flip" title="Flip the view horizontally — keys follow the view (this computer only)" hidden>⇄</button>
+<button id="perf" title="Ultra performance — half-size rendering, fewer effects (this computer only)" hidden>⚡</button>
 <div class="overlay" id="live" hidden style="background:rgba(8,12,24,.45)">
   <div class="panel">
     <h2>Match settings</h2>
@@ -237,7 +270,7 @@
 
 <script>
 "use strict";
-const VERSION = '5.0.0';
+const VERSION = '6.0.0';
 // ================= CONSTANTS =================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // Screen (canvas) size. The field can be wider than the screen: a camera then scrolls and zooms.
@@ -269,8 +302,10 @@ const FIELDS = { S: { w: 960, label: 'Classic' }, M: { w: 1440, label: 'Wide' },
 const AUTO_FIELD = [null, 'S', 'M', 'L', 'XL', 'XL'];   // "Auto" field, by team size
 const ZOOM_MIN = 0.55;          // furthest the camera zooms out on big fields
 const SKY = 450;                // background drawn above the screen top, revealed when zoomed out
-const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Salvador'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Salvador'];
+const DIFF_NAMES = ['Easy', 'Normal', 'Hard', 'Expert', 'Salvador', 'Elo 2000', 'Elo 2200'], BOT_NAMES = ['Rookie', 'Pro', 'Legend', 'Master', 'Salvador', '2000', '2200'];
 const SALVADOR = 4;             // the CPU trained on salvador's own matches (see SALVADOR below)
+const DIFF_ELO = { 5: 2000, 6: 2200 };          // levels that are bots from the ranked ladder, by rating
+const DIFF_ORDER = [0, 1, 2, 3, 5, 6, 4];       // weakest to strongest (saved settings keep the old numbers)
 const ZERO_IN = Object.freeze({ l: 0, r: 0, j: 0, k: 0, s: 0, d: 0, g: 0 });   // d: slide tackle, g: keeper
 // Sprint: hold the sprint key while moving for 45% more speed. A full bar lasts about 1.2 s and
 // refills in about 3.5 s, after a short pause. Hosts can turn it off for a room.
@@ -351,7 +386,7 @@ const net = {
 //            { type: 'remote', id }                      an online guest
 //            { type: 'ai' }                              a bot
 const teamOf = (i, n) => i < n ? 0 : 1;
-const botName = (i, n, diff) => n === 1 ? 'CPU ' + BOT_NAMES[diff] : `${BOT_NAMES[diff]} ${i % n + 1}`;
+const botName = (i, n, diff) => n === 1 ? 'CPU ' + BOT_NAMES[diff] : DIFF_ELO[diff] ? `CPU ${BOT_NAMES[diff]}-${i % n + 1}` : `${BOT_NAMES[diff]} ${i % n + 1}`;
 const botSlot = (i, n, diff) => ({ ctrl: { type: 'ai' }, name: botName(i, n, diff), id: '' });
 const emptySlots = s => Array.from({ length: s.teamSize * 2 }, (_, i) => botSlot(i, s.teamSize, s.diff));
 
@@ -382,12 +417,19 @@ function setSlot(p, slot, diff) {
   p.ctrl = slot.ctrl; p.name = slot.name; p.id = slot.id || ''; p.diff = diff;
   p.speedMul = slot.ctrl.type === 'ai' ? [0.72, 0.9, 1.0, 1.04, (SAL_NET && SAL_NET.speed) || 1][diff] : 1;
   p.input = { ...ZERO_IN }; p.aiPlan = { ...ZERO_IN }; p.aiTimer = 0;
+  delete p.sk; delete p.mix; delete p.mixT;
+  if (DIFF_ELO[diff]) { p.diff = SALVADOR; if (slot.ctrl.type === 'ai') setBotLevel(p, rankLevelOf(DIFF_ELO[diff])); }
+}
+// Make a bot play at a ranked level L (see RANK_GRID): between the fixed levels, or part Expert, part Salvador.
+function setBotLevel(p, L) {
+  if (L > 3.001) { p.diff = SALVADOR; p.mix = L >= 3.999 ? 1 : L - 3; p.speedMul = salSpeed(); }
+  else { p.diff = Math.min(3, Math.floor(L)); p.sk = L; p.speedMul = skSpeed(L); }
 }
 
 function newGame(s, slots, matchId = 0) {
   if (rp) rpFinish();             // "Play again" straight after full time: keep the last match's replay
   const n = s.teamSize;
-  FW = fieldWidth(s); world = getWorld(FW);
+  FW = fieldWidth(s); world = getWorld(FW, false);
   G = { settings: { ...s }, n, matchId,
     ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0, holder: -1 },
     p: slots.map((sl, i) => makePlayer(i, n, sl, s.diff)), score: [0, 0], time: s.time, phase: 'ready', phaseT: 1.3,
@@ -1146,7 +1188,12 @@ const held = list => +list.some(k => keys[k]);
 const readSet = s => ({ l: held(s.l), r: held(s.r), j: held(s.j), k: held(s.k), s: held(s.s), d: held(s.d), g: held(s.g) });
 const union = (a, b) => ({ l: a.l | b.l, r: a.r | b.r, j: a.j | b.j, k: a.k | b.k, s: a.s | b.s, d: a.d | b.d, g: a.g | b.g });
 // What player 1 or 2 is pressing, on the keyboard or a controller.
-const readP = set => union(readSet(set === '1' ? SET1 : SET2), pads.st[set]);
+// With the view flipped (⇄), left and right swap at the source, so a key or stick direction always
+// moves your player the way it points on YOUR screen. It only affects this computer's own players:
+// bots think in field coordinates, and online opponents' clients flip their own inputs. (mirrorOn
+// is defined with the match preferences below; TAS mode is never flipped.)
+const flipInp = i => mirrorOn() ? { ...i, l: i.r, r: i.l } : i;
+const readP = set => flipInp(union(readSet(set === '1' ? SET1 : SET2), pads.st[set]));
 const readAll = () => union(readP('1'), readP('2'));
 
 // ---------- controllers (Gamepad API) ----------
@@ -1399,7 +1446,15 @@ const lanReady = /^https?:$/.test(location.protocol)
   ? fetch('/lan/info', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
       .then(d => { if (d && d.lan) lanInfo = d; return lanInfo; }).catch(() => null)
   : Promise.resolve(null);
-const lanAddress = () => lanInfo && lanInfo.ips.length ? `http://${lanInfo.ips[0]}:${lanInfo.port}` : '';
+// The address friends open. Over a USB / Thunderbolt cable (the lan.py server reports those
+// adapters) it beats the WiFi: a direct two-computer link with hardly any delay.
+const lanAddress = () => {
+  if (!lanInfo) return '';
+  const usb = lanInfo.usb && lanInfo.usb.length ? `http://${lanInfo.usb[0]}:${lanInfo.port}` : '';
+  const wifi = lanInfo.ips.length ? `http://${lanInfo.ips[0]}:${lanInfo.port}` : '';
+  if (usb && wifi) return `${usb} (cable) · ${wifi} (WiFi)`;
+  return usb || wifi;
+};
 function connectLan() {
   return new Promise((res, rej) => {
     let ws;
@@ -2013,6 +2068,9 @@ function playEvent([type, x, y]) {
 
 // ================= PARTICLES & TOASTS =================
 function burst(x, y, n, colors, speed, confetti) {
+  const perf = perfOn();
+  if (perf && particles.length > 150) return;   // ultra performance: fewer particles, with a cap
+  if (perf) n = Math.ceil(n / 3);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (confetti ? 300 : 60), life: confetti ? 2 + Math.random() : 0.4 + Math.random() * 0.3,
@@ -2032,73 +2090,86 @@ function toast(text) { toasts.push({ text, t: 3.5 }); if (toasts.length > 4) toa
 // Drawn once per field width. It covers x 0..fw and y -SKY..H, so zoomed-out views show sky,
 // floodlights and the stadium roof (the ball bounces off the roof edge at y = 0).
 const worldCache = new Map();
-function getWorld(fw) {
-  if (!worldCache.has(fw)) worldCache.set(fw, buildWorld(fw));
-  return worldCache.get(fw);
+const ADS = ['BIGHEAD KICKOFF', 'STREET LEAGUE', 'GO FOR GOAL', 'HEADERS ONLY'];
+const AD_COLS = ['#ffd23f', '#1fb86b', '#ff5a5f', '#3b6cff'];
+function getWorld(fw, perf) {
+  const key = perf ? fw + 'p' : fw;
+  if (!worldCache.has(key)) worldCache.set(key, buildWorld(fw, perf));
+  return worldCache.get(key);
 }
-function buildWorld(fw) {
+function buildWorld(fw, perf) {
   const bg = document.createElement('canvas'); bg.width = fw; bg.height = H + SKY;
   const c = bg.getContext('2d');
   c.translate(0, SKY);
-  // sky: above the classic screen, then the original gradient
-  let gr = c.createLinearGradient(0, -SKY, 0, 0);
-  gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#4fa3ff');
-  c.fillStyle = gr; c.fillRect(0, -SKY, fw, SKY);
-  gr = c.createLinearGradient(0, 0, 0, 260);
-  gr.addColorStop(0, '#4fa3ff'); gr.addColorStop(1, '#bfe3ff');
-  c.fillStyle = gr; c.fillRect(0, 0, fw, 260);
-  // clouds (only visible when zoomed out)
-  c.fillStyle = 'rgba(255,255,255,.7)';
-  for (let x = 140; x < fw; x += 430) {
-    const y = -330 + ((x * 7) % 170);
-    for (const [ox, oy, r] of [[0, 0, 26], [28, -10, 32], [60, 0, 24], [30, 8, 24]]) { c.beginPath(); c.arc(x + ox, y + oy, r, 0, 7); c.fill(); }
+  if (perf) {
+    // ultra performance: the whole backdrop is one solid sky
+    c.fillStyle = '#4fa3ff'; c.fillRect(0, -SKY, fw, SKY + 256);
+  } else {
+    // sky: above the classic screen, then the original gradient
+    let gr = c.createLinearGradient(0, -SKY, 0, 0);
+    gr.addColorStop(0, '#2457b8'); gr.addColorStop(1, '#4fa3ff');
+    c.fillStyle = gr; c.fillRect(0, -SKY, fw, SKY);
+    gr = c.createLinearGradient(0, 0, 0, 260);
+    gr.addColorStop(0, '#4fa3ff'); gr.addColorStop(1, '#bfe3ff');
+    c.fillStyle = gr; c.fillRect(0, 0, fw, 260);
+    // clouds (only visible when zoomed out)
+    c.fillStyle = 'rgba(255,255,255,.7)';
+    for (let x = 140; x < fw; x += 430) {
+      const y = -330 + ((x * 7) % 170);
+      for (const [ox, oy, r] of [[0, 0, 26], [28, -10, 32], [60, 0, 24], [30, 8, 24]]) { c.beginPath(); c.arc(x + ox, y + oy, r, 0, 7); c.fill(); }
+    }
+    // floodlight towers above the roof
+    for (let x = 220; x < fw; x += 720) {
+      c.fillStyle = '#2b3047'; c.fillRect(x - 5, -300, 10, 262);
+      c.fillStyle = '#1f2336'; c.fillRect(x - 42, -330, 84, 40);
+      c.fillStyle = '#fff6c8';
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc(x - 30 + i * 20, -320 + j * 18, 6, 0, 7); c.fill(); }
+    }
+    // stadium roof: its bottom edge is the ceiling the ball bounces off
+    c.fillStyle = '#262b40'; c.fillRect(0, -40, fw, 40);
+    c.strokeStyle = '#3a4160'; c.lineWidth = 2;
+    for (let x = 0; x < fw; x += 40) { c.beginPath(); c.moveTo(x, -38); c.lineTo(x + 40, -4); c.moveTo(x + 40, -38); c.lineTo(x, -4); c.stroke(); }
+    c.fillStyle = '#1a1e2e'; c.fillRect(0, -6, fw, 6);
+    c.fillStyle = '#fff6c8'; for (let x = 20; x < fw; x += 60) c.fillRect(x, -4, 14, 3);
+    // distant city blocks
+    for (let i = 0; i * 58 - 10 < fw; i++) {
+      const x = i * 58 - 10, h = 40 + ((i * 37) % 60);
+      c.fillStyle = i % 2 ? '#8fb6d9' : '#7ea6cc'; c.fillRect(x, 120 - h, 56, h);
+    }
+    // stands
+    c.fillStyle = '#39405a'; c.fillRect(0, 88, fw, 140);
+    for (let r = 0; r < 6; r++) { c.fillStyle = r % 2 ? '#434b69' : '#3b4260'; c.fillRect(0, 96 + r * 21, fw, 21); }
+    c.fillStyle = '#2a2f45'; c.fillRect(0, 80, fw, 10);
+    // ad boards
+    c.font = '900 17px Segoe UI, sans-serif'; c.textAlign = 'center';
+    for (let i = 0; i * 240 < fw; i++) {
+      const k = i % 4;
+      c.fillStyle = AD_COLS[k]; c.fillRect(i * 240, 226, 240, 30);
+      c.fillStyle = k === 0 ? '#3a2400' : '#fff'; c.fillText(ADS[k], i * 240 + 120, 247);
+    }
   }
-  // floodlight towers above the roof
-  for (let x = 220; x < fw; x += 720) {
-    c.fillStyle = '#2b3047'; c.fillRect(x - 5, -300, 10, 262);
-    c.fillStyle = '#1f2336'; c.fillRect(x - 42, -330, 84, 40);
-    c.fillStyle = '#fff6c8';
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc(x - 30 + i * 20, -320 + j * 18, 6, 0, 7); c.fill(); }
+  // ground: the striped gradient normally, one solid green in ultra performance; white markings on top
+  if (perf) {
+    c.fillStyle = '#359b42'; c.fillRect(0, 256, fw, H - 256);
+  } else {
+    const gr = c.createLinearGradient(0, 256, 0, H);
+    gr.addColorStop(0, '#3fae4b'); gr.addColorStop(1, '#2a8a39');
+    c.fillStyle = gr; c.fillRect(0, 256, fw, H - 256);
+    for (let i = 0; i * 80 < fw; i++) if (i % 2) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(i * 80, 256, 80, H - 256); }
   }
-  // stadium roof: its bottom edge is the ceiling the ball bounces off
-  c.fillStyle = '#262b40'; c.fillRect(0, -40, fw, 40);
-  c.strokeStyle = '#3a4160'; c.lineWidth = 2;
-  for (let x = 0; x < fw; x += 40) { c.beginPath(); c.moveTo(x, -38); c.lineTo(x + 40, -4); c.moveTo(x + 40, -38); c.lineTo(x, -4); c.stroke(); }
-  c.fillStyle = '#1a1e2e'; c.fillRect(0, -6, fw, 6);
-  c.fillStyle = '#fff6c8'; for (let x = 20; x < fw; x += 60) c.fillRect(x, -4, 14, 3);
-  // distant city blocks
-  for (let i = 0; i * 58 - 10 < fw; i++) {
-    const x = i * 58 - 10, h = 40 + ((i * 37) % 60);
-    c.fillStyle = i % 2 ? '#8fb6d9' : '#7ea6cc'; c.fillRect(x, 120 - h, 56, h);
-  }
-  // stands
-  c.fillStyle = '#39405a'; c.fillRect(0, 88, fw, 140);
-  for (let r = 0; r < 6; r++) { c.fillStyle = r % 2 ? '#434b69' : '#3b4260'; c.fillRect(0, 96 + r * 21, fw, 21); }
-  c.fillStyle = '#2a2f45'; c.fillRect(0, 80, fw, 10);
-  // ad boards
-  const ads = ['BIGHEAD KICKOFF', 'STREET LEAGUE', 'GO FOR GOAL', 'HEADERS ONLY'];
-  c.font = '900 17px Segoe UI, sans-serif'; c.textAlign = 'center';
-  for (let i = 0; i * 240 < fw; i++) {
-    const k = i % 4;
-    c.fillStyle = ['#ffd23f', '#1fb86b', '#ff5a5f', '#3b6cff'][k]; c.fillRect(i * 240, 226, 240, 30);
-    c.fillStyle = k === 0 ? '#3a2400' : '#fff'; c.fillText(ads[k], i * 240 + 120, 247);
-  }
-  // pitch
-  gr = c.createLinearGradient(0, 256, 0, H);
-  gr.addColorStop(0, '#3fae4b'); gr.addColorStop(1, '#2a8a39');
-  c.fillStyle = gr; c.fillRect(0, 256, fw, H - 256);
-  for (let i = 0; i * 80 < fw; i++) if (i % 2) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(i * 80, 256, 80, H - 256); }
   c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(fw / 2, 262); c.lineTo(fw / 2, H - 8); c.stroke();
   c.beginPath(); c.ellipse(fw / 2, GROUND, 110, 34, 0, 0, Math.PI * 2); c.stroke();
   c.beginPath(); c.moveTo(0, GROUND + 2); c.lineTo(fw, GROUND + 2); c.stroke();
   c.strokeRect(-3, GROUND - 40, 170, 60); c.strokeRect(fw - 167, GROUND - 40, 170, 60);
-  // crowd members
+  // crowd members over the stands (none in the ultra performance backdrop)
   const crowd = [];
-  const cols = ['#ff4757', '#2f7bff', '#ffd23f', '#1fb86b', '#fff', '#ff8c1a', '#a55eea'];
-  const skins = ['#f2c29b', '#d9a07a', '#a86b48', '#6e4630', '#ffdbb8'];
-  for (let r = 0; r < 6; r++) for (let x = 10 + (r % 2) * 11; x < fw; x += 22)
-    if (Math.random() < 0.85) crowd.push({ x: x + Math.random() * 4, y: 110 + r * 21, c: cols[Math.random() * cols.length | 0], s: skins[Math.random() * skins.length | 0], ph: Math.random() * 6 });
+  if (!perf) {
+    const cols = ['#ff4757', '#2f7bff', '#ffd23f', '#1fb86b', '#fff', '#ff8c1a', '#a55eea'];
+    const skins = ['#f2c29b', '#d9a07a', '#a86b48', '#6e4630', '#ffdbb8'];
+    for (let r = 0; r < 6; r++) for (let x = 10 + (r % 2) * 11; x < fw; x += 22)
+      if (Math.random() < 0.85) crowd.push({ x: x + Math.random() * 4, y: 110 + r * 21, c: cols[Math.random() * cols.length | 0], s: skins[Math.random() * skins.length | 0], ph: Math.random() * 6 });
+  }
   return { fw, bg, crowd };
 }
 
@@ -2217,7 +2288,7 @@ function drawPlayer(p) {
   ctx.fillStyle = L.skin; ctx.fillRect(p.x - 6, p.y - 60, 12, 12);   // neck
   ctx.fillStyle = T.main; rrect(p.x - 18, p.y - 54, 36, 40, 10); ctx.fill();
   ctx.fillStyle = T.dark; ctx.fillRect(p.x - 18, p.y - 22, 36, 8);
-  ctx.fillStyle = '#fff'; ctx.font = '900 14px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(p.num, p.x, p.y - 29);
+  ctx.fillStyle = '#fff'; ctx.font = '900 14px Segoe UI'; ctx.textAlign = 'center'; unflip(p.x, p.y - 29, () => ctx.fillText(p.num, p.x, p.y - 29));
   // kicking leg
   ctx.strokeStyle = L.skin; ctx.lineWidth = 8;
   ctx.beginPath(); ctx.moveTo(p.x + dir * 6, p.y - 16); ctx.lineTo(f.x, f.y); ctx.stroke();
@@ -2280,8 +2351,10 @@ function drawPlayer(p) {
   if (tagged) {
     const ty = hy - 60 - (p.tagLift || 0), mine = isMine(p);
     ctx.font = '700 12px Segoe UI'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(p.name, hx, ty);
-    ctx.fillStyle = mine ? '#ffd23f' : '#fff'; ctx.fillText(p.name, hx, ty);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    unflip(hx, ty, () => ctx.strokeText(p.name, hx, ty));
+    ctx.fillStyle = mine ? '#ffd23f' : '#fff';
+    unflip(hx, ty, () => ctx.fillText(p.name, hx, ty));
     if (G.settings.sprint && p.stam < 99.5) {     // stamina, only while it isn't full
       ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(hx - 18, ty + 10, 36, 3);
       ctx.fillStyle = p.stam < SPRINT_MIN ? '#8a93b0' : '#4fd1ff'; ctx.fillRect(hx - 18, ty + 10, 36 * p.stam / 100, 3);
@@ -2340,21 +2413,24 @@ function drawKeeper(p) {
 
 function drawBall() {
   const b = G.ball;
-  // trail
-  trail.push({ x: b.x, y: b.y, f: b.fire > 0 });
-  if (trail.length > 14) trail.shift();
-  const speed = Math.hypot(b.vx, b.vy);
-  trail.forEach((t, i) => {
-    const k = i / trail.length;
-    if (t.f) { ctx.fillStyle = `rgba(255,${120 + i * 8},0,${k * 0.7})`; ctx.beginPath(); ctx.arc(t.x, t.y, b.r * (0.4 + k * 0.8), 0, 7); ctx.fill(); }
-    else if (speed > 650) { ctx.fillStyle = `rgba(255,255,255,${k * 0.25})`; ctx.beginPath(); ctx.arc(t.x, t.y, b.r * k, 0, 7); ctx.fill(); }
-  });
+  // trail (skipped in ultra performance; there a fire shot shows as a red ball instead)
+  if (!perfOn()) {
+    trail.push({ x: b.x, y: b.y, f: b.fire > 0 });
+    if (trail.length > 14) trail.shift();
+    const speed = Math.hypot(b.vx, b.vy);
+    trail.forEach((t, i) => {
+      const k = i / trail.length;
+      if (t.f) { ctx.fillStyle = `rgba(255,${120 + i * 8},0,${k * 0.7})`; ctx.beginPath(); ctx.arc(t.x, t.y, b.r * (0.4 + k * 0.8), 0, 7); ctx.fill(); }
+      else if (speed > 650) { ctx.fillStyle = `rgba(255,255,255,${k * 0.25})`; ctx.beginPath(); ctx.arc(t.x, t.y, b.r * k, 0, 7); ctx.fill(); }
+    });
+  }
   // shadow
   const sh = clamp(1 - (GROUND - b.y) / 350, 0.2, 1);
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(b.x, GROUND + 3, 14 * sh, 4 * sh, 0, 0, 7); ctx.fill();
-  if (b.fire > 0) { ctx.fillStyle = 'rgba(255,140,0,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 9, 0, 7); ctx.fill(); }
+  // fire shot: the orange halo normally, a plain red ball in ultra performance
+  if (b.fire > 0 && !perfOn()) { ctx.fillStyle = 'rgba(255,140,0,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 9, 0, 7); ctx.fill(); }
   ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.scale(b.r / 15, b.r / 15);
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill();
+  ctx.fillStyle = b.fire > 0 && perfOn() ? '#ff3b30' : '#fff'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill();   // fire shot: the ball itself turns red
   ctx.fillStyle = '#222';
   ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; ctx.lineTo(Math.cos(a) * 5.5, Math.sin(a) * 5.5); } ctx.fill();
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.63; ctx.beginPath(); ctx.arc(Math.cos(a) * 13, Math.sin(a) * 13, 4.2, 0, 7); ctx.fill(); }
@@ -2363,28 +2439,29 @@ function drawBall() {
 }
 
 function drawHUD() {
-  const g = G, cx = W / 2, solo = g.n === 1;
+  const g = G, cx = W / 2, solo = g.n === 1, mir = mirrorOn();
   ctx.fillStyle = 'rgba(15,20,38,.88)'; rrect(cx - 190, 8, 380, 58, 16); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.stroke();
   for (let s = 0; s < 2; s++) {
-    const x = s ? cx + 70 : cx - 70;
+    const t = mir ? 1 - s : s;   // which side of the scoreboard this team sits on (flipped view swaps them)
+    const x = t ? cx + 70 : cx - 70;
     ctx.fillStyle = TEAM[s].main; rrect(x - 26, 15, 52, 36, 9); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = '900 28px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(g.score[s], x, 44);
     ctx.font = '700 12px Segoe UI'; ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.textAlign = s ? 'left' : 'right';
-    ctx.fillText(solo ? g.p[s].name : `${TEAM[s].name} ${g.n}`, s ? cx + 104 : cx - 104, 30);
+    ctx.textAlign = t ? 'left' : 'right';
+    ctx.fillText(solo ? g.p[s].name : `${TEAM[s].name} ${g.n}`, t ? cx + 104 : cx - 104, 30);
     if (solo) {   // 1v1: power meters live in the scoreboard; in team games they float over each head
-      const mx = s ? cx + 104 : cx - 174, mw = 70;
+      const mx = t ? cx + 104 : cx - 174, mw = 70;
       ctx.fillStyle = 'rgba(255,255,255,.15)'; rrect(mx, 38, mw, 9, 5); ctx.fill();
       const full = g.p[s].meter >= 100;
       ctx.fillStyle = full ? `hsl(${30 + 15 * Math.sin(timeNow * 12)},100%,55%)` : '#ffd23f';
       const fw = mw * g.p[s].meter / 100;
-      if (fw > 1) { rrect(s ? mx : mx + mw - fw, 38, fw, 9, 5); ctx.fill(); }
+      if (fw > 1) { rrect(t ? mx : mx + mw - fw, 38, fw, 9, 5); ctx.fill(); }
       if (g.settings.sprint) {   // stamina under the power meter
         const st = g.p[s].stam, sw = mw * st / 100;
         ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(mx, 50, mw, 4);
         ctx.fillStyle = st < SPRINT_MIN ? '#8a93b0' : '#4fd1ff';
-        if (sw > 0.5) ctx.fillRect(s ? mx : mx + mw - sw, 50, sw, 4);
+        if (sw > 0.5) ctx.fillRect(t ? mx : mx + mw - sw, 50, sw, 4);
       }
     }
   }
@@ -2409,31 +2486,34 @@ function drawHUD() {
 
 function drawMinimap() {
   if (FW <= W) return;
-  const mw = 300, mh = 22, mx = W / 2 - mw / 2, my = H - 34, s = mw / FW;
+  const mw = 300, mh = 22, mx = W / 2 - mw / 2, my = H - 34, s = mw / FW, mir = mirrorOn();
+  const px = x => mir ? W - x : x;   // flipped view: the map matches what's on screen
   ctx.fillStyle = 'rgba(10,14,28,.6)'; rrect(mx - 5, my - 5, mw + 10, mh + 10, 8); ctx.fill();
   ctx.fillStyle = 'rgba(63,174,75,.6)'; ctx.fillRect(mx, my, mw, mh);
   ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(mx + mw / 2, my); ctx.lineTo(mx + mw / 2, my + mh); ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillRect(mx, my + 5, 2, mh - 10); ctx.fillRect(mx + mw - 2, my + 5, 2, mh - 10);
-  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeRect(mx + cam.x * s, my - 2, (W / cam.z) * s, mh + 4);
+  const vl = mx + cam.x * s, vwm = (W / cam.z) * s;
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeRect(px(vl + vwm), my - 2, vwm, mh + 4);
   for (const p of G.p) {
-    const x = mx + p.x * s, y = my + clamp(p.y / H, 0, 1) * mh;
+    const x = px(mx + p.x * s), y = my + clamp(p.y / H, 0, 1) * mh;
     ctx.fillStyle = TEAM[p.side].main; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill();
     if (isMine(p)) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.stroke(); }
   }
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx + G.ball.x * s, my + clamp(G.ball.y / H, 0, 1) * mh, 2.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px(mx + G.ball.x * s), my + clamp(G.ball.y / H, 0, 1) * mh, 2.5, 0, 7); ctx.fill();
 }
 
 function drawOffscreenBall() {
-  const b = G.ball, vw = W / cam.z;
+  const b = G.ball, vw = W / cam.z, mir = mirrorOn();
   if (b.x >= cam.x && b.x <= cam.x + vw) return;
-  const left = b.x < cam.x, x = left ? 20 : W - 20;
+  const left = b.x < cam.x;   // ball beyond the world's left edge of the view
+  const x = mir ? (left ? W - 20 : 20) : (left ? 20 : W - 20);
   const top = cam.top != null ? cam.top : H - H / cam.z;
   const y = clamp((b.y - top) * cam.z, 90, H - 60);
   ctx.fillStyle = 'rgba(10,14,28,.65)'; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath();
-  if (left) { ctx.moveTo(x - 9, y); ctx.lineTo(x + 3, y - 8); ctx.lineTo(x + 3, y + 8); }
-  else { ctx.moveTo(x + 9, y); ctx.lineTo(x - 3, y - 8); ctx.lineTo(x - 3, y + 8); }
+  if (left !== mir) { ctx.moveTo(x - 9, y); ctx.lineTo(x + 3, y - 8); ctx.lineTo(x + 3, y + 8); }   // points left
+  else { ctx.moveTo(x + 9, y); ctx.lineTo(x - 3, y - 8); ctx.lineTo(x - 3, y + 8); }                // points right
   ctx.fill();
 }
 
@@ -2463,21 +2543,60 @@ function drawBanner() {
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
+// ---------- mirrored view helpers (the ⇄ flip) ----------
+// World-space text must not read backwards in the mirrored view, so it is redrawn around its
+// anchor point with a local counter-flip.
+function unflip(x, y, fn) {
+  if (!mirrorOn()) { fn(); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.translate(-x, -y); fn(); ctx.restore();
+}
+// The ad boards are baked into the background bitmap with normal text. In the mirrored view
+// each visible board is redrawn (the flat board colour covers the backwards text) and its
+// text goes on upright. Only needed in the normal look — the ultra performance backdrop has
+// no boards at all.
+function fixAds(cx, vw) {
+  for (let i = Math.max(0, Math.floor(cx / 240)); i * 240 < cx + vw; i++) {
+    const k = i % 4, x = i * 240;
+    ctx.fillStyle = AD_COLS[k]; ctx.fillRect(x, 226, 240, 30);
+    unflip(x + 120, 247, () => {
+      ctx.font = '900 17px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = k === 0 ? '#3a2400' : '#fff'; ctx.fillText(ADS[k], x + 120, 247);
+    });
+  }
+}
+
+// ---------- FPS counter (local: this computer's drawing rate) ----------
+// A small readout in the bottom-right corner, shown for everyone in every mode. It turns yellow
+// under 50 and red under 30, so a struggling machine is obvious at a glance. Hidden while a
+// replay video is being recorded, so it never ends up inside the exported file.
+let fpsFrames = 0, fpsTime = 0, fpsShown = 0;
+function drawFPS() {
+  if (mode === 'replay' && rv.exporting) return;
+  if (!fpsShown) return;
+  ctx.font = '700 11px Segoe UI'; ctx.textAlign = 'right';
+  ctx.fillStyle = fpsShown < 30 ? '#ff7d84' : fpsShown < 50 ? '#ffd23f' : 'rgba(255,255,255,.55)';
+  ctx.fillText(`${fpsShown} FPS`, W - 12, H - 12);
+}
+
 // Render scale: 1 normally (960x540); a video export draws at 2 (1920x1080).
 let RS = 1;
 function setRenderScale(s) { RS = s; cv.width = W * s; cv.height = H * s; }
 function render() {
-  const wd = G ? world : getWorld(W), fw = wd.fw;
+  const perf = perfOn(), wd = G ? getWorld(FW, perf) : getWorld(W, perf), fw = wd.fw;
   const z = G ? cam.z : 1, cx = G ? cam.x : 0;
   // world y at the top of the screen: normally the field's bottom stays pinned to the screen's
   // bottom; replay cameras (follow, freecam) can move it
   const top = G && cam.top != null ? cam.top : H - H / z;
   const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
-  // world space: screen = (world - camera) * zoom, with the bottom of the field pinned to the bottom of the screen
-  ctx.setTransform(z * RS, 0, 0, z * RS, (-cx * z + sx) * RS, (-top * z + sy) * RS);
+  // world space: screen = (world - camera) * zoom, with the bottom of the field pinned to the bottom of the screen.
+  // Flipped (⇄): x mirrors about the middle of the screen, so the world's left goal shows on the right.
+  const mir = mirrorOn();
+  if (mir) ctx.setTransform(-z * RS, 0, 0, z * RS, (W + cx * z - sx) * RS, (-top * z + sy) * RS);
+  else ctx.setTransform(z * RS, 0, 0, z * RS, (-cx * z + sx) * RS, (-top * z + sy) * RS);
   const vw = W / z, vh = H / z, vy = top;
   if (cx < 0 || vy < -SKY || cx + vw > fw) { ctx.fillStyle = '#0d1120'; ctx.fillRect(cx, vy, vw, vh); }
   ctx.drawImage(wd.bg, cx, vy + SKY, vw, vh, cx, vy, vw, vh);
+  if (mir && !perf) fixAds(cx, vw);   // ad-board text is baked upright; fix it in the mirrored view
   drawCrowd(wd.crowd, cx, vw);
   drawGoalBack(0, fw); drawGoalBack(1, fw);
   if (G) { if (mode === 'replay') rvDrawWorld(); else if (mode === 'tas') tasDrawWorld(); else drawBallPath(); }
@@ -2516,6 +2635,7 @@ function render() {
     if (mode === 'replay') rvDrawScreen();
     if (mode === 'tas') tasDrawScreen();
   }
+  drawFPS();
 }
 
 // ================= RECORDER =================
@@ -2741,6 +2861,7 @@ function rpFinish() {
     frames: r.frames, data: b64enc(new Uint8Array(new Int16Array(r.data.map(v => clamp(Math.round(v), -32768, 32767))).buffer)),
     ev: r.ev, score: [...g.score], keysKnown: !r.guest };
   lastReplay = m;
+  acctRecord(m, g);
   rpPut(m).catch(() => {});
 }
 
@@ -2757,7 +2878,7 @@ function rvOpen(m) {
   rv.frames = Math.floor(rv.d.length / rv.stride); rv.dur = (rv.frames - 1) / m.hz;
   closeNet(); hideAll();
   mode = 'replay';
-  FW = m.fieldW; world = getWorld(FW);
+  FW = m.fieldW; world = getWorld(FW, false);
   const n = m.n;
   G = { settings: { ...DEFAULTS, ...m.settings }, n, matchId: 0, events: [], winner: -1, chaser: [-1, -1],
     ball: { x: FW / 2, y: 130, vx: 0, vy: 0, r: BALL_R, fire: 0, fireOwner: -1, spin: 0, holder: -1 },
@@ -3124,10 +3245,56 @@ async function rpImport(file) {
 // Draws where the ball is going: the same physics as the game, run ahead without players, up to
 // a bounce-off-everything 1.6 s. "Path + my kick" also shows where your kick would send it when
 // the ball is in reach of your foot.
-const prefs = { path: 0 };
+const prefs = { path: 0, flip: 0, perf: 0 };   // "on this computer only" match preferences
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('bhk-prefs') || '{}')); } catch (e) {}
 prefs.path = [0, 1, 2].includes(prefs.path) ? prefs.path : 0;
+prefs.flip = prefs.flip ? 1 : 0;
+prefs.perf = prefs.perf ? 1 : 0;
 function setPref(k, v) { prefs[k] = v; try { localStorage.setItem('bhk-prefs', JSON.stringify(prefs)); } catch (e) {} }
+// ---------- flip view (a local toggle: vs CPU, local multiplayer and online) ----------
+// The ⇄ button (or "Flip view" under "On this computer only") mirrors this computer's view
+// horizontally, so whoever is used to playing on the left side — own goal on the left, attacking
+// to the right — keeps that orientation on whichever side they play. It's purely local: it flips
+// your picture only, sends nothing to the other players, and never touches the match itself.
+// This computer's own left/right inputs swap along with the view (see readP above), so keys and
+// sticks always move a player the way they point on screen. The world is drawn mirrored while all
+// text (scoreboard, names, timer) is redrawn upright, and the scoreboard sides, minimap and
+// off-screen arrow follow the flip.
+const mirrorOn = () => !!(G && prefs.flip && (mode === 'cpu' || mode === 'local' || mode === 'online'));
+function setFlip(v) {
+  if (prefs.flip === v) return;
+  setPref('flip', v);
+  if (!$('live').hidden) renderLive();
+  if (!$('setup').hidden) renderSetup();
+  toast(v ? 'View flipped — left/right follow the screen' : 'View back to normal');
+}
+function updateFlip() {
+  const want = mirrorOn();
+  if ($('flip').classList.contains('on') !== want) $('flip').classList.toggle('on', want);
+}
+// ---------- ultra performance (a local toggle: less lag on this computer) ----------
+// ⚡ (or "Ultra performance" under "On this computer only") trades eye candy for speed: the game
+// renders at half resolution, the backdrop becomes a plain solid sky and the ground one solid
+// green (no stadium art or crowd), particle bursts are three times smaller with a hard cap, the
+// ball trail is off, and a fire shot shows as a plain red ball. The simulation, the
+// match and the network code are untouched — other players see no difference. It only lightens
+// this computer's drawing load, which is what drives the frame rate on weak machines.
+const PERF_RS = 0.5;
+const perfOn = () => !!(G && prefs.perf && (mode === 'cpu' || mode === 'local' || mode === 'online'));
+function setPerf(v) {
+  if (prefs.perf === v) return;
+  setPref('perf', v);
+  if (!$('live').hidden) renderLive();
+  if (!$('setup').hidden) renderSetup();
+  toast(v ? 'Ultra performance on (this computer only)' : 'Ultra performance off');
+}
+function updatePerf() {
+  const want = perfOn();
+  if ($('perf').classList.contains('on') !== want) $('perf').classList.toggle('on', want);
+  if (mode === 'replay' && rv.exporting) return;   // a video export owns the render scale
+  const rs = want ? PERF_RS : 1;
+  if (RS !== rs) setRenderScale(rs);
+}
 function predictBall(b0, secs) {
   const b = { x: b0.x, y: b0.y, vx: b0.vx, vy: b0.vy, r: b0.r, fire: b0.fire, fast: b0.fast };
   const pts = [], dt = STEP;
@@ -3172,8 +3339,11 @@ function drawPath(res, color, dotted) {
     ctx.globalAlpha = pulse; ctx.strokeStyle = color; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.stroke();
     ctx.font = '900 13px Segoe UI'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText('GOAL', x, y - 22);
-    ctx.fillStyle = color; ctx.fillText('GOAL', x, y - 22); ctx.globalAlpha = 1;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    unflip(x, y - 22, () => ctx.strokeText('GOAL', x, y - 22));
+    ctx.fillStyle = color;
+    unflip(x, y - 22, () => ctx.fillText('GOAL', x, y - 22));
+    ctx.globalAlpha = 1;
   }
 }
 function drawBallPath() {
@@ -3634,6 +3804,8 @@ function simTick() {
 let last = performance.now();
 function loop(now) {
   const raw = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, raw); last = now; timeNow += dt;
+  fpsFrames++; fpsTime += dt;
+  if (fpsTime >= 0.5) { fpsShown = Math.min(999, Math.round(fpsFrames / fpsTime)); fpsFrames = 0; fpsTime = 0; }
   pollPads();
   if (!$('controls').hidden) ctlDrawTester();
   if (net.role === 'guest' && G) guestSmooth();
@@ -3644,12 +3816,14 @@ function loop(now) {
   toasts = toasts.filter(t => t.t > 0);
   updateParticles(mode === 'replay' ? (rv.playing ? dt * rv.speed : 0) : mode === 'tas' ? tasTakeDt() : dt);
   if (mode === 'replay') { rvKeysHeld(dt); rvTick(raw); } else updateCamera(dt);   // replays keep real time on slow frames
+  updatePerf();   // may resize the canvas, so it runs before drawing
   render();
   // game-over overlay
   const isOver = G && G.phase === 'over' && mode !== 'menu' && mode !== 'replay' && mode !== 'tas';   // TAS: rewind instead
   if (isOver && !overShown) showOver();
   if (!isOver && overShown) { $('over').hidden = true; overShown = false; }
   updateGear();
+  updateFlip();
   if (mode === 'tas') tasSyncBar();
   requestAnimationFrame(loop);
 }
@@ -3741,7 +3915,7 @@ function rkLoad() {
   rk = d && typeof d === 'object' && Number.isFinite(d.r) ? d : { r: RANK_START, games: 0, w: 0, l: 0, best: RANK_START, hist: [], pick: 0 };
   if (!Array.isArray(rk.hist)) rk.hist = [];
   // a ranked match that was left (menu, closed tab) counts as a loss
-  if (rk.pending && !(G && G.ranked && !G.ranked.done)) { const p = rk.pending; delete rk.pending; rkApply(p.opp, 0, null, true); }
+  if (rk.pending && !(G && G.ranked && !G.ranked.done)) { const p = rk.pending; delete rk.pending; rkApply(p.opp, 0, null, true); acctRankedLoss(p.opp, p.before, null); }
 }
 function rkSave() { try { localStorage.setItem('bhk-ranked', JSON.stringify(rk)); } catch (e) {} }
 // Score your result s (1 win, 0 loss) against a bot rated opp. Returns the change.
@@ -3799,10 +3973,8 @@ function rkStart(opp) {
   slots[1] = { ...slots[1], name: rankBotName(opp) };
   newGame(s, slots);
   G.ranked = { opp, before: rk.r, done: false };
-  const p = G.p[1], L = rankLevelOf(opp);
-  if (L > 3.001) { p.diff = SALVADOR; p.mix = L >= 3.999 ? 1 : L - 3; p.speedMul = salSpeed(); }
-  else { p.diff = Math.min(3, Math.floor(L)); p.sk = L; p.speedMul = skSpeed(L); }
-  rk.pending = { opp, t: Date.now() }; rkSave();
+  setBotLevel(G.p[1], rankLevelOf(opp));
+  rk.pending = { opp, t: Date.now(), before: rk.r }; rkSave();
   hideAll();
 }
 // at full time
@@ -3818,12 +3990,160 @@ function rkFinish() {
 function rkAbandon() {
   const rr = G && G.ranked;
   if (!rr || rr.done) return;
-  rr.done = true; delete rk.pending;
+  rr.done = true; rr.left = true; delete rk.pending;
   rkApply(rr.opp, 0, null, true);
+  acctRankedLoss(rr.opp, rr.before, G);
+}
+
+// ================= ACCOUNTS (optional, v5.1) =================
+// An account on your own server keeps the rating, the hours and a record of every match, so they
+// survive a wiped browser (school computers) and follow you between computers. Everything here
+// fails safe: with no server reachable the game behaves exactly as it did before accounts. The
+// server is account_server.py in this folder; see ACCOUNTS.md for the setup.
+const ACCT_URL_DEFAULT = 'http://localhost:8780/api';   // ← change this to your server's /api address
+const acct = { on: false, url: '', token: '', name: '', player: null, queue: [], busy: false, lastSync: 0, err: '' };
+
+function acctLoad() {
+  try {
+    const d = JSON.parse(localStorage.getItem('bhk-auth') || 'null');
+    if (d && d.token && d.url) { acct.on = true; acct.url = d.url; acct.token = d.token; acct.name = d.name || ''; }
+  } catch (e) {}
+  try { acct.queue = JSON.parse(localStorage.getItem('bhk-sync') || '[]') || []; } catch (e) {}
+  if (!Array.isArray(acct.queue)) acct.queue = [];
+}
+const acctSaveAuth = () => { try { acct.on ? localStorage.setItem('bhk-auth', JSON.stringify({ url: acct.url, token: acct.token, name: acct.name }))
+  : localStorage.removeItem('bhk-auth'); } catch (e) {} };
+const acctSaveQueue = () => { try { localStorage.setItem('bhk-sync', JSON.stringify(acct.queue.slice(-200))); } catch (e) {} };
+const acctUUID = () => { const b = new Uint8Array(12); crypto.getRandomValues(b); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
+
+// One fetch with a timeout; never throws: resolves {ok, data} either way.
+function acctApi(path, opts = {}) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+  const head = { 'content-type': 'application/json' };
+  if (acct.token && !opts.noAuth) head.authorization = 'Bearer ' + acct.token;
+  return fetch(acct.url + path, { method: opts.method || 'POST', headers: head,
+      body: opts.method === 'GET' ? undefined : JSON.stringify(opts.body || {}), signal: ctl.signal })
+    .then(r => r.json().then(d => ({ ok: r.ok, data: d }), () => ({ ok: r.ok, data: null })))
+    .catch(() => ({ ok: false, data: null }))
+    .finally(() => clearTimeout(timer));
+}
+
+// ---- the queue: one entry per finished match, flushed to the server in the background ----
+function acctEnqueue(rec) {
+  if (!acct.on) return;
+  acct.queue.push(rec); acctSaveQueue(); acctFlush();
+}
+function acctFlush() {
+  if (!acct.on || acct.busy || !acct.queue.length) return;
+  acct.busy = true;
+  const batch = acct.queue.slice(0, 50);
+  acctApi('/matches', { body: { matches: batch } }).then(r => {
+    acct.busy = false;
+    if (r.ok && r.data && (Array.isArray(r.data.saved) || Array.isArray(r.data.dropped))) {
+      const done = new Set([...(r.data.saved || []), ...(r.data.dropped || [])]);
+      acct.queue = acct.queue.filter(x => !done.has(x.client_uuid));
+      acct.lastSync = Date.now(); acct.err = '';
+      // the server recomputes the rating from its own log; take it once everything of ours arrived
+      if (!acct.queue.length && rk && Number.isFinite(r.data.elo) && rk.r !== r.data.elo) { rk.r = r.data.elo; rkSave(); }
+      acctSaveQueue();
+    } else { acct.err = 'Server unreachable — results are kept and will sync later.'; }
+    if (!$('account').hidden) acctRender();
+  });
+}
+
+// ---- one record per finished match, built where the replay is saved ----
+function acctRecord(m, g) {
+  if (!acct.on) return;
+  const i = m.players.findIndex(p => p.local);
+  if (i < 0) return;
+  const my = m.players[i], rr = g.ranked;
+  if (rr && rr.left) return;                       // a left ranked match: already recorded as a loss
+  const rec = {
+    client_uuid: acctUUID(), played_at: m.date, mode: rr ? 'ranked' : m.mode,
+    settings: m.settings, players: m.players.map(p => ({ name: p.name, side: p.side, bot: p.bot })),
+    my_side: my.side, score_for: m.score[my.side], score_against: m.score[1 - my.side],
+    duration_s: Math.round(m.frames / m.hz)
+  };
+  if (rr) {
+    rec.bot_level = rankLevelOf(rr.opp); rec.result = g.winner === 0 ? 1 : 0;
+    rec.elo_before = rr.before; rec.elo_after = Number.isFinite(rr.after) ? rr.after : rk.r;
+  }
+  acctEnqueue(rec);
+}
+// A ranked match left before full time (menu or closed tab): a loss, and no replay of it.
+function acctRankedLoss(opp, before, g) {
+  if (!acct.on) return;
+  acctEnqueue({
+    client_uuid: acctUUID(), played_at: new Date().toISOString(), mode: 'ranked', left: true,
+    settings: { ...RANKED },
+    players: [{ name: myName(), side: 0, bot: false }, { name: rankBotName(opp), side: 1, bot: true }],
+    my_side: 0, score_for: g ? g.score[0] : 0, score_against: g ? g.score[1] : 0,
+    duration_s: g ? Math.max(0, Math.round(g.settings.time - g.time)) : 0,
+    bot_level: rankLevelOf(opp), result: 0,
+    elo_before: Number.isFinite(before) ? before : rk.r, elo_after: rk.r
+  });
+}
+
+// ---- the Account panel ----
+function acctInit() {
+  $('bAccount').onclick = () => { ac(); openAccount(); };
+  $('bAcctIn').onclick = () => acctAuth(false);
+  $('bAcctUp').onclick = () => acctAuth(true);
+  $('bAcctOut').onclick = acctLogout;
+  let url = '';
+  try { url = localStorage.getItem('bhk-acct-url') || ''; } catch (e) {}
+  $('acctUrl').value = acct.on ? acct.url : (url || ACCT_URL_DEFAULT);
+  if (acct.on) { acctFlush(); acctMe(); }
+}
+function openAccount() {
+  $('acctIn').hidden = acct.on; $('acctOut').hidden = !acct.on;
+  if (acct.on) acctRender();
+  else { $('acctName').value = acct.name || $('name').value || ''; $('acctErr').textContent = ''; }
+  show('account');
+}
+function acctRender() {
+  const p = acct.player;
+  $('acctInfo').textContent = p
+    ? `${acct.name} · rating ${Math.round(p.elo)} · ${p.matches} match${p.matches === 1 ? '' : 'es'} · ${(p.seconds / 3600).toFixed(1)} h in matches`
+    : `${acct.name} · checking the server…`;
+  $('acctSync').textContent = acct.err || (acct.queue.length ? `${acct.queue.length} result${acct.queue.length === 1 ? '' : 's'} waiting to sync.` : acct.lastSync ? 'Everything synced.' : 'Connected.');
+}
+function acctMe() {
+  acctApi('/me', { method: 'GET' }).then(r => {
+    if (r.ok && r.data && r.data.player) {
+      acct.player = r.data.player; acct.err = '';
+      if (rk && !acct.queue.length && Number.isFinite(r.data.player.elo) && rk.r !== r.data.player.elo) { rk.r = r.data.player.elo; rkSave(); }
+    } else if (r.ok && r.data && r.data.error === 'bad token') {   // e.g. the server's data was reset
+      acct.on = false; acct.token = ''; acct.player = null; acctSaveAuth();
+    } else acct.err = 'Server unreachable — the game works exactly as before.';
+    if (!$('account').hidden) acctRender();
+  });
+}
+function acctAuth(register) {
+  const url = $('acctUrl').value.trim().replace(/\/+$/, ''), name = $('acctName').value.trim(), pass = $('acctPass').value;
+  if (!/^https?:\/\//.test(url)) { $('acctErr').textContent = 'The server address starts with http:// or https://.'; return; }
+  if (!name) { $('acctErr').textContent = 'Pick a name.'; return; }
+  if (pass.length < 4) { $('acctErr').textContent = 'Password: at least 4 characters.'; return; }
+  $('acctErr').textContent = register ? 'Creating the account…' : 'Logging in…';
+  acct.url = url;
+  acctApi(register ? '/register' : '/login', { noAuth: true, body: { name, password: pass, ...(register && rk ? { initial_elo: rk.r, initial_games: rk.games } : {}) } }).then(r => {
+    if (r.ok && r.data && r.data.token) {
+      acct.on = true; acct.token = r.data.token; acct.name = r.data.player.name; acct.player = r.data.player; acct.err = '';
+      acctSaveAuth();
+      try { localStorage.setItem('bhk-acct-url', url); } catch (e) {}
+      $('acctPass').value = '';
+      $('acctIn').hidden = true; $('acctOut').hidden = false; acctRender();
+      acctFlush();
+    } else $('acctErr').textContent = (r.data && r.data.error) || 'Server unreachable — check the address.';
+  });
+}
+function acctLogout() {
+  acct.on = false; acct.token = ''; acct.player = null; acctSaveAuth();
+  openAccount();
 }
 
 // ================= UI =================
-function hideAll() { for (const id of ['menu', 'ranked', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls']) $(id).hidden = true; overShown = false; }
+function hideAll() { for (const id of ['menu', 'ranked', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls', 'account']) $(id).hidden = true; overShown = false; }
 function show(id) { hideAll(); $(id).hidden = false; }
 
 // ---------- in-match settings (⚙ button or P) ----------
@@ -3836,7 +4156,7 @@ function closeLive() { $('live').hidden = true; }
 function renderLive() {
   if ($('live').hidden || !G) return;
   renderOpts($('liveOpts'), G.settings, LIVE_KEYS, liveEditable(), setLiveOption);
-  renderOpts($('livePrefs'), prefs, G.ranked ? [] : ['path'], true, (k, v) => { setPref(k, v); renderLive(); });
+  renderOpts($('livePrefs'), prefs, G.ranked ? [] : ['path', 'flip', 'perf'], true, (k, v) => { setPref(k, v); renderLive(); });
   $('livePrefs').previousElementSibling.hidden = !!G.ranked;
   $('liveHint').textContent = G.ranked ? 'Ranked match: the settings are fixed. The match is paused.'
     : net.role === 'guest' ? 'Only the host can change these.'
@@ -4024,6 +4344,9 @@ function renderKeysHelp() {
 function updateGear() {
   const show = !!G && mode !== 'replay' && ['menu', 'ranked', 'setup', 'lobby', 'joinBox', 'over', 'live', 'replays', 'controls'].every(id => $(id).hidden);
   if ($('gear').hidden === show) $('gear').hidden = !show;
+  const flipVisible = show && mode !== 'tas';   // ⇄ flip and ⚡ performance: vs CPU, local and online matches
+  if ($('flip').hidden === flipVisible) $('flip').hidden = !flipVisible;
+  if ($('perf').hidden === flipVisible) $('perf').hidden = !flipVisible;
 }
 function toMenu() {
   rkAbandon();
@@ -4035,6 +4358,7 @@ function toMenu() {
   else if (net.role === 'guest') send({ t: 'bye' });
   closeNet(); mode = 'menu'; G = null; particles = []; trail = []; toasts = [];
   $('menuSub').textContent = SUBTITLE;
+  acctFlush();
   show('menu');
 }
 function myName() { return cleanName($('name').value, 'Player'); }
@@ -4044,13 +4368,15 @@ const OPTS = {
   teamSize: { label: 'Team size', values: [1, 2, 3, 4, 5], text: v => `${v}v${v}` },
   field: { label: 'Field', values: ['auto', 'S', 'M', 'L', 'XL'], text: v => v === 'auto' ? 'Auto' : FIELDS[v].label },
   time: { label: 'Match length', values: TIMES, text: v => `${v / 60 | 0}:${String(v % 60).padStart(2, '0')}` },
-  diff: { label: 'Bots', values: [0, 1, 2, 3, 4], text: v => DIFF_NAMES[v] },
+  diff: { label: 'Bots', values: DIFF_ORDER, text: v => DIFF_NAMES[v] },
   sprint: { label: 'Sprint', values: [1, 0], text: v => v ? 'On' : 'Off' },
   dbl: { label: 'Double jump', values: [1, 0], text: v => v ? 'On' : 'Off' },
   jump: { label: 'Jump height', values: [0, 1, 2, 3], text: v => JUMP_NAMES[v] },
   slide: { label: 'Slide tackle', values: [1, 0], text: v => v ? 'On' : 'Off' },
   gk: { label: 'Keeper kick', values: [1, 0], text: v => v ? 'On' : 'Off' },
   path: { label: 'Ball path', values: [0, 1, 2], text: v => ['Off', 'Path', 'Path + my kick'][v] },
+  flip: { label: 'Flip view', values: [1, 0], text: v => v ? 'On' : 'Off' },
+  perf: { label: 'Ultra performance', values: [1, 0], text: v => v ? 'On' : 'Off' },
   p2Team: { label: 'Player 2', values: [1, 0], text: v => v ? 'vs P1 (Red)' : 'with P1 (Blue)',
     current: s => s.teamSize === 1 ? 1 : s.p2Team, off: (v, s) => v === 0 && s.teamSize === 1 }
 };
@@ -4061,7 +4387,7 @@ function renderOpts(el, s, list, editable, onPick) {
     const row = document.createElement('div'); row.className = 'opt';
     const lab = document.createElement('div'); lab.className = 'optl';
     lab.textContent = k === 'field' ? `Field · ${FIELDS[fieldKey(s)].label}` : o.label;
-    const seg = document.createElement('div'); seg.className = 'seg';
+    const seg = document.createElement('div'); seg.className = o.values.length > 5 ? 'seg many' : 'seg';
     for (const v of o.values) {
       const b = document.createElement('button');
       b.textContent = o.text(v);
@@ -4086,7 +4412,7 @@ function renderSetup() {
   list.push('sprint', 'dbl', 'jump', 'slide', 'gk');
   if (local) list.push('p2Team');
   renderOpts($('setupOpts'), s, list, true, (k, v) => { settings = sanitizeSettings({ ...settings, [k]: v }); saveSettings(); renderSetup(); });
-  renderOpts($('setupPrefs'), prefs, ['path'], true, (k, v) => { setPref(k, v); renderSetup(); });
+  renderOpts($('setupPrefs'), prefs, ['path', 'flip', 'perf'], true, (k, v) => { setPref(k, v); renderSetup(); });
   let who;
   if (!local) who = n === 1 ? 'You vs one CPU player.' : `You and ${n - 1} bot${n > 2 ? 's' : ''} vs ${n} bots.`;
   else if (n === 1) who = 'P1 (A/D/W/Space) vs P2 (arrow keys).';
@@ -4095,6 +4421,7 @@ function renderSetup() {
   renderRec(!local);
   $('bTas').hidden = local; $('bTasOpen').hidden = local;
   if (!local && s.diff === SALVADOR) who += ` Salvador is a CPU trained on salvador's own matches${SAL_NET && SAL_NET.trained ? ` (${SAL_NET.trained.matches} matches)` : ''}: it moves like he does, with sharper reflexes near the ball.`;
+  if (!local && DIFF_ELO[s.diff]) who += ` The ${DIFF_ELO[s.diff]}-rated bot from the Ranked ladder: ${rankBotStyle(DIFF_ELO[s.diff])}. This match doesn't change your rating.`;
   $('setupHint').textContent = `${who} Field: ${FIELDS[fieldKey(s)].label} (${(fieldWidth(s) / W).toFixed(1).replace('.0', '')}× the classic width).`;
 }
 function startMatch() {
@@ -4111,7 +4438,7 @@ function renderLobby() {
   $('lobbyCode').textContent = host ? (r.ready ? r.code : '·····') : net.code;
   $('lobbyHint').textContent = host
     ? (r.ready ? `Share the room code. ${r.guests.size ? `${r.guests.size} friend${r.guests.size > 1 ? 's' : ''} connected.` : 'Bots play any empty spots.'}` : 'Creating your room…')
-      + (r.lan && lanAddress() ? `\nSame WiFi: friends open ${lanAddress()} and join with the code.` : '')
+      + (r.lan && lanAddress() ? `\nSame network: friends open ${lanAddress()} and join with the code.` : '')
     : 'Waiting for the host to start the match…';
   if (!s || !slots) return;
   renderOpts($('lobbyOpts'), s, ['teamSize', 'field', 'time', 'diff', 'sprint', 'dbl', 'jump', 'slide', 'gk'], host, hostSetOption);
@@ -4151,7 +4478,9 @@ $('bRkReset').onclick = () => {
   try { localStorage.removeItem('bhk-ranked'); } catch (e) {}
   openRanked();
 };
+acctLoad();
 rkLoad();
+acctInit();
 $('bLocal').onclick = () => openSetup('local');
 $('bStart').onclick = startMatch;
 $('bTas').onclick = startTas;
@@ -4194,6 +4523,8 @@ $('bAgain').onclick = () => {
 };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = toMenu);
 $('gear').onclick = () => { ac(); $('gear').blur(); openLive(); };   // blur: Space/Enter mustn't re-click it
+$('flip').onclick = () => { $('flip').blur(); setFlip(prefs.flip ? 0 : 1); };
+$('perf').onclick = () => { $('perf').blur(); setPerf(prefs.perf ? 0 : 1); };
 $('bLiveClose').onclick = closeLive;
 
 function fit() {

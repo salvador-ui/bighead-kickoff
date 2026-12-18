@@ -2,18 +2,21 @@
 
 Run it on the host's computer:   python lan.py          (or double-click "Start LAN server.bat")
 It serves the game at http://localhost:8830 and prints the address friends on the same WiFi open.
+Add a page name to open that page instead of the main one:   python lan.py multiplayer.html
+(or double-click "Play multiplayer.bat").
 
 It also carries the online messages between the players' browsers over a WebSocket
 (/lan/ws), so the browsers never have to find each other through the internet. Uses only
 Python's standard library.
 """
-import base64, hashlib, json, os, socket, struct, sys, threading, webbrowser
+import base64, hashlib, json, os, re, socket, struct, subprocess, sys, threading, webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ARGS = sys.argv[1:]
 PORT = next((int(a) for a in ARGS if a.isdigit()), 8830)
 OPEN_BROWSER = '--no-browser' not in ARGS
+PAGE = next((a for a in ARGS if a.lower().endswith('.html')), '')   # page to open ('' = the main page)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 MAX_MSG = 1 << 20
@@ -37,6 +40,31 @@ def lan_ips():
         if a == 169 and b == 254: return 5
         return 3
     return sorted((ip for ip in ips if not ip.startswith('127.')), key=lambda ip: (rank(ip), ip))
+
+def cable_ips():
+    """IPs of adapters that look like a direct cable link between two computers: a USB
+    transfer / network cable, a Thunderbolt or USB4 bridge, or a USB Ethernet adapter."""
+    if os.name != 'nt':
+        return []
+    try:
+        out = subprocess.run(['ipconfig', '/all'], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return []
+    adapters, cur = [], None
+    for line in out.splitlines():
+        s = line.strip()
+        if 'adapter' in s and s.endswith(':'):
+            cur = {'desc': '', 'ips': []}; adapters.append(cur)
+        elif cur is not None:
+            if 'Description' in s and ':' in s: cur['desc'] = s.split(':', 1)[1].strip()
+            elif 'IPv4' in s:
+                m = re.search(r'(\d+\.\d+\.\d+\.\d+)', s)
+                if m and m.group(1) not in cur['ips']: cur['ips'].append(m.group(1))
+    ips = []
+    for a in adapters:
+        if re.search(r'usb|thunderbolt|remote ndis|rndis', a['desc'], re.I):
+            ips.extend(ip for ip in a['ips'] if ip not in ips)
+    return ips
 
 # ---------- a tiny publish/subscribe hub ----------
 # The game uses topics like the internet relay: the host listens on <room>/h, guests on <room>/g.
@@ -98,7 +126,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
     def do_GET(self):
         if self.path == '/lan/info':
-            body = json.dumps({'lan': 1, 'port': PORT, 'ips': lan_ips()}).encode()
+            body = json.dumps({'lan': 1, 'port': PORT, 'ips': lan_ips(), 'usb': cable_ips()}).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
         elif self.path == '/lan/ws' and self.headers.get('Upgrade', '').lower() == 'websocket':
@@ -133,15 +161,21 @@ def main():
         input('Press Enter to close.'); return
     srv.daemon_threads = True
     ips = lan_ips()
+    usb = cable_ips()
+    page = f'/{PAGE}' if PAGE else ''
     print('Bighead Kickoff LAN server\n')
-    print(f'  You (host):        http://localhost:{PORT}')
-    if ips: print(f'  Friends on WiFi:   http://{ips[0]}:{PORT}')
-    for ip in ips[1:]: print(f'  (if that one does not work: http://{ip}:{PORT})')
+    print(f'  You (host):        http://localhost:{PORT}{page}')
+    if usb:
+        print('  Cable (USB/Thunderbolt link): ' + '  or  '.join(f'http://{ip}:{PORT}{page}' for ip in usb))
+        print('    (best connection. If the friend cannot open it, let Python through the firewall - '
+              'Windows counts a cable link as a public network)')
+    if ips: print(f'  Friends on WiFi:   http://{ips[0]}:{PORT}{page}')
+    for ip in ips[1:]: print(f'  (if that one does not work: http://{ip}:{PORT}{page})')
     if not ips: print('  (No WiFi/network address found. Are you connected to a network?)')
     print('\nIn the game: Host online, then friends Join online with the room code.')
     print('Leave this window open while you play. Close it (or press Ctrl+C) to stop.\n')
     if OPEN_BROWSER:
-        try: webbrowser.open(f'http://localhost:{PORT}')
+        try: webbrowser.open(f'http://localhost:{PORT}{page}')
         except Exception: pass
     try: srv.serve_forever()
     except KeyboardInterrupt: pass

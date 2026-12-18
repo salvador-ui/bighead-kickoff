@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased (v6)
+
+### New
+- **Elo 2000 and Elo 2200 bots** in Play vs CPU (and anywhere else bots are picked): the same bots as on the Ranked ladder, between Expert and Salvador. These matches don't change your rating. The ratings were measured 1v1 with ranked settings, so they are only a guide with other settings.
+
+## v5.1.0 (2026-12-10)
+
+### New
+- **👤 Accounts (optional)**: your rating, hours and a record of every match can now live on your
+  own server, so they survive a wiped browser and follow you between computers. **Every finished
+  match is recorded** — vs CPU, local, and online as host or guest — with the players (bots
+  included), the match settings and the score. The new **Account** panel on the main menu logs
+  in or creates an account; logging in imports your current local rating as the starting one.
+  - The server is `account_server.py`: one file, only Python's standard library, data in one
+    SQLite file you can back up by copying. The server computes the rating itself from the
+    ranked results it is sent (same Elo rules as the game), so results recorded offline sync
+    later without breaking anything. See [ACCOUNTS.md](ACCOUNTS.md).
+  - Nothing changes without a server: with no account, or when the server is unreachable, the
+    game works exactly as before and results sync when it's back.
+
 ## v5.0.0 (2026-12-09)
 
 Everything from the separate 4.x branches in one version: LAN mode (v4.3.1), controller support (v4.4.0), and the slide tackle and keeper kick (v4.5.0), plus a ranked mode.

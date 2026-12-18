@@ -8,7 +8,7 @@ Big-head street soccer in a single HTML file, from 1v1 up to 5v5. It has no buil
 
 ## Modes
 
-- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert or Salvador (see below).
+- **Play vs CPU**: you, plus bot teammates in team games, against bots. Easy, Normal, Hard, Expert, Elo 2000, Elo 2200 (two bots from the Ranked ladder) or Salvador (see below).
 - **🏆 Ranked**: 1v1 against bots of measured strength, for a rating that shows how good you are (see below).
 - **Local multiplayer**: two players on one keyboard, either against each other or as teammates against bots.
 - **Online**: up to 10 players in one room with a 5-letter room code (see below). Bots play any empty spots.
@@ -20,7 +20,7 @@ Before each match you choose:
 | Team size | 1v1, 2v2, 3v3, 4v4, 5v5 |
 | Field | Auto, Classic (960 px), Wide (1.5×), Big (2×), Huge (2.7×). Auto picks a bigger field for bigger teams. |
 | Match length | 1, 1½, 2, 3 or 5 minutes |
-| Bots | Easy, Normal, Hard, Expert, Salvador |
+| Bots | Easy, Normal, Hard, Expert, Elo 2000, Elo 2200, Salvador |
 | Sprint | On / Off |
 | Double jump | On / Off |
 | Jump height | Low, Normal, High, Moon |
@@ -103,6 +103,16 @@ The vs-CPU setup screen has a **Record my plays** switch (on by default). While 
 
 **Download recordings** saves them all as one `bighead-plays-YYYY-MM-DD.json` file, and **Delete all** erases them. Recordings stay in your browser until you download them. Nothing is uploaded. The recordings are used to train a CPU that plays like a specific player.
 
+## Accounts (optional)
+
+**👤 Account** on the main menu connects the game to a small server on your own computer: your
+rating, your hours in matches and a record of every match you finish — vs CPU, local, and online
+as host or guest, with the players, the settings and the score — are kept there instead of only
+in the browser. A rating on the server survives a wiped browser (school computers) and follows
+you between computers, and results played while the server is down sync when it's back. The
+server is one Python file with no dependencies, and the data is one SQLite file. See
+[ACCOUNTS.md](ACCOUNTS.md). Without an account nothing changes.
+
 ## Controls
 
 | | Move | Jump | Kick | Sprint | Slide | Keeper | Emotes |
@@ -161,6 +171,27 @@ For the lowest lag, the host runs the LAN server, which needs Python:
 4. Friends on the same WiFi open that address in their browser (no file needed: they get the host's copy, so everyone has the same version), click *Join online* and type the room code.
 
 The HUD shows `● ONLINE (LAN · 2 ms)`. Messages go between the browsers through the host's computer over the WiFi, in a few milliseconds, and it works without the internet. Friends who aren't on the WiFi can still join the same room the usual way. Use `python lan.py 8831` for another port.
+
+### Playing over a USB cable (two computers)
+
+A direct cable between two computers beats the WiFi: it is its own private little network with a steady connection and a couple of milliseconds of delay, no router in between. The LAN mode above works over any such link — the friend just needs to reach the host's server.
+
+What works as the "cable":
+
+- A **Thunderbolt / USB4 bridge**: connect two computers that have Thunderbolt or USB4 ports with a Thunderbolt/USB4 cable. Windows calls it Thunderbolt networking.
+- A **USB data-link / transfer cable** — the kind with a little chip box in the middle. It shows up as a network adapter ("Remote NDIS", "USB Ethernet").
+- **Two USB-Ethernet adapters**, or any two Ethernet ports, joined by one Ethernet cable.
+
+A plain USB hub does **not** join two computers (a hub hangs devices off one computer), and a simple USB-A to USB-A cable without electronics does nothing. The two ends just have to end up as a network.
+
+**Three or more computers:** the server happily holds a whole room (up to 10 players) — only the wiring is the question. A cheap Ethernet **switch** (or spare ports on a router) is the clean way: every computer plugs into it — directly, or through a USB-Ethernet adapter — the host runs the LAN server, and everyone opens the host's address. Daisy-chaining computer → computer → computer over USB/Thunderbolt does not work: Thunderbolt networking links exactly two computers, and Windows does not forward traffic between two networks by default. (The stubborn alternative is Internet Connection Sharing on the middle computer — it works, but a switch is cheaper, simpler and just as fast. A full step-by-step guide for the daisy chain is in **`Cable daisy chain guide.md`**.) Mixing is fine too: some players on the cable/switch, others on the WiFi.
+
+Setup:
+
+1. Connect the cable before starting. Windows gives both ends a `169.254.x.x` link-local address by itself — that is fine and needs no internet. (If it does not connect, set the two adapters to fixed IPs, e.g. `192.168.111.1` and `192.168.111.2`, mask `255.255.255.0`.)
+2. The host double-clicks **`Start LAN server.bat`** (or **`Play multiplayer.bat`**). The console lists a **Cable (USB/Thunderbolt link)** address when it finds such an adapter.
+3. The friend opens that cable address in their browser, clicks *Join online* and types the room code. The lobby shows the cable address first and the WiFi one second; the cable one has the lowest delay.
+4. If the friend cannot open the address, let Python through the firewall for **both private and public networks** — Windows treats a cable link as a public network.
 
 ## How online play works
 
